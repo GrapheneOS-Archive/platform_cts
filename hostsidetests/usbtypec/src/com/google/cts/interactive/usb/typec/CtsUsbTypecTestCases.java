@@ -25,6 +25,7 @@ import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_AUTOMOTI
 import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.hardware.usb.ParcelableUsbPort;
 import android.hardware.usb.PowerProfileInfo;
 import android.hardware.usb.UsbManager;
@@ -32,6 +33,7 @@ import android.hardware.usb.UsbManager.Bc12TypeListener;
 import android.hardware.usb.UsbManager.PowerProfileInfoListener;
 import android.hardware.usb.UsbPort;
 import android.hardware.usb.UsbPortStatus;
+import android.os.BatteryManager;
 import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
@@ -252,11 +254,20 @@ public class CtsUsbTypecTestCases {
         }
     }
 
+    private boolean hasBattery() {
+        Intent batteryInfo = mContext.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        return batteryInfo != null && batteryInfo.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true);
+    }
+
     private void testBc12Type(int bc12Type) {
         CountDownLatch latch = new CountDownLatch(1);
         TestBc12TypeListener listener = new TestBc12TypeListener(bc12Type, latch);
         if (mUsbManager == null) {
             Log.w(TAG, "testBc12Type: UsbManager is null. USB Type-C reporting is not supported. Skipping.");
+            return;
+        }
+        if (!hasBattery()) {
+            Log.w(TAG, "testBc12Type: Device does not have a battery. Skipping.");
             return;
         }
         List<UsbPort> ports = mUsbManager.getPorts();
@@ -349,6 +360,10 @@ public class CtsUsbTypecTestCases {
                 new TestPowerProfileDetectionListener(powerProfileType, latch, testSource);
         if (mUsbManager == null) {
             Log.w(TAG, "testPowerProfileDetection: UsbManager is null. USB Type-C reporting is not supported. Skipping.");
+            return;
+        }
+        if (!hasBattery()) {
+            Log.w(TAG, "testPowerProfileDetection: Device does not have a battery. Skipping.");
             return;
         }
         List<UsbPort> ports = mUsbManager.getPorts();

@@ -18,6 +18,10 @@ package com.android.interactive;
 
 import static com.android.bedstead.harrier.AnnotationExecutorUtil.checkFailOrSkip;
 
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+
 import androidx.annotation.NonNull;
 
 import com.android.bedstead.adb.Adb;
@@ -64,6 +68,10 @@ public final class InteractiveAnnotationExecutor
             mRequiresUntethered = true;
         } else if (annotation instanceof Interactive) {
             if (mRequiresUntethered) {
+                if (!hasBattery()) {
+                    return;
+                }
+
                 if (!Usb.INSTANCE.isConnected()) {
                     return;
                 }
@@ -87,6 +95,15 @@ public final class InteractiveAnnotationExecutor
                 }
             }
         }
+    }
+
+    private boolean hasBattery() {
+        Intent batteryInfo =
+                TestApis.context()
+                        .instrumentedContext()
+                        .registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        return batteryInfo != null
+                && batteryInfo.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true);
     }
 
     @Override

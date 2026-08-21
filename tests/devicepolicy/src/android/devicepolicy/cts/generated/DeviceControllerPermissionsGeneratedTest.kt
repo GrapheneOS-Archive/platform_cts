@@ -226,6 +226,7 @@ class DeviceControllerPermissionsGeneratedTest {
             MANAGE_DEVICE_POLICY_INSTALL_UNKNOWN_SOURCES,
             "VERIFY_APPS",
         )
+        assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_WIFI, "WIFI_DIRECT")
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_WIFI, "WIFI_LOCAL_ONLY_HOTSPOT")
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_WIFI, "WIFI_NETWORK_SELECTION")
         assertPermissionIsGranted(
@@ -244,8 +245,8 @@ class DeviceControllerPermissionsGeneratedTest {
         val result = packageManager.checkPermission(permission, packageName)
 
         assertWithMessage(
-                "Device Controller should hold permission '$permission' for policy " +
-                    "'$policyName', since its PolicyDefinition.allowedRoles field " +
+                "Device Controller should hold permission '$permission' " +
+                    "for policy '$policyName', since its PolicyDefinition.allowedRoles field " +
                     "contains 'deviceController'"
             )
             .that(result)
@@ -261,9 +262,9 @@ class DeviceControllerPermissionsGeneratedTest {
         val result = packageManager.checkPermission(permission, packageName)
 
         assertWithMessage(
-                "Device Controller should NOT hold permission '$permission' for " +
-                    "policy '$policyName', since its PolicyDefinition.allowedRoles " +
-                    "field does NOT contain 'deviceController'"
+                "Device Controller should NOT hold permission '$permission' " +
+                    "for policy '$policyName', since its PolicyDefinition.allowedRoles field " +
+                    "does NOT contain 'deviceController'"
             )
             .that(result)
             .isNotEqualTo(PERMISSION_GRANTED)

@@ -32,6 +32,7 @@
         <option name="install-arg" value="-g" />
         <option name="test-file-name" value="PackageManagerStatsTestsHelper.apk" />
         <option name="test-file-name" value="CtsPackageInstallTestCases.apk" />
+        <option name="test-file-name" value="CtsPackageInstallerCUJInstallationTestCases.apk" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <!-- Disables StatsD logging control-->
@@ -41,6 +42,16 @@
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">
         <option name="cleanup" value="true" />
         <option name="push" value="CtsEmptyTestApp.apk->/data/local/tmp/cts/packageinstaller/CtsEmptyTestApp.apk" />
+        <option name="push" value="CtsEmptyTestApp.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsEmptyTestApp.apk" />
+        <option name="push" value="CtsEmptyTestAppV2.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsEmptyTestAppV2.apk" />
+        <option name="push" value="CtsInstallerCujTestApp.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestApp.apk" />
+        <option name="push" value="CtsInstallerCujTestAppV2.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestAppV2.apk" />
+        <option name="push" value="CtsInstallerCujTestInstaller.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestInstaller.apk" />
+        <option name="push" value="CtsInstallerCujTestInstallerV2.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestInstallerV2.apk" />
+        <option name="push" value="CtsInstallerCujTestNoLauncherActivityApp.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestNoLauncherActivityApp.apk" />
+        <option name="push" value="CtsInstallerCujTestNoLauncherActivityAppV2.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestNoLauncherActivityAppV2.apk" />
+        <option name="push" value="CtsInstallerCujTestRegisteredAppStoreApp.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestRegisteredAppStoreApp.apk" />
+        <option name="push" value="CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <!-- Assuming your test package is android.packageinstaller.install.cts -->

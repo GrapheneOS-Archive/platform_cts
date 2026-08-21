@@ -28,6 +28,7 @@ import static org.junit.Assume.assumeTrue;
 import android.Manifest;
 import android.app.AppGlobals;
 import android.app.Instrumentation;
+import android.compat.testing.PlatformCompatChangeRule;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -49,6 +50,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.SystemUtil;
+
+import libcore.junit.util.compat.CoreCompatChangeRule.DisableCompatChanges;
+import libcore.junit.util.compat.CoreCompatChangeRule.EnableCompatChanges;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -78,6 +82,8 @@ public class ActivityLaunchUriPermissionTest {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule public final PlatformCompatChangeRule mCompatChangeRule = new PlatformCompatChangeRule();
 
     private static final String ACTIVITY_NAME = "android.content.pm.cts.TestPmActivity";
 
@@ -257,6 +263,7 @@ public class ActivityLaunchUriPermissionTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SENDMULTIPLE_IMAGECAPTURE_ACTIONS)
+    @EnableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
     public void testImplicitGrantForImageCaptureActionRestricted() throws InterruptedException {
         Intent intent = createImageCaptureActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
@@ -269,11 +276,51 @@ public class ActivityLaunchUriPermissionTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SENDMULTIPLE_IMAGECAPTURE_ACTIONS)
+    @DisableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
+    public void testImplicitGrantForImageCaptureActionCompatDisabled() throws InterruptedException {
+        Intent intent = createImageCaptureActionIntent();
+        Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
+
+        assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, receivedIntent.getAction());
+        assertTrue(hasReadPermission(receivedIntent.getFlags()));
+        assertTrue(hasWritePermission(receivedIntent.getFlags()));
+        assertViolation(2);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SENDMULTIPLE_IMAGECAPTURE_ACTIONS)
+    @EnableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
     public void testImplicitGrantForSendMultipleActionRestricted() throws InterruptedException {
         Intent intent = createSendMultipleActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 
-        assertEquals(Intent.ACTION_SEND_MULTIPLE, mRetriever.mIntent.getAction());
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, receivedIntent.getAction());
+        assertFalse(hasReadPermission(receivedIntent.getFlags()));
+        assertFalse(hasWritePermission(receivedIntent.getFlags()));
+        assertViolation(1);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SENDMULTIPLE_IMAGECAPTURE_ACTIONS)
+    @DisableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
+    public void testImplicitGrantForSendMultipleActionCompatDisabled() throws InterruptedException {
+        Intent intent = createSendMultipleActionIntent();
+        Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
+
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, receivedIntent.getAction());
+        assertTrue(hasReadPermission(receivedIntent.getFlags()));
+        assertFalse(hasWritePermission(receivedIntent.getFlags()));
+        assertViolation(1);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SEND_ACTION)
+    @EnableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
+    public void testImplicitGrantForSendActionRestricted() throws InterruptedException {
+        Intent intent = createSendActionIntent();
+        Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
+
+        assertEquals(Intent.ACTION_SEND, receivedIntent.getAction());
         assertFalse(hasReadPermission(receivedIntent.getFlags()));
         assertFalse(hasWritePermission(receivedIntent.getFlags()));
         assertViolation(1);
@@ -281,12 +328,13 @@ public class ActivityLaunchUriPermissionTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SEND_ACTION)
-    public void testImplicitGrantForSendActionRestricted() throws InterruptedException {
+    @DisableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
+    public void testImplicitGrantForSendActionCompatDisabled() throws InterruptedException {
         Intent intent = createSendActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 
         assertEquals(Intent.ACTION_SEND, receivedIntent.getAction());
-        assertFalse(hasReadPermission(receivedIntent.getFlags()));
+        assertTrue(hasReadPermission(receivedIntent.getFlags()));
         assertFalse(hasWritePermission(receivedIntent.getFlags()));
         assertViolation(1);
     }
@@ -311,7 +359,7 @@ public class ActivityLaunchUriPermissionTest {
         Intent intent = createSendMultipleActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 
-        assertEquals(Intent.ACTION_SEND_MULTIPLE, mRetriever.mIntent.getAction());
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, receivedIntent.getAction());
         assertTrue(hasReadPermission(receivedIntent.getFlags()));
         assertFalse(hasWritePermission(receivedIntent.getFlags()));
         assertViolation(1);
@@ -350,7 +398,7 @@ public class ActivityLaunchUriPermissionTest {
                 Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 
-        assertEquals(Intent.ACTION_SEND_MULTIPLE, mRetriever.mIntent.getAction());
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, receivedIntent.getAction());
 
         assertTrue(hasReadPermission(receivedIntent.getFlags()));
         assertTrue(hasWritePermission(receivedIntent.getFlags()));

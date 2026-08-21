@@ -20,7 +20,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
-import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
@@ -43,7 +42,6 @@ import android.util.Log;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.By;
-import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.Direction;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
@@ -162,8 +160,9 @@ public final class ImmutableBackgroundDataSaverTest {
                             Uri.parse("package:" + pkg));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             TestApis.activities().startActivity(intent);
+            mDevice.waitForIdle();
 
-            // 1. Verify "Background data" switch is ON and DISABLED
+            // Verify "Background data" switch is ON and DISABLED
             UiObject2 backgroundDataSwitch = findSwitchForPreference(backgroundDataTitle);
             assertNotNull(
                     "Background data switch not found for package: " + pkg, backgroundDataSwitch);
@@ -174,7 +173,7 @@ public final class ImmutableBackgroundDataSaverTest {
                     "Background data switch should be disabled for package: " + pkg,
                     backgroundDataSwitch.isEnabled());
 
-            // 2. Verify "Unrestricted mobile data usage" switch is ON and DISABLED
+            // Verify "Unrestricted mobile data usage" switch is ON and DISABLED
             UiObject2 unrestrictedDataSwitch = findSwitchForPreference(unrestrictedDataTitle);
             if (unrestrictedDataSwitch == null) {
                 unrestrictedDataSwitch = findSwitchForPreference(unrestrictedDataFallbackTitle);
@@ -192,7 +191,7 @@ public final class ImmutableBackgroundDataSaverTest {
                     "Unrestricted data switch should be disabled for package: " + pkg,
                     unrestrictedDataSwitch.isEnabled());
 
-            // 3. Verify App-Provided Footer if metadata is present in the app's manifest
+            // Verify App-Provided Footer if metadata is present in the app's manifest
             String expectedFooter = getAppProvidedFooterString(pkg);
             if (expectedFooter != null) {
                 UiObject2 footerObj = findTextWithScrolling(expectedFooter);
@@ -439,32 +438,49 @@ public final class ImmutableBackgroundDataSaverTest {
     }
 
     private UiObject2 findTextWithScrolling(String targetText) {
+        // Check if already visible on screen without scrolling
         try {
             UiObject2 obj = mDevice.wait(Until.findObject(By.text(targetText)), 1000L);
             if (obj != null) {
                 return obj;
             }
+        } catch (Exception e) {
+            Log.d(TAG, "Initial check failed for: " + targetText, e);
+        }
 
-            // Attempt scrolling via scrollUntil on any active scrollable container
-            List<UiObject2> scrollables = mDevice.findObjects(By.scrollable(true));
-            for (UiObject2 scrollable : scrollables) {
-                scrollable.setGestureMarginPercentage(0.1f);
-                scrollable.scrollUntil(Direction.DOWN, Until.findObject(By.text(targetText)));
-                obj = mDevice.findObject(By.text(targetText));
-                if (obj != null) {
-                    return obj;
-                }
-            }
-
-            // Fallback to UiAutomatorUtils2
-            obj = UiAutomatorUtils2.waitFindObjectOrNull(By.text(targetText), TIMEOUT_MS);
+        // Primary scrolling mechanism via standard CTS UiAutomatorUtils2
+        try {
+            UiObject2 obj = UiAutomatorUtils2.waitFindObjectOrNull(By.text(targetText), TIMEOUT_MS);
             if (obj != null) {
                 return obj;
             }
-            return UiAutomatorUtils2.waitFindObjectOrNull(By.textContains(targetText), 2000L);
+            obj = UiAutomatorUtils2.waitFindObjectOrNull(By.textContains(targetText), 2000L);
+            if (obj != null) {
+                return obj;
+            }
         } catch (Exception e) {
-            Log.d(TAG, "Scrolling failed for target text: " + targetText, e);
+            Log.d(TAG, "UiAutomatorUtils2 scrolling failed for: " + targetText, e);
         }
+
+        // Fallback: direct scroll on scrollable containers
+        try {
+            List<UiObject2> scrollables = mDevice.findObjects(By.scrollable(true));
+            for (UiObject2 scrollable : scrollables) {
+                try {
+                    scrollable.setGestureMarginPercentage(0.1f);
+                    scrollable.scrollUntil(Direction.DOWN, Until.findObject(By.text(targetText)));
+                    UiObject2 obj = mDevice.findObject(By.text(targetText));
+                    if (obj != null) {
+                        return obj;
+                    }
+                } catch (Exception e) {
+                    Log.d(TAG, "Individual scrollable swipe failed for: " + targetText, e);
+                }
+            }
+        } catch (Exception e) {
+            Log.d(TAG, "Container scrolling failed for: " + targetText, e);
+        }
+
         return null;
     }
 

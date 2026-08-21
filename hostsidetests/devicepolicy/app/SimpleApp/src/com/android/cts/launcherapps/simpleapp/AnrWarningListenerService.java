@@ -53,6 +53,7 @@ public final class AnrWarningListenerService extends Service {
     private static final int CMD_PID = 1;
     public static final int CMD_ANR_WARNING_LISTENER = 2;
     public static final int CMD_WINDOW_FOCUSED = 3;
+    public static final int CMD_ENTERED_PIP = 4;
 
     public static final String KEY_ANR_ID = "ANR_ID";
     public static final String KEY_ANR_TYPE = "ANR_TYPE";

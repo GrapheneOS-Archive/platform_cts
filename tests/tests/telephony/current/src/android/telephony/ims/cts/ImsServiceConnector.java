@@ -364,6 +364,13 @@ public class ImsServiceConnector {
                                 // Run on calling binder thread.
                                 Runnable::run, queue::offer));
             } else {
+                // Remove CTS first with DONT_KILL_APP to avoid eviction kill
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(roleManager,
+                        (m) -> m.removeRoleHolderAsUser(RoleManager.ROLE_SMS, PACKAGE_NAME,
+                                RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
+                                android.os.Process.myUserHandle(),
+                                Runnable::run, (res) -> {}));
+
                 ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(roleManager,
                         (m) -> m.addRoleHolderAsUser(RoleManager.ROLE_SMS, packageName,
                                 RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,

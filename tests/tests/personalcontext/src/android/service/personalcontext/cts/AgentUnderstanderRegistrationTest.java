@@ -18,7 +18,7 @@ package android.service.personalcontext.cts;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
@@ -46,6 +46,7 @@ import androidx.test.uiautomator.Until;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.EnsureUnlocked;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.roles.RoleContext;
 import com.android.bedstead.permissions.PermissionContext;
@@ -64,12 +65,13 @@ import org.junit.runners.model.Statement;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 @RequiresFlagsEnabled({
     Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE,
     Flags.FLAG_ALLOW_UNDERSTANDER_REGISTRATION
 })
+// Not necessary in automation, but helps ensure the test passes on local dev devices.
+@EnsureUnlocked
 @RunWith(BedsteadJUnit4.class)
 public class AgentUnderstanderRegistrationTest {
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
@@ -123,14 +125,14 @@ public class AgentUnderstanderRegistrationTest {
             new SettingsStateChangerRule(
                     InstrumentationRegistry.getInstrumentation().getTargetContext(),
                     "personal_context_enabled_understander_components",
-                    "");
+                    null);
 
     @Rule
     public final SettingsStateChangerRule mPreviouslyEnabledUnderstandersRule =
             new SettingsStateChangerRule(
                     InstrumentationRegistry.getInstrumentation().getTargetContext(),
                     "personal_context_previously_enabled_understander_components",
-                    "");
+                    null);
 
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
     private Context mContext;
@@ -159,7 +161,8 @@ public class AgentUnderstanderRegistrationTest {
     })
     @Test
     public void testRequestUnderstanderEnabled_showsConsentDialog() throws Exception {
-        final Consumer<Integer> listener = mock(Consumer.class);
+        final UnderstanderTestServiceClient.EventListener listener =
+                spy(new UnderstanderTestServiceClient.EventListener());
         try (UnderstanderTestServiceClient testServiceClient =
                         UnderstanderTestServiceClient.connect(mContext);
                 AutoCloseable unused = testServiceClient.registerEventListener(listener)) {
@@ -176,7 +179,7 @@ public class AgentUnderstanderRegistrationTest {
                         PersonalContextManager.UNDERSTANDER_TYPE_AGENT);
             }
             verify(listener, timeout(TIMEOUT_CALLBACK_MS))
-                    .accept(TestAppEvents.EVENT_CONSENT_INTRO_LAUNCHED);
+                    .onEvent(TestAppEvents.EVENT_CONSENT_INTRO_LAUNCHED);
         }
 
         // 2. Confirm that the understander becomes enabled when consenting via System UI dialog
@@ -212,7 +215,8 @@ public class AgentUnderstanderRegistrationTest {
     @Test
     public void testRequestUnderstanderEnabled_consentIntroCancel_doesNotShowConsentDialog()
             throws Exception {
-        final Consumer<Integer> listener = mock(Consumer.class);
+        final UnderstanderTestServiceClient.EventListener listener =
+                spy(new UnderstanderTestServiceClient.EventListener());
         try (UnderstanderTestServiceClient testServiceClient =
                         UnderstanderTestServiceClient.connect(mContext);
                 AutoCloseable unused = testServiceClient.registerEventListener(listener)) {
@@ -226,7 +230,7 @@ public class AgentUnderstanderRegistrationTest {
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             TestApis.activities().startActivity(activityIntent);
             verify(listener, timeout(TIMEOUT_CALLBACK_MS))
-                    .accept(TestAppEvents.EVENT_EMPTY_ACTIVITY_RESUMED);
+                    .onEvent(TestAppEvents.EVENT_EMPTY_ACTIVITY_RESUMED);
 
             // 2. Request enabling the agent understander and assert that the consent intro activity
             // is launched on top, and then verify the dummy activity resumes after cancel
@@ -238,9 +242,9 @@ public class AgentUnderstanderRegistrationTest {
                         PersonalContextManager.UNDERSTANDER_TYPE_AGENT);
             }
             verify(listener, timeout(TIMEOUT_CALLBACK_MS))
-                    .accept(TestAppEvents.EVENT_CONSENT_INTRO_LAUNCHED);
+                    .onEvent(TestAppEvents.EVENT_CONSENT_INTRO_LAUNCHED);
             verify(listener, timeout(TIMEOUT_CALLBACK_MS).times(2))
-                    .accept(TestAppEvents.EVENT_EMPTY_ACTIVITY_RESUMED);
+                    .onEvent(TestAppEvents.EVENT_EMPTY_ACTIVITY_RESUMED);
         }
 
         // 3. Verify that the understander remains disabled

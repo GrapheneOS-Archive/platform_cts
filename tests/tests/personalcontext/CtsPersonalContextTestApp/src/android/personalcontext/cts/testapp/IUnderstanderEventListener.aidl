@@ -16,7 +16,15 @@
 
 package android.personalcontext.cts.testapp;
 
+import android.app.personalcontext.hint.ContextHintWrapper;
+import android.os.Bundle;
+import android.service.personalcontext.insight.interaction.InsightEvent;
+
 /** Listener for events broadcasted during understander test flows. */
 oneway interface IUnderstanderEventListener {
     void onEvent(int eventType);
+    void onUnderstand(in List<ContextHintWrapper> hints, int destinations);
+    void onInsightEvent(String packageName, in InsightEvent event);
+    void onVisualizerCreateRemoteViews(int maxWidth, int maxHeight, int backgroundColor, in Bundle extras);
+    void onVisualizerClose(int reason);
 }

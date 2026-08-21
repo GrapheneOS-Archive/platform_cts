@@ -18,7 +18,6 @@ package android.devicepolicy.cts
 
 import android.app.admin.DevicePolicyManager
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
-import android.app.admin.RemoteDevicePolicyManager
 import android.app.admin.flags.Flags
 import android.app.admin.policy.DateTime
 import android.provider.Settings
@@ -80,7 +79,7 @@ class AutoTimeZoneTest {
 
     @Test
     @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE)
+    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE, singleTestOnly = true)
     fun scopeDevice_setPolicy_enabledValues_shouldSetGlobalSetting(
         @AutoTimeZonePolicyEnabled policyValue: Int
     ) {
@@ -94,7 +93,7 @@ class AutoTimeZoneTest {
 
     @Test
     @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE)
+    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE, singleTestOnly = true)
     fun scopeDevice_setPolicy_disabledValues_shouldSetGlobalSetting(
         @AutoTimeZonePolicyDisabled policyValue: Int
     ) {
@@ -108,7 +107,7 @@ class AutoTimeZoneTest {
 
     @Test
     @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE)
+    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE, singleTestOnly = true)
     fun scopeDevice_setPolicy_userChoice_shouldNotChangeGlobalSetting() {
         setPolicy(POLICY_SCOPE_DEVICE, DateTime.AUTO_TIME_ZONE_USER_CHOICE)
 
@@ -120,13 +119,13 @@ class AutoTimeZoneTest {
     @Postsubmit(reason = "new test")
     @RequireFlagsEnabled(Flags.FLAG_SET_AUTO_TIME_ZONE_ENABLED_COEXISTENCE)
     @ApiTest(apis = ["android.app.manager.DevicePolicyManager#getAutoTimeZonePolicy"])
-    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE)
+    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE, singleTestOnly = true)
     fun getAutoTimeZonePolicy_newDisabledEnumValues_returnsOldAutoTimeDisabledValue(
         @AutoTimeZonePolicyDisabled disabledPolicyValue: Int
     ) {
         setPolicy(POLICY_SCOPE_DEVICE, disabledPolicyValue)
 
-        assertThat(dpcDPM.getAutoTimeZonePolicy())
+        assertThat(dpm().getAutoTimeZonePolicy())
             .isEqualTo(DevicePolicyManager.AUTO_TIME_ZONE_DISABLED)
     }
 
@@ -134,23 +133,21 @@ class AutoTimeZoneTest {
     @Postsubmit(reason = "new test")
     @RequireFlagsEnabled(Flags.FLAG_SET_AUTO_TIME_ZONE_ENABLED_COEXISTENCE)
     @ApiTest(apis = ["android.app.manager.DevicePolicyManager#getAutoTimeZonePolicy"])
-    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE)
+    @CanSetPolicyTest(scope = POLICY_SCOPE_DEVICE, singleTestOnly = true)
     fun getAutoTimeZonePolicy_newEnabledEnumValues_returnsOldAutoTimeEnabledValue(
         @AutoTimeZonePolicyEnabled enabledPolicyValue: Int
     ) {
         setPolicy(POLICY_SCOPE_DEVICE, enabledPolicyValue)
 
-        assertThat(dpcDPM.getAutoTimeZonePolicy())
+        assertThat(dpm().getAutoTimeZonePolicy())
             .isEqualTo(DevicePolicyManager.AUTO_TIME_ZONE_ENABLED)
     }
 
     fun setPolicy(scope: Int, policy: Int) {
-        dpcDPM.setPolicy_integer(policyIdentifier, scope, policy)
+        dpm().setPolicy_integer(policyIdentifier, scope, policy)
     }
 
-    // The DevicePolicyManager of the DPC.
-    private val dpcDPM: RemoteDevicePolicyManager
-        get() = deviceState.dpc().devicePolicyManager()
+    private fun dpm() = deviceState.dpc().devicePolicyManager()
 
     companion object {
         @Rule @ClassRule @JvmField val deviceState: DeviceState = DeviceState()

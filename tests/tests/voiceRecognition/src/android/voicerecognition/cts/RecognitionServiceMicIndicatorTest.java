@@ -86,6 +86,7 @@ public final class RecognitionServiceMicIndicatorTest {
     private static final String SC_PRIVACY_DIALOG_CONTENT_ID = "indicator_label";
     // The cts app label
     private static final String APP_LABEL = "CtsVoiceRecognitionTestCases";
+    private static final String DESKTOP_PRIVACY_DIALOG_CONTENT_ID = "privacy_dialog_app_label";
     // A simple test voice recognition service implementation
     private static final String CTS_VOICE_RECOGNITION_SERVICE =
             "android.recognitionservice.service/android.recognitionservice.service"
@@ -246,8 +247,10 @@ public final class RecognitionServiceMicIndicatorTest {
     }
 
     private void assertPrivacyChipAndIndicatorsPresent(boolean trustVoiceService) throws Exception {
-        // Open notification and verify the privacy indicator is shown
-        mUiDevice.openQuickSettings();
+        if (!isDesktop()) {
+            // Open notification and verify the privacy indicator is shown
+            mUiDevice.openQuickSettings();
+        }
 
         String chipId = chipId();
         final UiObject2 privacyChip =
@@ -264,6 +267,8 @@ public final class RecognitionServiceMicIndicatorTest {
             selector = By.res(PRIVACY_DIALOG_PACKAGE_NAME, CAR_PRIVACY_DIALOG_CONTENT_ID);
         } else if (FeatureUtil.isXrHeadset()) {
             selector = By.res(PRIVACY_DIALOG_PACKAGE_NAME, XR_PRIVACY_DIALOG_CONTENT_ID);
+        } else if (isDesktop()) {
+            selector = By.res(PRIVACY_DIALOG_PACKAGE_NAME, DESKTOP_PRIVACY_DIALOG_CONTENT_ID);
         } else if (mSafetyCenterEnabled) {
             selector =
                     byEitherRes(
@@ -338,6 +343,10 @@ public final class RecognitionServiceMicIndicatorTest {
             mActivity.destroyRecognizerDefault();
             privacyChip.click();
             waitForNoIndicator(chipId);
+        } else if (isDesktop()) {
+            mActivity.destroyRecognizerDefault();
+            privacyChip.click();
+            waitForNoIndicator(chipId);
         } else {
             // Wait for the privacy indicator to disappear to avoid the test becoming flaky.
             waitForNoIndicator(chipId);
@@ -363,6 +372,9 @@ public final class RecognitionServiceMicIndicatorTest {
         }, LONGER_TIMEOUT);
     }
 
+    private boolean isDesktop() {
+        return FeatureUtil.isDesktop() || FeatureUtil.isPC();
+    }
 
     private boolean isTv() {
         PackageManager pm = mContext.getPackageManager();

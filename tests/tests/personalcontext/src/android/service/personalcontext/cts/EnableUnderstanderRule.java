@@ -31,6 +31,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.roles.RoleContext;
+import com.android.compatibility.common.util.SettingsStateChangerRule;
 import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.rules.RuleChain;
@@ -44,6 +45,7 @@ import java.util.Objects;
  * Aggregate test rule that sets up an Understander component for testing:
  *
  * <ol>
+ *   <li>Clears the settings state for enabled and previously enabled understander packages.
  *   <li>Enables the component in {@link android.content.pm.PackageManager}.
  *   <li>Allowlists the package in the PCC sandbox.
  *   <li>Sets the component's package as the default assistant role holder (for agent
@@ -56,6 +58,10 @@ import java.util.Objects;
  */
 public final class EnableUnderstanderRule implements TestRule {
     private static final long CALLBACK_TIMEOUT_MS = 5000;
+    private static final String SECURE_SETTINGS_KEY_ENABLED_UNDERSTANDERS =
+            "personal_context_enabled_understander_components";
+    private static final String SECURE_SETTINGS_KEY_PREVIOUSLY_ENABLED_UNDERSTANDERS =
+            "personal_context_previously_enabled_understander_components";
 
     private final ComponentName mComponentName;
     private final String mPackageName;
@@ -81,10 +87,20 @@ public final class EnableUnderstanderRule implements TestRule {
 
     @Override
     public Statement apply(Statement base, Description description) {
-        final String testRunnerPackageName =
-                InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
+        final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        final String testRunnerPackageName = context.getPackageName();
         RuleChain chain =
-                RuleChain.outerRule(new EnableComponentRule(mComponentName))
+                RuleChain.outerRule(
+                                // Reset settings state as this is commonly modified during
+                                // development.
+                                new SettingsStateChangerRule(
+                                        context, SECURE_SETTINGS_KEY_ENABLED_UNDERSTANDERS, null))
+                        .around(
+                                new SettingsStateChangerRule(
+                                        context,
+                                        SECURE_SETTINGS_KEY_PREVIOUSLY_ENABLED_UNDERSTANDERS,
+                                        null))
+                        .around(new EnableComponentRule(mComponentName))
                         .around(new AllowlistPccPackageRule(mPackageName));
         if (!mPackageName.equals(testRunnerPackageName)) {
             chain = chain.around(new AllowlistPccPackageRule(testRunnerPackageName));

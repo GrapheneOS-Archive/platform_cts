@@ -47,6 +47,7 @@ import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.UserType.ADDITIONAL_USER
 import com.android.bedstead.harrier.annotations.Postsubmit
+import com.android.bedstead.harrier.annotations.RequireResourcesBooleanValue
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser
 import com.android.bedstead.multiuser.additionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
@@ -278,6 +279,10 @@ class NetworkLoggingTest {
     @EnsureHasDeviceController
     @EnsureHasNoDelegate
     @RequireRunOnSystemUser
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true,
+    )
     @RequireFlagsEnabled(
         Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
         Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING,
@@ -852,6 +857,10 @@ class NetworkLoggingTest {
     @EnsureHasDeviceController
     @RequireRunOnSystemUser
     @Postsubmit(reason = "new test case for DPE resolution")
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true,
+    )
     @RequireFlagsEnabled(
         Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
         Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING,
@@ -881,6 +890,10 @@ class NetworkLoggingTest {
     @EnsureHasDeviceController
     @RequireRunOnSystemUser
     @Postsubmit(reason = "new test case for DPE resolution")
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true,
+    )
     @RequireFlagsEnabled(
         Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
         Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING,

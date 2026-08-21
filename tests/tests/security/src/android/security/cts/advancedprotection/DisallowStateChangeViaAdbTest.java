@@ -19,15 +19,44 @@ package android.security.cts.advancedprotection;
 import static android.security.advancedprotection.AdvancedProtectionManager.FEATURE_ID_DISALLOW_STATE_CHANGE_VIA_ADB;
 
 import static com.google.common.truth.Truth.assertThat;
+import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
+import android.Manifest;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.security.Flags;
+import android.security.advancedprotection.AdvancedProtectionFeature;
 
+import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.SystemUtil;
+
+import org.junit.Before;
+
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /** CTS test for the FEATURE_ID_DISALLOW_STATE_CHANGE_VIA_ADB feature. */
 @RequiresFlagsEnabled({Flags.FLAG_AAPM_ENTERPRISE_INTEGRATION})
 public class DisallowStateChangeViaAdbTest extends BaseAdvancedProtectionFeatureTest {
+
+    @Override
+    @Before
+    public void setup() {
+        super.setup();
+
+        // Skip test if run in secondary/non-admin user context because provisioning
+        // for this feature requires admin privileges (API) and ADB is blocked.
+        assumeTrue("Skipping on non-admin user", TestApis.users().current().isAdmin());
+
+        mInstrumentation
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.QUERY_ADVANCED_PROTECTION_MODE,
+                        Manifest.permission.MANAGE_ADVANCED_PROTECTION_MODE,
+                        Manifest.permission.MANAGE_DEVICE_POLICY_MTE);
+    }
 
     @Override
     protected int getFeatureId() {
@@ -60,6 +89,47 @@ public class DisallowStateChangeViaAdbTest extends BaseAdvancedProtectionFeature
             // Advanced Protection was disabled by default, so the state change should be blocked.
             setAdvancedProtectionViaAdb(true);
             assertThat(mManager.isAdvancedProtectionEnabled()).isFalse();
+        }
+    }
+
+    @Override
+    protected void setFeatureProvisioned(boolean provisioned, int featureId)
+            throws InterruptedException {
+        if (featureId == FEATURE_ID_DISALLOW_STATE_CHANGE_VIA_ADB) {
+            // Use API to provision/deprovision to avoid ADB lockout during testing
+            CountDownLatch onRegister = new CountDownLatch(1);
+            CountDownLatch onSet = new CountDownLatch(1);
+            Consumer<List<AdvancedProtectionFeature>> callback =
+                    features -> {
+                        for (AdvancedProtectionFeature feature : features) {
+                            if (feature.getId() == featureId) {
+                                if (onRegister.getCount() > 0) {
+                                    onRegister.countDown();
+                                } else {
+                                    onSet.countDown();
+                                }
+                                break;
+                            }
+                        }
+                    };
+            mManager.registerAdvancedProtectionFeatureCallback(
+                    new int[] {featureId}, Runnable::run, callback);
+            if (!onRegister.await(10, TimeUnit.SECONDS)) {
+                fail("Callback not called on register");
+            }
+
+            if (provisioned) {
+                mManager.updateAdvancedProtectionFeaturesProvisioning(new int[] {featureId}, null);
+            } else {
+                mManager.updateAdvancedProtectionFeaturesProvisioning(null, new int[] {featureId});
+            }
+
+            if (!onSet.await(10, TimeUnit.SECONDS)) {
+                fail("Callback not called on set");
+            }
+            mManager.unregisterAdvancedProtectionFeatureCallback(callback);
+        } else {
+            super.setFeatureProvisioned(provisioned, featureId);
         }
     }
 

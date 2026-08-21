@@ -7515,25 +7515,57 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="skip_reason_device_is_specific_type_template">The device is categorized as %1$s, so this test is skippable and a pass will be granted regardless of the result.</string>
 
     <!-- Strings for SimLockTestActivity -->
-    <string name="sim_lock_test">SIM Protection Test</string>
-    <string name="sim_lock_test_info">This test verifies that the manual SIM lock features are working properly.</string>
-    <string name="sim_lock_manual_enable">1. Enable SIM lock</string>
-    <string name="sim_lock_manual_enable_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Enable \"Lock SIM card\" and set a PIN.</string>
+    <string name="sim_lock_test">SIM Protection (manual)</string>
+    <string name="sim_lock_test_info">This test verifies that the manual SIM protection features are working properly.\n\nPre-requirements include having a SIM inserted in the device.</string>
+    <string name="sim_lock_manual_enable">1. Enable SIM protection</string>
+    <string name="sim_lock_manual_enable_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle \"Require SIM PIN\" on and enter the SIM PIN. Then tap on the \"Require SIM PIN\" preference and change the option from \"Automatic unlock\" (the default) to \"Manual unlock\". Then choose a new PIN for the SIM.</string>
     <string name="sim_lock_manual_reinsertion">2. SIM Re-insertion re-locks device</string>
     <string name="sim_lock_manual_reinsertion_instruction">Physically remove the SIM card, re-insert it, and verify that the device returns to the lock screen and prompts for the SIM PIN.</string>
-    <string name="sim_lock_manual_disable">3. Disable SIM lock</string>
-    <string name="sim_lock_manual_disable_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Disable \"Lock SIM card\".</string>
+    <string name="sim_lock_manual_disable">3. Disable SIM protection</string>
+    <string name="sim_lock_manual_disable_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle off \"Require SIM PIN\".</string>
 
     <!-- Strings for AutoSimPinTestActivity -->
-    <string name="auto_sim_pin_test">Automatic SIM PIN Management Test</string>
-    <string name="auto_sim_pin_test_info">This test verifies that the automatic SIM PIN management features are working properly.\n\nPre-requirements include having a device lock set up.</string>
-    <string name="auto_sim_pin_enroll">1. Enroll in Automatic SIM PIN management</string>
-    <string name="auto_sim_pin_enroll_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle \"Require SIM PIN\", enter the SIM PIN, then click on \"Require SIM PIN\" and select \"Automatic unlock\".</string>
+    <string name="auto_sim_pin_test">SIM Protection (automatic)</string>
+    <string name="auto_sim_pin_test_info">This test verifies that the automatic SIM PIN management features are working properly.\n\nPre-requirements include having a SIM inserted in the device and a device lock set up.</string>
+    <string name="auto_sim_pin_enroll">1. Enroll in automatic SIM protection</string>
+    <string name="auto_sim_pin_enroll_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle \"Require SIM PIN\" on, enter the SIM PIN, and verify that a dialog is displayed showing the generated SIM PIN. Then, tap on the \"Require SIM PIN\" preference and ensure \"Automatic unlock\" is selected.</string>
     <string name="auto_sim_pin_removal">2. SIM Removal prompts for PIN</string>
     <string name="auto_sim_pin_removal_instruction">Physically remove the SIM card and verify that the device prompts for PIN retrieval via notification.</string>
     <string name="auto_sim_pin_reinsertion">3. SIM Re-insertion re-locks device</string>
     <string name="auto_sim_pin_reinsertion_instruction">Re-insert the SIM card and verify that the device returns to the lock screen. Verify that after authentication (entering the screen lock) the SIM card is also unlocked and showing service bars at the status bar.</string>
-    <string name="auto_sim_pin_unenroll">4. Unenroll from Automatic SIM PIN management</string>
+    <string name="auto_sim_pin_unenroll">4. Unenroll from automatic SIM protection</string>
     <string name="auto_sim_pin_unenroll_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle off \"Require SIM PIN\".</string>
+
+    <!-- Strings for HomeScreenFeatureTestActivity -->
+    <string name="home_screen_feature_test">Home Screen Feature Test</string>
+    <string name="home_screen_feature_test_info">This test verifies the behavior of the device regarding PackageManager.FEATURE_HOME_SCREEN.</string>
+    <string name="home_screen_launch_settings">Launch Home Settings</string>
+    <string name="home_screen_feature_test_instructions_positive">
+        This device reports that it supports FEATURE_HOME_SCREEN.\n\n
+        Please follow these steps to verify:\n
+        1. Press the \"Launch Home Settings\" button below (or run \"adb shell am start -a android.settings.HOME_SETTINGS\"). Verify it opens the Home app settings. Note the name of the currently selected home app.\n
+        2. Install the helper app using adb:\n
+           \"adb install -r -t /path/to/CtsVerifierHomeApp.apk\"\n
+        3. Press the HOME button on the device (or run \"adb shell input keyevent KEYCODE_HOME\").\n
+        4. Verify that a dialog/picker appears allowing you to select the home app. Select \"CTS Verifier Home App\".\n
+        5. Verify that the screen displays \"%1$s\".\n
+        6. Launch Home Settings again (via button or adb). Verify it shows the same UI as step 1.\n
+        7. Select the original home app (noted in step 1) to restore it.\n
+        8. Press HOME button and verify the original launcher is shown.\n
+        9. Launch Home Settings again, select \"CTS Verifier Home App\". Verify it shows \"%1$s\".\n
+        10. Launch Home Settings one last time to restore the default launcher.\n\n
+        If all steps behaved as expected, pass the test. Otherwise, fail.
+    </string>
+    <string name="home_screen_feature_test_instructions_negative">
+        This device reports that it DOES NOT support FEATURE_HOME_SCREEN.\n\n
+        Please follow these steps to verify:\n
+        1. The test automatically verified that Home Settings either fails to open or closes immediately. See status below.\n
+        2. Install the helper app using adb:\n
+           \"adb install -r -t /path/to/CtsVerifierHomeApp.apk\"\n
+        3. Press the HOME button on the device (or run \"adb shell input keyevent KEYCODE_HOME\").\n
+        4. Verify that NO dialog appears to select the home app, and the device goes to its default screen (or does nothing if no home screen).\n
+        5. Uninstall the helper app: \"adb uninstall com.android.cts.verifierhomeapp\".\n\n
+        If all steps behaved as expected, pass the test. Otherwise, fail.
+    </string>
 
 </resources>

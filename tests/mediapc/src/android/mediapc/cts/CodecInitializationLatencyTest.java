@@ -34,7 +34,6 @@ import static android.mediav2.common.cts.CodecTestBase.selectCodecs;
 import static android.mediav2.common.cts.CodecTestBase.selectHardwareCodecs;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
-import static com.android.media.extractor.flags.Flags.extractorMp4EnableIamf;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -111,7 +110,7 @@ public class CodecInitializationLatencyTest {
         mTestFiles.put(MediaFormat.MIMETYPE_AUDIO_OPUS, "bbb_2ch_48kHz_opus.mka");
         mTestFiles.put(MediaFormat.MIMETYPE_AUDIO_RAW, "bbb_1ch_8kHz.wav");
         mTestFiles.put(MediaFormat.MIMETYPE_AUDIO_VORBIS, "bbb_stereo_48kHz_128kbps_vorbis.ogg");
-        if (IS_AT_LEAST_B && iamfDefinitionsApi() && extractorMp4EnableIamf()) {
+        if (IS_AT_LEAST_B && iamfDefinitionsApi()) {
             mTestFiles.put(MediaFormat.MIMETYPE_AUDIO_IAMF, "7_1_4_Opus_no_video.mp4");
         }
         if (BOARD_SDK_IS_AT_LEAST_202604) {

@@ -53,7 +53,8 @@ public class RemoteAutofillHintFlowTest extends ContextHintFlowTestBase {
                         .build();
         final UserInputHint hint =
                 new UserInputHint.Builder(userInputText)
-                        .setSourceAppActivityComponentName(new ComponentName("pkg", "cls"))
+                        .setSourceAppActivityComponentName(
+                                new ComponentName(mContext.getPackageName(), "cls"))
                         .build();
         final AutofillId autofillId = new AutofillId(1);
         final ActivityId activityId = new ActivityId(1, new Binder());

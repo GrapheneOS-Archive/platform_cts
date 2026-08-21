@@ -81,6 +81,9 @@
             </intent-filter>
         </activity>
 
+        <activity android:name="android.service.personalcontext.cts.embedded.CtsSurfaceViewActivity"
+            android:exported="true" />
+
         <service android:name="android.service.personalcontext.cts.TestConfigurationProviderService"
             android:label="TestConfigurationProviderService"
             android:permission="android.permission.BIND_CONTENT_CAPTURE_PROCESSING_CONFIGURATION_PROVIDER"

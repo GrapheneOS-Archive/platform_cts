@@ -20,6 +20,7 @@ import android.annotation.NonNull;
 import android.app.personalcontext.PersonalContextManager;
 import android.app.personalcontext.insight.ContextInsight;
 import android.personalcontext.cts.testapp.UnderstanderTestServiceClient;
+import android.service.personalcontext.insight.interaction.InsightEvent;
 import android.service.personalcontext.understander.ContextUnderstanderService;
 import android.service.personalcontext.understander.UnderstandRequest;
 import android.service.personalcontext.understander.UnderstandResult;
@@ -39,18 +40,19 @@ public class TestUnderstanderService extends ContextUnderstanderService {
     public UnderstandResult onUnderstand(@NonNull UnderstandRequest request) {
         Log.w(
                 TAG,
-                "onUnderstand(UnderstandRequest) received " + request.getHints().size() + " hints");
+                String.format(
+                        "onUnderstand(UnderstandRequest) received %d hints, destinations=%d",
+                        request.getHints().size(), request.getDestinations()));
         final UnderstandResult.Builder builder = new UnderstandResult.Builder(request);
         try (UnderstanderTestServiceClient client = UnderstanderTestServiceClient.connect(this)) {
-            client.publishHints(request.getHints());
+            client.publishUnderstand(request.getHints(), request.getDestinations());
             for (int destination :
                     List.of(
                             PersonalContextManager.DESTINATION_UNIVERSAL,
                             PersonalContextManager.DESTINATION_NOTIFICATION,
                             PersonalContextManager.DESTINATION_SCREEN_WHISPER,
                             PersonalContextManager.DESTINATION_REMOTE_AUTOFILL,
-                            PersonalContextManager.DESTINATION_AUGMENTED_AUTOFILL,
-                            PersonalContextManager.DESTINATION_EMBEDDED)) {
+                            PersonalContextManager.DESTINATION_AUGMENTED_AUTOFILL)) {
                 if ((request.getDestinations() & destination) != 0) {
                     final ContextInsight insight = client.getResponseInsight(destination);
                     if (insight != null) {
@@ -58,9 +60,25 @@ public class TestUnderstanderService extends ContextUnderstanderService {
                     }
                 }
             }
+
+            if ((request.getDestinations() & PersonalContextManager.DESTINATION_EMBEDDED) != 0) {
+                Log.i(TAG, "onUnderstand() handling DESTINATION_EMBEDDED");
+                builder.setVisualizerSession(new CtsVisualizerSession(this));
+            }
         } catch (Exception e) {
             Log.w(TAG, "Error in onUnderstand communicating with test service", e);
         }
         return builder.build();
+    }
+
+    @Override
+    public void onHandleEvent(@NonNull String packageName, @NonNull InsightEvent event) {
+        Log.i(
+                TAG,
+                String.format(
+                        "onHandleEvent() called: pkg=%s, eventType=%d",
+                        packageName, event.getEventType()));
+        UnderstanderTestServiceClient.publishInsightEvent(this, packageName, event);
+        super.onHandleEvent(packageName, event);
     }
 }

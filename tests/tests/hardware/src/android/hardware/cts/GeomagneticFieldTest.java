@@ -16,20 +16,38 @@
 
 package android.hardware.cts;
 
+import static org.junit.Assert.assertEquals;
+
 import android.hardware.GeomagneticField;
+import android.hardware.flags.Flags;
 import android.platform.test.annotations.Presubmit;
-import android.test.AndroidTestCase;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import java.util.Calendar;
 import java.util.TimeZone;
 
-public class GeomagneticFieldTest extends AndroidTestCase {
+@RunWith(AndroidJUnit4.class)
+public class GeomagneticFieldTest {
     private static final float DECLINATION_THRESHOLD = 0.01f;
     private static final float INCLINATION_THRESHOLD = 0.01f;
     private static final float FIELD_STRENGTH_THRESHOLD = 1;
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Test
     @Presubmit
-    public void testGeomagneticField() {
+    @RequiresFlagsDisabled(Flags.FLAG_UPDATE_WMM_2025)
+    public void testGeomagneticField_wmm2020() {
         // Reference values calculated from NOAA online calculator for WMM 2020
         // https://www.ngdc.noaa.gov/geomag-web/#igrfwmm
         // Mountain View, CA, USA on 2022/1/1
@@ -50,6 +68,48 @@ public class GeomagneticFieldTest extends AndroidTestCase {
         // Sydney, Australia on 2024/12/31
         assertMagneticField(-33.847f, 150.791f, 19f, 2024, Calendar.DECEMBER, 31,
                 12.6845f, -64.4769f, 57114.9f);
+    }
+
+    @Test
+    @Presubmit
+    @RequiresFlagsEnabled(Flags.FLAG_UPDATE_WMM_2025)
+    public void testGeomagneticField_wmm2025() {
+        // Reference values calculated from NOAA online calculator for WMM 2025
+        // https://www.ngdc.noaa.gov/geomag-web/#igrfwmm
+        // Mountain View, CA, USA on 2025/1/1
+        assertMagneticField(
+                37.386f, -122.083f, 32f, 2025, Calendar.JANUARY, 1, 12.8571f, 60.8349f, 47352.5f);
+        // Chengdu, China on 2025/8/8
+        assertMagneticField(
+                30.658f, 103.935f, 500f, 2025, Calendar.AUGUST, 8, -2.4091f, 48.4406f, 51196.3f);
+        // Sao Paulo, Brazil on 2026/12/25
+        assertMagneticField(
+                -23.682f,
+                -46.875f,
+                760f,
+                2026,
+                Calendar.DECEMBER,
+                25,
+                -21.7929f,
+                -40.8925f,
+                22751.1f);
+        // Boston, MA, USA on 2027/2/10
+        assertMagneticField(
+                42.313f, -71.127f, 43f, 2027, Calendar.FEBRUARY, 10, -13.8721f, 66.1092f, 51086.4f);
+        // Cape Town, South Africa on 2027/5/1
+        assertMagneticField(
+                -33.913f, 18.095f, 100f, 2027, Calendar.MAY, 1, -26.7529f, -64.6053f, 24890.0f);
+        // Sydney, Australia on 2027/12/31
+        assertMagneticField(
+                -33.847f,
+                150.791f,
+                19f,
+                2027,
+                Calendar.DECEMBER,
+                31,
+                12.6936f,
+                -64.4361f,
+                57012.7f);
     }
 
     private void assertMagneticField(float lat, float lon, float altitude, int year, int month,

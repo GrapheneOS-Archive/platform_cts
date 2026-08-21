@@ -24,15 +24,18 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
+import android.service.personalcontext.embedded.InsightVisualizerClientConfig;
+import android.service.personalcontext.insight.interaction.InsightEvent;
 import android.util.Log;
+import android.widget.RemoteViews;
 
-import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -52,13 +55,32 @@ public class UnderstanderTestServiceClient implements AutoCloseable {
                     "android.personalcontext.cts",
                     "android.service.personalcontext.cts.UnderstanderTestService");
 
+    /**
+     * Default no-op implementation of {@link IUnderstanderEventListener.Stub} for CTS tests.
+     * Subclasses can override only the specific event callbacks they need.
+     */
+    public static class EventListener extends IUnderstanderEventListener.Stub {
+        @Override
+        public void onEvent(int eventType) {}
+
+        @Override
+        public void onUnderstand(List<ContextHintWrapper> hints, int destinations) {}
+
+        @Override
+        public void onInsightEvent(String packageName, InsightEvent event) {}
+
+        @Override
+        public void onVisualizerCreateRemoteViews(
+                int maxWidth, int maxHeight, int backgroundColor, Bundle extras) {}
+
+        @Override
+        public void onVisualizerClose(int reason) {}
+    }
+
     private final Context mContext;
     private final ServiceConnection mConnection;
     private volatile IUnderstanderTestService mService;
-    private final Map<Consumer<Integer>, IUnderstanderEventListener> mEventListeners =
-            new ConcurrentHashMap<>();
-    private final Map<Consumer<List<ContextHint>>, IUnderstanderHintListener> mHintListeners =
-            new ConcurrentHashMap<>();
+    private final Set<EventListener> mEventListeners = new HashSet<>();
 
     private UnderstanderTestServiceClient(
             Context context, ServiceConnection connection, IUnderstanderTestService service) {
@@ -140,27 +162,6 @@ public class UnderstanderTestServiceClient implements AutoCloseable {
         }
     }
 
-    /**
-     * Publishes a collection of {@link ContextHint}s by asynchronously connecting to the test
-     * service.
-     */
-    public static void publishHints(Context context, Collection<ContextHint> hints) {
-        runWithService(
-                context,
-                client -> {
-                    try {
-                        client.publishHints(hints);
-                    } catch (RemoteException e) {
-                        Log.w(TAG, "Failed to publish hints to UnderstanderTestService", e);
-                    }
-                });
-    }
-
-    /** Publishes a single {@link ContextHint} by asynchronously connecting to the test service. */
-    public static void publishHint(Context context, ContextHint hint) {
-        publishHints(context, hint != null ? List.of(hint) : List.of());
-    }
-
     /** Publishes an event by asynchronously connecting to the test service. */
     public static void publishEvent(Context context, int eventType) {
         runWithService(
@@ -170,6 +171,61 @@ public class UnderstanderTestServiceClient implements AutoCloseable {
                         client.publishEvent(eventType);
                     } catch (RemoteException e) {
                         Log.w(TAG, "Failed to publish event to UnderstanderTestService", e);
+                    }
+                });
+    }
+
+    /** Static helper to publish an onUnderstand event asynchronously. */
+    public static void publishUnderstand(
+            Context context, Set<ContextHint> hints, int destinations) {
+        runWithService(
+                context,
+                client -> {
+                    try {
+                        client.publishUnderstand(hints, destinations);
+                    } catch (RemoteException e) {
+                        Log.e(TAG, "Failed to publish understand event", e);
+                    }
+                });
+    }
+
+    /** Static helper to publish createRemoteViews asynchronously using the client config. */
+    public static void publishVisualizerCreateRemoteViews(
+            Context context, InsightVisualizerClientConfig config) {
+        runWithService(
+                context,
+                client -> {
+                    try {
+                        client.publishVisualizerCreateRemoteViews(config);
+                    } catch (RemoteException e) {
+                        Log.e(TAG, "Failed to publish visualizer create remote views", e);
+                    }
+                });
+    }
+
+    /** Static helper to publish session close asynchronously. */
+    public static void publishVisualizerClose(Context context, int reason) {
+        runWithService(
+                context,
+                client -> {
+                    try {
+                        client.publishVisualizerClose(reason);
+                    } catch (RemoteException e) {
+                        Log.e(TAG, "Failed to publish visualizer close", e);
+                    }
+                });
+    }
+
+    /** Static helper to publish an onHandleEvent insight interaction event asynchronously. */
+    public static void publishInsightEvent(
+            Context context, String packageName, InsightEvent event) {
+        runWithService(
+                context,
+                client -> {
+                    try {
+                        client.publishInsightEvent(packageName, event);
+                    } catch (RemoteException e) {
+                        Log.e(TAG, "Failed to publish insight event", e);
                     }
                 });
     }
@@ -187,28 +243,19 @@ public class UnderstanderTestServiceClient implements AutoCloseable {
     }
 
     /**
-     * Registers a Consumer as an event listener, handling the AIDL stub internally.
+     * Registers an {@link EventListener} as an event listener.
      *
      * @return an {@link AutoCloseable} that automatically unregisters the listener when closed.
      */
-    public AutoCloseable registerEventListener(Consumer<Integer> consumer) throws RemoteException {
-        unregisterEventListener(consumer);
-        final IUnderstanderEventListener listener =
-                new IUnderstanderEventListener.Stub() {
-                    @Override
-                    public void onEvent(int eventType) {
-                        consumer.accept(eventType);
-                    }
-                };
-        mEventListeners.put(consumer, listener);
+    public AutoCloseable registerEventListener(EventListener listener) throws RemoteException {
+        mEventListeners.add(listener);
         getServiceOrThrow().registerEventListener(listener);
-        return () -> unregisterEventListener(consumer);
+        return () -> unregisterEventListener(listener);
     }
 
-    /** Unregisters a previously registered event consumer. */
-    public void unregisterEventListener(Consumer<Integer> consumer) {
-        final IUnderstanderEventListener listener = mEventListeners.remove(consumer);
-        if (listener != null) {
+    /** Unregisters a previously registered event listener. */
+    public void unregisterEventListener(EventListener listener) {
+        if (mEventListeners.remove(listener)) {
             try {
                 final IUnderstanderTestService service = mService;
                 if (service != null) {
@@ -216,42 +263,6 @@ public class UnderstanderTestServiceClient implements AutoCloseable {
                 }
             } catch (RemoteException e) {
                 Log.w(TAG, "Failed to unregister event listener", e);
-            }
-        }
-    }
-
-    /**
-     * Registers a listener to be notified when hints are received.
-     *
-     * @param consumer the consumer to receive the unwrapped {@link ContextHint} list.
-     * @return an {@link AutoCloseable} that unregisters the listener when closed.
-     */
-    public AutoCloseable registerHintListener(Consumer<List<ContextHint>> consumer)
-            throws RemoteException {
-        unregisterHintListener(consumer);
-        final IUnderstanderHintListener listener =
-                new IUnderstanderHintListener.Stub() {
-                    @Override
-                    public void onHintsReceived(List<ContextHintWrapper> hints) {
-                        consumer.accept(ContextHintWrapper.unwrapList(hints));
-                    }
-                };
-        mHintListeners.put(consumer, listener);
-        getServiceOrThrow().registerHintListener(listener);
-        return () -> unregisterHintListener(consumer);
-    }
-
-    /** Unregisters a previously registered hint consumer. */
-    public void unregisterHintListener(Consumer<List<ContextHint>> consumer) {
-        final IUnderstanderHintListener listener = mHintListeners.remove(consumer);
-        if (listener != null) {
-            try {
-                final IUnderstanderTestService service = mService;
-                if (service != null) {
-                    service.unregisterHintListener(listener);
-                }
-            } catch (RemoteException e) {
-                Log.w(TAG, "Failed to unregister hint listener", e);
             }
         }
     }
@@ -271,17 +282,51 @@ public class UnderstanderTestServiceClient implements AutoCloseable {
         getServiceOrThrow().publishEvent(eventType);
     }
 
-    /**
-     * Publishes a collection of unwrapped {@link ContextHint}s to the test service, wrapping them
-     * internally.
-     */
-    public void publishHints(Collection<ContextHint> hints) throws RemoteException {
-        getServiceOrThrow().publishHints(ContextHintWrapper.wrapList(hints));
+    /** Publishes an onUnderstand event from an understander. */
+    public void publishUnderstand(Set<ContextHint> hints, int destinations) throws RemoteException {
+        getServiceOrThrow().publishUnderstand(ContextHintWrapper.wrapList(hints), destinations);
     }
 
-    /** Publishes an unwrapped {@link ContextHint} to the test service, wrapping it internally. */
-    public void publishHint(ContextHint hint) throws RemoteException {
-        getServiceOrThrow().publishHint(hint != null ? new ContextHintWrapper(hint) : null);
+    /**
+     * Publishes createRemoteViews parameters from a CtsVisualizerSession using the client config.
+     */
+    public void publishVisualizerCreateRemoteViews(InsightVisualizerClientConfig config)
+            throws RemoteException {
+        getServiceOrThrow()
+                .publishVisualizerCreateRemoteViews(
+                        config.getMaximumWidth(),
+                        config.getMaximumHeight(),
+                        config.getBackgroundColor().toArgb(),
+                        config.getExtras());
+    }
+
+    /** Publishes session close reason from a CtsVisualizerSession. */
+    public void publishVisualizerClose(int reason) throws RemoteException {
+        getServiceOrThrow().publishVisualizerClose(reason);
+    }
+
+    /** Publishes an onHandleEvent insight interaction event. */
+    public void publishInsightEvent(String packageName, InsightEvent event) throws RemoteException {
+        getServiceOrThrow().publishInsightEvent(packageName, event);
+    }
+
+    /**
+     * Configures the {@link RemoteViews} that {@code CtsVisualizerSession} should return from
+     * {@code createRemoteViewsForHints}. Passing {@code null} configures a {@code null} response,
+     * which can be used to exercise the framework's handling of a visualizer that returns no views.
+     */
+    public void setVisualizerRemoteViews(RemoteViews remoteViews) throws RemoteException {
+        getServiceOrThrow().setVisualizerRemoteViews(remoteViews);
+    }
+
+    /** Gets the configured visualizer {@link RemoteViews}, or {@code null} if none is set. */
+    public RemoteViews getVisualizerRemoteViews() throws RemoteException {
+        return getServiceOrThrow().getVisualizerRemoteViews();
+    }
+
+    /** Clears any configured visualizer {@link RemoteViews}. */
+    public void clearVisualizerRemoteViews() throws RemoteException {
+        getServiceOrThrow().clearVisualizerRemoteViews();
     }
 
     /** Configures a response insight to return for a specific destination. */
@@ -311,23 +356,15 @@ public class UnderstanderTestServiceClient implements AutoCloseable {
             } catch (RemoteException e) {
                 Log.w(TAG, "Failed to clear response insights during close", e);
             }
-            for (IUnderstanderEventListener listener : mEventListeners.values()) {
+            for (EventListener listener : mEventListeners) {
                 try {
                     service.unregisterEventListener(listener);
                 } catch (RemoteException e) {
                     Log.w(TAG, "Failed to unregister event listener during close", e);
                 }
             }
-            for (IUnderstanderHintListener listener : mHintListeners.values()) {
-                try {
-                    service.unregisterHintListener(listener);
-                } catch (RemoteException e) {
-                    Log.w(TAG, "Failed to unregister hint listener during close", e);
-                }
-            }
         }
         mEventListeners.clear();
-        mHintListeners.clear();
         if (mContext != null && mConnection != null) {
             try {
                 mContext.unbindService(mConnection);

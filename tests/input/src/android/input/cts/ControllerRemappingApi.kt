@@ -25,23 +25,22 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-class ControllerRemappingApi(val inputManager: InputManager, val deviceId: Int) {
+class ControllerRemappingApi(
+    val inputManager: InputManager,
+    val identifier: InputDeviceIdentifier,
+) {
     companion object {
         /** See {@link MotionEvent#AXIS_DISABLED} */
         const val AXIS_DISABLED = -1
     }
 
-    private val listener = TestInputDeviceListener(deviceId)
+    private val listener = TestInputDeviceListener(inputManager, identifier)
 
     init {
         inputManager.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
     }
 
-    fun remapControllerButtonAndWait(
-        identifier: InputDeviceIdentifier,
-        fromButton: Int,
-        toButton: Int,
-    ) {
+    fun remapControllerButtonAndWait(fromButton: Int, toButton: Int) {
         listener.reset()
         SystemUtil.runWithShellPermissionIdentity(
             { inputManager.remapControllerButton(identifier, fromButton, toButton) },
@@ -50,11 +49,7 @@ class ControllerRemappingApi(val inputManager: InputManager, val deviceId: Int) 
         listener.waitForDeviceChanged()
     }
 
-    fun remapControllerButtonToAxisAndWait(
-        identifier: InputDeviceIdentifier,
-        fromButton: Int,
-        toAxis: Int,
-    ) {
+    fun remapControllerButtonToAxisAndWait(fromButton: Int, toAxis: Int) {
         listener.reset()
         SystemUtil.runWithShellPermissionIdentity(
             { inputManager.remapControllerButtonToAxis(identifier, fromButton, toAxis) },
@@ -63,7 +58,7 @@ class ControllerRemappingApi(val inputManager: InputManager, val deviceId: Int) 
         listener.waitForDeviceChanged()
     }
 
-    fun remapControllerAxisAndWait(identifier: InputDeviceIdentifier, fromAxis: Int, toAxis: Int) {
+    fun remapControllerAxisAndWait(fromAxis: Int, toAxis: Int) {
         listener.reset()
         SystemUtil.runWithShellPermissionIdentity(
             { inputManager.remapControllerAxis(identifier, fromAxis, toAxis) },
@@ -72,7 +67,7 @@ class ControllerRemappingApi(val inputManager: InputManager, val deviceId: Int) 
         listener.waitForDeviceChanged()
     }
 
-    fun removeControllerButtonRemappingAndWait(identifier: InputDeviceIdentifier, fromButton: Int) {
+    fun removeControllerButtonRemappingAndWait(fromButton: Int) {
         listener.reset()
         SystemUtil.runWithShellPermissionIdentity(
             { inputManager.removeControllerButtonRemapping(identifier, fromButton) },
@@ -81,10 +76,7 @@ class ControllerRemappingApi(val inputManager: InputManager, val deviceId: Int) 
         listener.waitForDeviceChanged()
     }
 
-    fun removeControllerButtonToAxisRemappingAndWait(
-        identifier: InputDeviceIdentifier,
-        fromButton: Int,
-    ) {
+    fun removeControllerButtonToAxisRemappingAndWait(fromButton: Int) {
         listener.reset()
         SystemUtil.runWithShellPermissionIdentity(
             { inputManager.removeControllerButtonToAxisRemapping(identifier, fromButton) },
@@ -93,7 +85,7 @@ class ControllerRemappingApi(val inputManager: InputManager, val deviceId: Int) 
         listener.waitForDeviceChanged()
     }
 
-    fun removeControllerAxisRemappingAndWait(identifier: InputDeviceIdentifier, fromAxis: Int) {
+    fun removeControllerAxisRemappingAndWait(fromAxis: Int) {
         listener.reset()
         SystemUtil.runWithShellPermissionIdentity(
             { inputManager.removeControllerAxisRemapping(identifier, fromAxis) },
@@ -102,27 +94,27 @@ class ControllerRemappingApi(val inputManager: InputManager, val deviceId: Int) 
         listener.waitForDeviceChanged()
     }
 
-    fun clearAllControllerButtonRemappings(identifier: InputDeviceIdentifier) {
+    fun clearAllControllerButtonRemappings() {
         SystemUtil.runWithShellPermissionIdentity(
             { inputManager.clearAllControllerButtonRemappings(identifier) },
             "android.permission.CONTROLLER_REMAPPING",
         )
     }
 
-    fun clearAllControllerButtonToAxisRemappings(identifier: InputDeviceIdentifier) {
+    fun clearAllControllerButtonToAxisRemappings() {
         SystemUtil.runWithShellPermissionIdentity(
             { inputManager.clearAllControllerButtonToAxisRemappings(identifier) },
             "android.permission.CONTROLLER_REMAPPING",
         )
     }
 
-    fun clearAllControllerButtonToAxisRemappingsAndWait(identifier: InputDeviceIdentifier) {
+    fun clearAllControllerButtonToAxisRemappingsAndWait() {
         listener.reset()
-        clearAllControllerButtonToAxisRemappings(identifier)
+        clearAllControllerButtonToAxisRemappings()
         listener.waitForDeviceChanged()
     }
 
-    fun clearAllControllerAxisRemappings(identifier: InputDeviceIdentifier) {
+    fun clearAllControllerAxisRemappings() {
         SystemUtil.runWithShellPermissionIdentity(
             { inputManager.clearAllControllerAxisRemappings(identifier) },
             "android.permission.CONTROLLER_REMAPPING",
@@ -130,7 +122,10 @@ class ControllerRemappingApi(val inputManager: InputManager, val deviceId: Int) 
     }
 }
 
-internal class TestInputDeviceListener(val deviceId: Int) : InputManager.InputDeviceListener {
+internal class TestInputDeviceListener(
+    private val inputManager: InputManager,
+    private val identifier: InputDeviceIdentifier,
+) : InputManager.InputDeviceListener {
     private var latch = CountDownLatch(1)
 
     override fun onInputDeviceAdded(deviceId: Int) {}
@@ -138,7 +133,7 @@ internal class TestInputDeviceListener(val deviceId: Int) : InputManager.InputDe
     override fun onInputDeviceRemoved(deviceId: Int) {}
 
     override fun onInputDeviceChanged(deviceId: Int) {
-        if (deviceId == this.deviceId) {
+        if (inputManager.getInputDevice(deviceId)?.identifier == identifier) {
             latch.countDown()
         }
     }

@@ -2135,7 +2135,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @AsbSecurityTest(cveBugId = 527036109)
     public void testSdkSandbox_whenVisible_allowed() throws Exception {
         assumeTrue("SDK Sandbox not available on device", isSdkSandboxAvailable());
         // Start AppA SdkHost in foreground (visible, non-PiP)
@@ -2156,7 +2155,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @AsbSecurityTest(cveBugId = 527036109)
     public void testSdkSandbox_whenPip_blocked() throws Exception {
         assumeTrue("SDK Sandbox not available on device", isSdkSandboxAvailable());
         assumeTrue("Picture-in-picture not supported", supportsPip());
@@ -2193,7 +2191,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @AsbSecurityTest(cveBugId = 527036109)
     public void testSdkSandbox_whenBackground_blocked() throws Exception {
         assumeTrue("SDK Sandbox not available on device", isSdkSandboxAvailable());
         // Start AppA SdkHost in foreground to allow loading SDK
@@ -2220,7 +2217,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @AsbSecurityTest(cveBugId = 527036109)
     public void testPcc_whenVisible_allowed() throws Exception {
         assumeTrue("PCC sandbox not available on device", isPccAvailable());
         // Start AppA PCC in foreground (visible, non-PiP)
@@ -2242,7 +2238,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @AsbSecurityTest(cveBugId = 527036109)
     public void testPcc_whenPip_blocked() throws Exception {
         assumeTrue("PCC sandbox not available on device", isPccAvailable());
         assumeTrue("Picture-in-picture not supported", supportsPip());
@@ -2278,7 +2273,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @AsbSecurityTest(cveBugId = 527036109)
     public void testPcc_whenBackground_blocked() throws Exception {
         assumeTrue("PCC sandbox not available on device", isPccAvailable());
         // Ensure AppA and AppA PCC are in background (not visible)

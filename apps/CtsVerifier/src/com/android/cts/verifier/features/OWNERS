@@ -1,1 +1,2 @@
 per-file EyeDropperTestActivity.kt = file:platform/packages/apps/EyeDropper:/OWNERS
+per-file Home* = file:platform/cts:/apps/CtsVerifierHomeApp/OWNERS

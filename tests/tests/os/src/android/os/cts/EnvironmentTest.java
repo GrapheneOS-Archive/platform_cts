@@ -23,6 +23,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import android.app.privatecompute.flags.Flags;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.os.Environment;
@@ -31,6 +32,7 @@ import android.os.storage.StorageManager;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.DisabledOnRavenwood;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.system.Os;
@@ -340,5 +342,43 @@ public class EnvironmentTest {
         File baseDir = Environment.getDataDirectory();
         var res = Environment.buildPath(baseDir, "a", "b");
         assertEquals(res, new File(new File(baseDir, "a"), "b").getAbsoluteFile());
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.os.Environment#getPccDataCePackageDirectoryForUser",
+                "android.os.Environment#getPccDataDePackageDirectoryForUser"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_DATA_DIRECTORY_APIS)
+    @DisabledOnRavenwood(blockedBy = StorageManager.class)
+    public void testPccDataPackageDirectoryForUser() {
+        var appInfo = sContext.getApplicationInfo();
+        UUID uuid = appInfo.storageUuid;
+        UserHandle user = sContext.getUser();
+        String packageName = sContext.getPackageName();
+
+        File ceDir = Environment.getPccDataCePackageDirectoryForUser(uuid, user, packageName);
+        File deDir = Environment.getPccDataDePackageDirectoryForUser(uuid, user, packageName);
+
+        assertNotNull(ceDir);
+        assertNotNull(deDir);
+
+        assertAbsolute(ceDir);
+        assertAbsolute(deDir);
+
+        File expectedCe =
+                new File(
+                        Environment.getDataCePackageDirectoryForUser(uuid, user, packageName)
+                                .getParentFile(),
+                        packageName + "-pcc");
+        File expectedDe =
+                new File(
+                        Environment.getDataDePackageDirectoryForUser(uuid, user, packageName)
+                                .getParentFile(),
+                        packageName + "-pcc");
+
+        assertEquals(expectedCe, ceDir);
+        assertEquals(expectedDe, deDir);
     }
 }
