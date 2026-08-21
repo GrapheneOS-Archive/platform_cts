@@ -50,7 +50,6 @@ import com.google.auto.value.AutoAnnotation
 @Retention(AnnotationRetention.RUNTIME)
 @AnnotationPriority(DO_PO_PRIORITY)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
-// TODO(b/206441366): Add instant app support
 @RequireNotInstantApp(reason = "Instant Apps cannot run Enterprise Tests")
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ENTERPRISE)
 annotation class EnsureHasProfileOwner(
