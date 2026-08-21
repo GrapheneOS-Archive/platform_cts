@@ -443,7 +443,13 @@ public class PopupMenuTest {
 
     @Test
     public void testHoverSelectsMenuItem() throws Throwable {
-        mBuilder = new Builder().withExtraItems(100).withAnchorId(R.id.anchor_upper_left);
+        // Use empty popup style to remove all transitions from the popup. That way we don't
+        // need to synchronize with the popup window enter transition before proceeding.
+        mBuilder =
+                new Builder()
+                        .withExtraItems(100)
+                        .withAnchorId(R.id.anchor_upper_left)
+                        .withPopupStyleResource(R.style.PopupWindow_NullTransitions);
         mActivityRule.runOnUiThread(mBuilder::show);
 
         mInstrumentation.waitForIdleSync();
