@@ -19,6 +19,8 @@ package android.autofillservice.cts.inline;
 import static android.app.Activity.RESULT_CANCELED;
 import static android.app.Activity.RESULT_OK;
 import static android.autofillservice.cts.testcore.AugmentedHelper.assertBasicRequestInfo;
+import static android.autofillservice.cts.testcore.AugmentedHelper.resetAugmentedService;
+import static android.autofillservice.cts.testcore.AugmentedTimeouts.AUGMENTED_CONNECTION_TIMEOUT;
 import static android.autofillservice.cts.testcore.CannedFillResponse.NO_RESPONSE;
 import static android.autofillservice.cts.testcore.Helper.ID_USERNAME;
 
@@ -33,6 +35,7 @@ import android.autofillservice.cts.testcore.CtsAugmentedAutofillService;
 import android.autofillservice.cts.testcore.Helper;
 import android.autofillservice.cts.testcore.InlineUiBot;
 import android.content.IntentSender;
+import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
 import android.service.autofill.Dataset;
 import android.view.autofill.AutofillId;
@@ -86,6 +89,25 @@ public class InlineAugmentedAuthTest
         // race it and get back the stale cached intent with the previous test's extras. Evicting
         // here in @After moves the cancel a full @Before chain earlier, closing the race.
         AugmentedAuthActivity.resetStaticState();
+    }
+
+    /**
+     * Cleans up the augmented service connection between tests to prevent cross-test response
+     * theft.
+     *
+     * <p>An auth flow returning to {@link AugmentedLoginActivity} fires trailing augmented requests
+     * whose handlers park in {@code AugmentedReplier.mResponses.poll()}. The base {@code @Before}'s
+     * {@code reset()} does not unblock a parked handler, so it survives into the next test and
+     * steals its canned response, leaving that test's request unanswered. Tear the service down and
+     * wait past {@code AUGMENTED_CONNECTION_TIMEOUT} so any parked handler drains first. See
+     * b/546104350.
+     */
+    @After
+    public void cleanUpAugmentedServiceConnection() throws Exception {
+        resetAugmentedService(sContext);
+        waitUntilDisconnected();
+        // Wait past the connection timeout so any parked handler drains before the next test.
+        SystemClock.sleep(AUGMENTED_CONNECTION_TIMEOUT.ms() + 1_000);
     }
 
     @FlakyTest(
