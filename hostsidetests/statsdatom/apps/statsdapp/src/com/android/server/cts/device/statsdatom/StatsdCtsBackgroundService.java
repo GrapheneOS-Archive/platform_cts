@@ -45,7 +45,7 @@ public class StatsdCtsBackgroundService extends IntentService {
                 sleep(SLEEP_OF_ACTION_BACKGROUND_SLEEP);
                 break;
             case ACTION_ALLOCATE_MEMORY:
-                new Thread(MemoryHogger::allocate).start();
+                MemoryHogger.allocate();
                 break;
             case ACTION_END_IMMEDIATELY:
                 break;
