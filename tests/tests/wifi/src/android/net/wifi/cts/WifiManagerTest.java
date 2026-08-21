@@ -2514,6 +2514,20 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         TestExecutor executor = new TestExecutor();
         TestLocalOnlyHotspotCallback callback = new TestLocalOnlyHotspotCallback(mLock);
         boolean wifiEnabled = sWifiManager.isWifiEnabled();
+        // This test starts LOHS as an unprivileged caller (without privileged Wi-Fi permissions).
+        // On single-interface or non-concurrent STA+AP platforms (such as the Goldfish
+        // emulator), HalDeviceManager cannot allocate an AP interface while STA is active
+        // for an unprivileged caller, because unprivileged callers cannot preempt an active
+        // STA interface.
+        // Therefore, if Wi-Fi is currently enabled, we explicitly disable Wi-Fi STA prior to
+        // starting LOHS to avoid AP allocation failure, and restore the initial Wi-Fi state in
+        // the finally block.
+        if (wifiEnabled) {
+            ShellIdentityUtils.invokeWithShellPermissions(() ->
+                    sWifiManager.setWifiEnabled(false));
+            PollingCheck.check("Wifi turn off failed!", WIFI_OFF_ON_TIMEOUT_MILLIS,
+                    () -> !sWifiManager.isWifiEnabled());
+        }
         try {
             // No shell permission identity adopted, so we lack NETWORK_SETTINGS.
             // But we should have NEARBY_WIFI_DEVICES to pass the initial SystemApi check.
@@ -2540,8 +2554,18 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                 assertTrue(callback.onFailedCalled);
             }
         } finally {
-            // clean up
-            stopLocalOnlyHotspot(callback, wifiEnabled);
+            // Clean up: Pass false as wasWifiEnabled because Wi-Fi STA was explicitly disabled
+            // prior to starting LOHS, so stopLocalOnlyHotspot expects Wi-Fi to remain off.
+            stopLocalOnlyHotspot(callback, false);
+            if (wifiEnabled) {
+                // Re-enable Wi-Fi if it was enabled initially prior to starting this test.
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> sWifiManager.setWifiEnabled(true));
+                PollingCheck.check(
+                        "Wi-Fi failed to be re-enabled",
+                        TEST_WAIT_DURATION_MS,
+                        () -> sWifiManager.isWifiEnabled());
+            }
         }
     }
 
