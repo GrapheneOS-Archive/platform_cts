@@ -280,6 +280,7 @@ android_test {
         "src/android/telephony/satellite/cts/SatellitePositionTest.java",
         "src/android/telephony/satellite/cts/SatelliteSubscriberInfoTest.java",
         "src/android/telephony/satellite/cts/SatelliteSubscriberProvisionStatusTest.java",
+        "src/android/telephony/satellite/cts/SystemSelectionSpecifierTest.java",
         "src/android/telephony/cts/ServiceStateRadioStateListener.java",
         "src/android/telephony/cts/InCallServiceStateValidator.java",
         "src/android/telephony/ims/cts/ImsServiceConnector.java",
