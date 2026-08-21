@@ -31,7 +31,6 @@ import android.content.pm.PackageManager;
 import android.hardware.hdmi.HdmiControlManager;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceVolumeManager;
-import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.media.session.MediaSession;
@@ -211,7 +210,7 @@ public class MediaActivityTest {
 
         AudioTrack track = null;
         try {
-            track = createAndStartAudioTrack(sessionStream);
+            track = SessionUtils.startAudioTrack(sessionStream);
             // The key event can be ignored and show volume panel instead. Use polling.
             assertWithMessage("failed to adjust stream volume that foreground activity want")
                     .that(
@@ -377,36 +376,6 @@ public class MediaActivityTest {
             }
         }
         return pollingCount >= 0;
-    }
-
-    private AudioTrack createAndStartAudioTrack(int streamType) {
-        int sampleRate = 44100;
-        int channelConfig = AudioFormat.CHANNEL_OUT_MONO;
-        int audioFormat = AudioFormat.ENCODING_PCM_16BIT;
-        int frameCount = 44100;
-        int bufferSize = frameCount * 2;
-        byte[] audioData = new byte[bufferSize];
-
-        AudioTrack track =
-                new AudioTrack.Builder()
-                        .setAudioAttributes(
-                                new AudioAttributes.Builder()
-                                        .setLegacyStreamType(streamType)
-                                        .build())
-                        .setAudioFormat(
-                                new AudioFormat.Builder()
-                                        .setSampleRate(sampleRate)
-                                        .setChannelMask(channelConfig)
-                                        .setEncoding(audioFormat)
-                                        .build())
-                        .setBufferSizeInBytes(bufferSize)
-                        .setTransferMode(AudioTrack.MODE_STATIC)
-                        .build();
-
-        track.write(audioData, 0, audioData.length);
-        track.setLoopPoints(0, frameCount, -1);
-        track.play();
-        return track;
     }
 
     private boolean isVolumeFixedOrFull() {

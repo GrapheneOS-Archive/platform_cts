@@ -21,13 +21,8 @@ import android.app.NotificationManager;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.content.res.Resources;
-import android.media.AudioManager;
-import android.media.AudioPlaybackConfiguration;
-import android.media.MediaPlayer;
 import android.media.session.MediaSessionManager.RemoteUserInfo;
 import android.net.Uri;
-import android.os.Handler;
-import android.os.HandlerThread;
 import android.os.ParcelFileDescriptor;
 import android.os.UserHandle;
 import android.util.Log;
@@ -41,10 +36,7 @@ import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.List;
 import java.util.Scanner;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 public class Utils {
     private static final String TAG = "CtsMediaTestUtil";
@@ -153,64 +145,6 @@ public class Utils {
     }
 
     /**
-     * Assert that a media playback is started and an active {@link AudioPlaybackConfiguration}
-     * is created once. The playback will be stopped immediately after that.
-     * <p>For a media session to receive media button events, an actual playback is needed.
-     */
-    public static void assertMediaPlaybackStarted(Context context) {
-        final AudioManager am = context.getSystemService(AudioManager.class);
-        final HandlerThread handlerThread = new HandlerThread(TAG);
-        handlerThread.start();
-        final TestAudioPlaybackCallback callback = new TestAudioPlaybackCallback();
-        MediaPlayer mediaPlayer = null;
-
-        try {
-            final int activeConfigSizeBeforeStart = am.getActivePlaybackConfigurations().size();
-            final int expectedSize = activeConfigSizeBeforeStart + 1;
-            final Handler handler = new Handler(handlerThread.getLooper());
-
-            am.registerAudioPlaybackCallback(callback, handler);
-            mediaPlayer = MediaPlayer.create(context, R.raw.sine1khzs40dblong);
-            mediaPlayer.start();
-
-            // Split our total timeout into smaller polling windows (e.g., 3 attempts of 400ms)
-            final int maxAttempts = 3;
-            final long sliceTimeoutMs = TEST_TIMING_TOLERANCE_MS / maxAttempts;
-            boolean success = false;
-
-            for (int attempt = 0; attempt < maxAttempts; attempt++) {
-                // Wait for *a* configuration change event to happen
-                if (callback.waitForEvent(sliceTimeoutMs)) {
-                    // Check if this event brought us to our expected size
-                    if (callback.getActiveConfigSize() == expectedSize) {
-                        success = true;
-                        break; // Found it! Exit loop early.
-                    } else {
-                        Log.w(TAG, "Callback fired but config size was " + callback.getActiveConfigSize()
-                                + " instead of " + expectedSize + ". Resetting latch to try again.");
-                        callback.resetLatch(); // Reset to listen for the NEXT event
-                    }
-                }
-            }
-            if (!success) {
-                Assert.fail("Failed to create an active AudioPlaybackConfiguration"
-                        + " activeConfigSizeBeforeStart=" + activeConfigSizeBeforeStart
-                        + ", callback.mActiveConfigSize=" + callback.getActiveConfigSize());
-            }
-        } catch (InterruptedException e) {
-            Assert.fail("Failed to create an active AudioPlaybackConfiguration");
-        } finally {
-            am.unregisterAudioPlaybackCallback(callback);
-            if (mediaPlayer != null) {
-                mediaPlayer.stop();
-                mediaPlayer.release();
-                mediaPlayer = null;
-            }
-            handlerThread.quitSafely();
-        }
-    }
-
-    /**
      * Gets the {@link com.android.internal.R.bool#config_ringtoneVibrationSettingsSupported} value.
      * @return {@code true} If the device supports ringtone vibration settings.
      */
@@ -244,36 +178,5 @@ public class Utils {
                 + "</vibration-effect>");
         writer.close();
         return tempFile;
-    }
-
-    private static class TestAudioPlaybackCallback extends AudioManager.AudioPlaybackCallback {
-        private final Object mLock = new Object(); // Ensures atomic reads/writes
-        private CountDownLatch mCountDownLatch = new CountDownLatch(1);
-        private int mActiveConfigSize;
-
-        @Override
-        public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
-            synchronized (mLock) {
-                mActiveConfigSize = configs.size();
-            }
-            mCountDownLatch.countDown();
-        }
-
-        // Helper to safely read the size from the test thread
-        public int getActiveConfigSize() {
-            synchronized (mLock) {
-                return mActiveConfigSize;
-            }
-        }
-
-        // Helper to wait for an event
-        public boolean waitForEvent(long timeoutMs) throws InterruptedException {
-            return mCountDownLatch.await(timeoutMs, TimeUnit.MILLISECONDS);
-        }
-
-        // Helper to clear the latch for the next configuration update
-        public void resetLatch() {
-            mCountDownLatch = new CountDownLatch(1);
-        }
     }
 }

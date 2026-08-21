@@ -49,7 +49,6 @@ import android.media.MediaSession2;
 import android.media.Rating;
 import android.media.VolumeProvider;
 import android.media.cts.ResourceReleaser;
-import android.media.cts.Utils;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
 import android.media.session.MediaSession.QueueItem;
@@ -84,6 +83,7 @@ import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.media.mediasession.flags.Flags;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.util.concurrent.ListenableFuture;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -536,8 +536,10 @@ public class MediaSessionTest {
         PendingIntent pi = PendingIntent.getBroadcast(mContext, 0, intent,
                 PendingIntent.FLAG_MUTABLE_UNAUDITED);
 
+        ListenableFuture<Void> isMediaButtonSession =
+                SessionUtils.waitForMediaButtonSession(mSessionManager, mSession.getSessionToken());
         // Play a sound so this session can get the priority.
-        Utils.assertMediaPlaybackStarted(getContext());
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
 
         // There is a different MediaSession that's created from StubMediaBrowserService class.
         // This session takes over all the callbacks. we need to change the state of our session
@@ -547,6 +549,8 @@ public class MediaSessionTest {
         // Sets the media button receiver. Framework will keep the broadcast receiver component name
         // from the pending intent in persistent storage.
         mSession.setMediaButtonReceiver(pi);
+
+        isMediaButtonSession.get(TIME_OUT_MS, TimeUnit.MILLISECONDS);
 
         // Call explicit release, so change in the media key event session can be notified with the
         // pending intent.
@@ -589,8 +593,9 @@ public class MediaSessionTest {
         PendingIntent pi = PendingIntent.getService(mContext, 0, intent,
                 PendingIntent.FLAG_MUTABLE_UNAUDITED);
 
-        // Play a sound so this session can get the priority.
-        Utils.assertMediaPlaybackStarted(getContext());
+        ListenableFuture<Void> isMediaButtonSession =
+                SessionUtils.waitForMediaButtonSession(mSessionManager, mSession.getSessionToken());
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
 
         // There is a different MediaSession that's created from StubMediaBrowserService class.
         // This session takes over all the callbacks. we need to change the state of our session
@@ -600,6 +605,8 @@ public class MediaSessionTest {
         // Sets the media button receiver. Framework would try to keep the pending intent in the
         // persistent store.
         mSession.setMediaButtonReceiver(pi);
+
+        isMediaButtonSession.get(TIME_OUT_MS, TimeUnit.MILLISECONDS);
 
         // Call explicit release, so change in the media key event session can be notified with the
         // pending intent.
@@ -646,7 +653,10 @@ public class MediaSessionTest {
                 PendingIntent.FLAG_MUTABLE_UNAUDITED);
 
         // Play a sound so this session can get the priority.
-        Utils.assertMediaPlaybackStarted(getContext());
+        ListenableFuture<Void> isMediaButtonSession =
+                SessionUtils.waitForMediaButtonSession(mSessionManager, mSession.getSessionToken());
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
+        isMediaButtonSession.get(TIME_OUT_MS, TimeUnit.MILLISECONDS);
 
         // Sets the media button receiver. Framework would try to keep the pending intent in the
         // persistent store.
@@ -679,8 +689,10 @@ public class MediaSessionTest {
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
     public void testSetMediaButtonBroadcastReceiver_broadcastReceiver() throws Exception {
+        ListenableFuture<Void> isMediaButtonSession =
+                SessionUtils.waitForMediaButtonSession(mSessionManager, mSession.getSessionToken());
         // Play a sound so this session can get the priority.
-        Utils.assertMediaPlaybackStarted(getContext());
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
 
         // Sets the broadcast receiver's component name. Framework will keep the component name in
         // persistent storage.
@@ -691,6 +703,8 @@ public class MediaSessionTest {
         // This session takes over all the callbacks. we need to change the state of our session
         // to STATE_PLAYING so it has higher priority.
         setPlaybackState(PlaybackState.STATE_PLAYING);
+
+        isMediaButtonSession.get(TIME_OUT_MS, TimeUnit.MILLISECONDS);
 
         // Call explicit release, so change in the media key event session can be notified using the
         // component name.
@@ -824,7 +838,10 @@ public class MediaSessionTest {
         setPlaybackState(PlaybackState.STATE_PLAYING);
 
         // A media playback is also needed to receive media key events.
-        Utils.assertMediaPlaybackStarted(getContext());
+        ListenableFuture<Void> isMediaButtonSession =
+                SessionUtils.waitForMediaButtonSession(mSessionManager, mSession.getSessionToken());
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
+        isMediaButtonSession.get(TIME_OUT_MS, TimeUnit.MILLISECONDS);
 
         sessionCallback.reset(1);
         simulateMediaKeyInput(KeyEvent.KEYCODE_MEDIA_PLAY);
@@ -967,7 +984,10 @@ public class MediaSessionTest {
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
     public void testReleaseNoCrashWithMultipleSessions() throws Exception {
         // Start a media playback for this app to receive media key events.
-        Utils.assertMediaPlaybackStarted(getContext());
+        ListenableFuture<Void> isMediaButtonSession =
+                SessionUtils.waitForMediaButtonSession(mSessionManager, mSession.getSessionToken());
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
+        isMediaButtonSession.get(TIME_OUT_MS, TimeUnit.MILLISECONDS);
 
         MediaSession anotherSession = null;
         try {

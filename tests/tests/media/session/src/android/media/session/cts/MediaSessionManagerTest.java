@@ -33,7 +33,6 @@ import android.media.Session2CommandGroup;
 import android.media.Session2Token;
 import android.media.VolumeProvider;
 import android.media.cts.ResourceReleaser;
-import android.media.cts.Utils;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
@@ -66,6 +65,8 @@ import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.media.mediasession.flags.Flags;
+
+import com.google.common.util.concurrent.ListenableFuture;
 
 import org.junit.After;
 import org.junit.Before;
@@ -296,8 +297,7 @@ public class MediaSessionManagerTest {
         // Fake the media session service so this session can take the media key events.
         session.setPlaybackState(state);
         session.setActive(true);
-        Utils.assertMediaPlaybackStarted(getInstrumentation().getTargetContext());
-
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
         return session;
     }
 
@@ -345,7 +345,10 @@ public class MediaSessionManagerTest {
         // Fake the media session service so this session can take the media key events.
         session.setPlaybackState(state);
         session.setActive(true);
-        Utils.assertMediaPlaybackStarted(getInstrumentation().getTargetContext());
+        ListenableFuture<Void> sessionDetected =
+                SessionUtils.waitForMediaButtonSession(mSessionManager, session.getSessionToken());
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
+        sessionDetected.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
 
         final int keyCode = KeyEvent.KEYCODE_MEDIA_PLAY;
         simulateMediaKeyInput(keyCode);
@@ -584,7 +587,10 @@ public class MediaSessionManagerTest {
         session.setActive(true);
 
         // A media playback is also needed to receive media key events.
-        Utils.assertMediaPlaybackStarted(getInstrumentation().getTargetContext());
+        ListenableFuture<Void> isMediaButtonSession =
+                SessionUtils.waitForMediaButtonSession(mSessionManager, session.getSessionToken());
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
+        isMediaButtonSession.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
 
         // Ensure that the listener is called for media key event,
         // and any other media sessions don't get the key.
@@ -650,7 +656,10 @@ public class MediaSessionManagerTest {
         session.setActive(true);
 
         // A media playback is also needed to receive media key events.
-        Utils.assertMediaPlaybackStarted(context);
+        ListenableFuture<Void> isMediaButtonSession =
+                SessionUtils.waitForMediaButtonSession(mSessionManager, session.getSessionToken());
+        SessionUtils.startAudioTrack(mResourceReleaser::add);
+        isMediaButtonSession.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
 
         // Dispatch key events 5 times.
         KeyEvent event = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY);
