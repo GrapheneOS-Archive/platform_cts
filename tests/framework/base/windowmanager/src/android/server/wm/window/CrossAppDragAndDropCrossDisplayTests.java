@@ -66,16 +66,14 @@ public class CrossAppDragAndDropCrossDisplayTests extends CrossAppDragAndDropTes
 
     private int mEnableDefaultDisplayInTopologyState;
 
-    @BeforeClass
-    public static void setUpClass() throws Exception {
-        assumeDeviceSupportsLaunchMode();
-        sConnectedDisplayTestRule.setupTestDisplays(1);
-    }
-
     @Before
     @Override
     public void setUp() throws Exception {
         super.setUp();
+        assumeDeviceSupportsLaunchMode();
+        if (sConnectedDisplayTestRule.getAddedDisplays().isEmpty()) {
+            sConnectedDisplayTestRule.setupTestDisplays(1);
+        }
         mEnableDefaultDisplayInTopologyState = isDefaultDisplayInTopologyEnabled();
     }
 
