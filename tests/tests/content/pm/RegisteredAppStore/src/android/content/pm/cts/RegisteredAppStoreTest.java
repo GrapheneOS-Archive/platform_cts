@@ -26,6 +26,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertThrows;
 
+import android.app.AppOpsManager;
 import android.app.role.OnRoleHoldersChangedListener;
 import android.app.role.RoleManager;
 import android.content.BroadcastReceiver;
@@ -56,6 +57,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.nene.TestApis;
+import com.android.compatibility.common.util.PollingCheck;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -129,6 +131,7 @@ public class RegisteredAppStoreTest {
     private Context mContext;
     private PackageInstaller mPackageInstaller;
     private RoleManager mRoleManager;
+    private AppOpsManager mAppOpsManager;
 
     @BeforeClass
     public static void setUpClass() throws Exception {
@@ -150,6 +153,7 @@ public class RegisteredAppStoreTest {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         mPackageInstaller = mContext.getPackageManager().getPackageInstaller();
         mRoleManager = mContext.getSystemService(RoleManager.class);
+        mAppOpsManager = mContext.getSystemService(AppOpsManager.class);
     }
 
     @After
@@ -157,6 +161,7 @@ public class RegisteredAppStoreTest {
         removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
         uninstallPackage(EMPTY_TEST_APP_PACKAGE_NAME);
         uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+        runShellCommand("cmd appops reset " + REGISTERED_APP_STORE_PACKAGE_NAME);
     }
 
     /**
@@ -458,6 +463,190 @@ public class RegisteredAppStoreTest {
                 android.Manifest.permission.OBSERVE_ROLE_HOLDERS);
 
         assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+    }
+
+    @Test
+    public void testStatusLoss_withActiveInstalls_grantsRequestInstallPackagesAppOp()
+            throws Exception {
+        // 1. Allowlist and install the registered app store package, waiting for role grant
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        executeAndWaitForRoleHolderStatus(() -> installPackage(TEST_APK_PATH), true);
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+
+        int uid = mContext.getPackageManager().getPackageUid(REGISTERED_APP_STORE_PACKAGE_NAME, 0);
+        int initialMode =
+                mAppOpsManager.unsafeCheckOpRawNoThrow(
+                        AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES,
+                        uid,
+                        REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertWithMessage(
+                        "Initial OP_REQUEST_INSTALL_PACKAGES mode for registered app store before"
+                                + " status loss should not be MODE_ALLOWED")
+                .that(initialMode)
+                .isNotEqualTo(AppOpsManager.MODE_ALLOWED);
+
+        // 2. Install a target app via the registered app store
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+
+        // 3. Disallowlist and wait for role revocation
+        executeAndWaitForRoleHolderStatus(
+                () -> removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME), false);
+        assertWithMessage("Registered app store role should be revoked after disallowlisting")
+                .that(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
+
+        // 4. Verify that OP_REQUEST_INSTALL_PACKAGES was granted
+        PollingCheck.waitFor(
+                5000,
+                () ->
+                        mAppOpsManager.unsafeCheckOpRawNoThrow(
+                                        AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES,
+                                        uid,
+                                        REGISTERED_APP_STORE_PACKAGE_NAME)
+                                == AppOpsManager.MODE_ALLOWED);
+        int finalMode =
+                mAppOpsManager.unsafeCheckOpRawNoThrow(
+                        AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES,
+                        uid,
+                        REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertWithMessage(
+                        "Expected OP_REQUEST_INSTALL_PACKAGES mode to be MODE_ALLOWED ("
+                                + AppOpsManager.MODE_ALLOWED
+                                + ") after status loss with active installs, but was mode "
+                                + finalMode)
+                .that(finalMode)
+                .isEqualTo(AppOpsManager.MODE_ALLOWED);
+    }
+
+    @Test
+    public void testStatusLoss_withoutActiveInstalls_doesNotGrantAppOp() throws Exception {
+        // 1. Allowlist and install the registered app store package, waiting for role grant
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        executeAndWaitForRoleHolderStatus(() -> installPackage(TEST_APK_PATH), true);
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+
+        int uid = mContext.getPackageManager().getPackageUid(REGISTERED_APP_STORE_PACKAGE_NAME, 0);
+
+        // 2. Disallowlist without installing any target apps, waiting for role revocation
+        executeAndWaitForRoleHolderStatus(
+                () -> removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME), false);
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+
+        // 3. Verify that OP_REQUEST_INSTALL_PACKAGES was NOT granted
+        int finalMode =
+                mAppOpsManager.unsafeCheckOpRawNoThrow(
+                        AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES,
+                        uid,
+                        REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertWithMessage(
+                        "Expected OP_REQUEST_INSTALL_PACKAGES mode NOT to be MODE_ALLOWED ("
+                                + AppOpsManager.MODE_ALLOWED
+                                + ") after status loss without active installs, but was mode "
+                                + finalMode)
+                .that(finalMode)
+                .isNotEqualTo(AppOpsManager.MODE_ALLOWED);
+    }
+
+    @Test
+    public void testStatusLoss_withoutActiveInstalls_preservesPreviouslyGrantedAppOp()
+            throws Exception {
+        // 1. Install the registered app store package
+        installPackage(TEST_APK_PATH);
+        int uid = mContext.getPackageManager().getPackageUid(REGISTERED_APP_STORE_PACKAGE_NAME, 0);
+
+        // 2. Pre-grant OP_REQUEST_INSTALL_PACKAGES
+        runShellCommand(
+                "cmd appops set --user "
+                        + Process.myUserHandle().getIdentifier()
+                        + " "
+                        + REGISTERED_APP_STORE_PACKAGE_NAME
+                        + " REQUEST_INSTALL_PACKAGES allow");
+
+        int initialMode =
+                mAppOpsManager.unsafeCheckOpRawNoThrow(
+                        AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES,
+                        uid,
+                        REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertWithMessage("Initial OP_REQUEST_INSTALL_PACKAGES mode should be MODE_ALLOWED")
+                .that(initialMode)
+                .isEqualTo(AppOpsManager.MODE_ALLOWED);
+
+        // 3. Allowlist and wait for role grant
+        executeAndWaitForRoleHolderStatus(
+                () ->
+                        allowlistPackageWithMetadata(
+                                REGISTERED_APP_STORE_PACKAGE_NAME,
+                                ALLOWLIST_DEVELOPER_NAME,
+                                ALLOWLIST_STORE_URL),
+                true);
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+
+        // 4. Disallowlist without active installs, waiting for role revocation
+        executeAndWaitForRoleHolderStatus(
+                () -> removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME), false);
+        assertWithMessage("Registered app store role should be revoked after disallowlisting")
+                .that(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
+
+        // 5. Verify that OP_REQUEST_INSTALL_PACKAGES remains MODE_ALLOWED
+        int finalMode =
+                mAppOpsManager.unsafeCheckOpRawNoThrow(
+                        AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES,
+                        uid,
+                        REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertWithMessage(
+                        "Expected OP_REQUEST_INSTALL_PACKAGES mode to remain MODE_ALLOWED ("
+                                + AppOpsManager.MODE_ALLOWED
+                                + ") after status loss, but was mode "
+                                + finalMode)
+                .that(finalMode)
+                .isEqualTo(AppOpsManager.MODE_ALLOWED);
+    }
+
+    private void executeAndWaitForRoleHolderStatus(Runnable action, boolean expectedHolder)
+            throws Exception {
+        final CountDownLatch latch = new CountDownLatch(1);
+        final OnRoleHoldersChangedListener listener =
+                (roleName, user) -> {
+                    if (ROLE_REGISTERED_APP_STORE.equals(roleName)) {
+                        boolean isHolder =
+                                hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME);
+                        if (isHolder == expectedHolder) {
+                            latch.countDown();
+                        }
+                    }
+                };
+
+        runWithShellPermissionIdentity(
+                () ->
+                        mRoleManager.addOnRoleHoldersChangedListenerAsUser(
+                                mContext.getMainExecutor(), listener, Process.myUserHandle()),
+                android.Manifest.permission.OBSERVE_ROLE_HOLDERS);
+
+        try {
+            action.run();
+            boolean success = latch.await(10, TimeUnit.SECONDS);
+            if (!success) {
+                throw new AssertionError(
+                        "Timeout waiting for ROLE_REGISTERED_APP_STORE status of "
+                                + REGISTERED_APP_STORE_PACKAGE_NAME
+                                + " to be "
+                                + expectedHolder);
+            }
+        } finally {
+            runWithShellPermissionIdentity(
+                    () ->
+                            mRoleManager.removeOnRoleHoldersChangedListenerAsUser(
+                                    listener, Process.myUserHandle()),
+                    android.Manifest.permission.OBSERVE_ROLE_HOLDERS);
+        }
+
+        runShellCommand("pm wait-for-handler --timeout 2000");
     }
 
     private void allowlistPackageWithMetadata(String packageName, String devName, String devUrl) {
