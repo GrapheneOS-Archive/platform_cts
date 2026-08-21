@@ -828,4 +828,62 @@ public class MediaMetricsAtomHostSideTests {
         }
         resetProperties();
     }
+
+    @Test
+    public void testMediaProcessingEvent_privilegedUidOverride() throws Exception {
+        turnOnForTesting();
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(android.Manifest.permission.UPDATE_DEVICE_STATS);
+        try {
+            Context context = InstrumentationRegistry.getInstrumentation().getContext();
+            MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
+            try (BundleSession s = manager.createBundleSession()) {
+                PersistableBundle b = new PersistableBundle();
+                b.putInt(BundleSession.KEY_STATSD_ATOM, 1279); // MediaProcessingEventReported
+                b.putString("mediaprocessingevent-processor-name", "test.processor");
+                b.putInt("mediaprocessingevent-event", 1); // EVENT_INITIALIZE
+                b.putInt("mediaprocessingevent-status", 1); // STATUS_SUCCEEDED
+                b.putIntArray("mediaprocessingevent-components", new int[] {1}); // COMPONENT_AUDIO_SPEED_ADJUSTMENT
+                b.putIntArray("mediaprocessingevent-component-scopes", new int[] {0});
+                b.putLong("mediaprocessingevent-flags", 123L);
+                b.putIntArray("mediaprocessingevent-metrics", new int[] {1}); // METRIC_AUDIO_SPEED_ADJUSTMENT_FACTOR
+                b.putLongArray("mediaprocessingevent-metric-values", new long[] {15000L}); // 1.5x speed
+                b.putInt("bundlesession-original-uid", 10200);
+                s.reportBundleMetrics(b);
+                writeSessionIdToFile(s.getSessionId().getStringId());
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+            resetProperties();
+        }
+    }
+
+    @Test
+    public void testMediaProcessingEvent_unprivilegedUidOverrideIgnored() throws Exception {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+        turnOnForTesting();
+        Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
+        try (BundleSession s = manager.createBundleSession()) {
+            PersistableBundle b = new PersistableBundle();
+            b.putInt(BundleSession.KEY_STATSD_ATOM, 1279); // MediaProcessingEventReported
+            b.putString("mediaprocessingevent-processor-name", "test.processor");
+            b.putInt("mediaprocessingevent-event", 1); // EVENT_INITIALIZE
+            b.putInt("mediaprocessingevent-status", 1); // STATUS_SUCCEEDED
+            b.putIntArray("mediaprocessingevent-components", new int[] {1}); // COMPONENT_AUDIO_SPEED_ADJUSTMENT
+            b.putIntArray("mediaprocessingevent-component-scopes", new int[] {0});
+            b.putLong("mediaprocessingevent-flags", 123L);
+            b.putIntArray("mediaprocessingevent-metrics", new int[] {1}); // METRIC_AUDIO_SPEED_ADJUSTMENT_FACTOR
+            b.putLongArray("mediaprocessingevent-metric-values", new long[] {15000L}); // 1.5x speed
+            b.putInt("bundlesession-original-uid", 10200);
+            s.reportBundleMetrics(b);
+            writeSessionIdToFile(s.getSessionId().getStringId());
+        }
+        resetProperties();
+    }
 }
