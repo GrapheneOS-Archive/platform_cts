@@ -65,6 +65,33 @@ android_test_helper_app {
 }
 
 android_test_helper_app {
+    name: "CtsBackgroundActivityAppASdkHost",
+    defaults: ["cts_support_defaults"],
+
+    static_libs: [
+        "cts-wm-app-base",
+        "cts-background-activity-common",
+        "cts_window-sidecar",
+        "cts_window-extensions",
+        "cts_window_jetpack_utils",
+    ],
+
+    srcs: ["src/**/*.java"],
+
+    target_sdk_version: "current",
+
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+
+    manifest: "AndroidManifestSdkHost.xml",
+    aaptflags: [
+        "--rename-manifest-package android.server.wm.backgroundactivity.appasdkhost",
+    ],
+}
+
+android_test_helper_app {
     name: "CtsBackgroundActivityAppASdkSandbox",
     defaults: ["cts_support_defaults"],
 
