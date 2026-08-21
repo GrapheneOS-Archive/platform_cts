@@ -22,11 +22,14 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.WorkerThread;
 
+import com.android.cts.audiorts.proto.PlaySoundRequest;
 import com.android.cts.audiorts.proto.ResetRigRequest;
 import com.android.cts.audiorts.proto.RigCapability;
 import com.android.cts.audiorts.proto.RigControlResponse;
 import com.android.cts.audiorts.proto.RigControlServiceGrpc;
 import com.android.cts.audiorts.proto.SetPeripheralConnectionRequest;
+import com.android.cts.audiorts.proto.SoundType;
+import com.android.cts.audiorts.proto.StopSoundRequest;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -97,6 +100,27 @@ public class RtsRigController implements RtsRigControllerBridge {
     public boolean resetRigState() {
         ResetRigRequest request = ResetRigRequest.newBuilder().build();
         return executeWithRetry("ResetRigState", stub -> stub.resetRig(request));
+    }
+
+    @WorkerThread
+    @Override
+    public boolean playSound(SoundType soundType) {
+        if (soundType == null || soundType == SoundType.SOUND_TYPE_UNSPECIFIED) {
+            Log.e(TAG, "Cannot play sound for UNSPECIFIED sound type.");
+            return false;
+        }
+
+        PlaySoundRequest request = PlaySoundRequest.newBuilder().setSoundType(soundType).build();
+
+        return executeWithRetry(
+                "PlaySound(" + soundType.name() + ")", stub -> stub.playSound(request));
+    }
+
+    @WorkerThread
+    @Override
+    public boolean stopSound() {
+        StopSoundRequest request = StopSoundRequest.newBuilder().build();
+        return executeWithRetry("StopSound", stub -> stub.stopSound(request));
     }
 
     private boolean executeWithRetry(

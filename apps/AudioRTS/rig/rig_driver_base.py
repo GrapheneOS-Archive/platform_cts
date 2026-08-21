@@ -47,6 +47,27 @@ class RigDriverBase(abc.ABC):
     pass
 
   @abc.abstractmethod
+  def play_sound(self, sound_type_val: int) -> bool:
+    """Starts playing acoustic sound on the rig's speaker for the given SoundType enum.
+
+    Args:
+      sound_type_val: Integer enum value from SoundType protobuf.
+
+    Returns:
+      True if the hardware command succeeded and was confirmed by the rig.
+    """
+    pass
+
+  @abc.abstractmethod
+  def stop_sound(self) -> bool:
+    """Stops any active acoustic sound playback on the rig's speaker.
+
+    Returns:
+      True if the hardware stop command succeeded and was confirmed by the rig.
+    """
+    pass
+
+  @abc.abstractmethod
   def close(self) -> None:
     """Closes the underlying communication interface and releases hardware handles."""
     pass

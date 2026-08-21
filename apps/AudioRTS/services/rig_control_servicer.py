@@ -111,3 +111,60 @@ class RigControlServicer(audio_rts_api_pb2_grpc.RigControlServiceServicer):
         )
 
     return RigControlResponse(success=True)
+
+  def PlaySound(
+      self,
+      request: audio_rts_api_pb2.PlaySoundRequest,
+      context: grpc.ServicerContext,
+  ) -> RigControlResponse:
+    """Handles requests to play acoustic sound on the physical rig's speaker."""
+    sound_val = request.sound_type
+
+    try:
+      sound_name = audio_rts_api_pb2.SoundType.Name(sound_val)
+    except ValueError:
+      logging.error("RigControlServicer: Unknown sound type value: %s", sound_val)
+      return RigControlResponse(
+          success=False,
+          error_message=f"Unknown sound type value: {sound_val}",
+      )
+
+    if sound_val == audio_rts_api_pb2.SOUND_TYPE_UNSPECIFIED:
+      logging.warning("RigControlServicer: Rejected UNSPECIFIED sound type")
+      return RigControlResponse(
+          success=False,
+          error_message="Cannot play UNSPECIFIED sound type",
+      )
+
+    logging.info("RigControlServicer: PlaySound(%s)", sound_name)
+
+    if self._rig_driver:
+      success = self._rig_driver.play_sound(sound_val)
+      if not success:
+        return RigControlResponse(
+            success=False,
+            error_message=(
+                f"Physical rig sound playback execution failed for {sound_name}"
+            ),
+        )
+
+    return RigControlResponse(success=True)
+
+  def StopSound(
+      self,
+      request: audio_rts_api_pb2.StopSoundRequest,
+      context: grpc.ServicerContext,
+  ) -> RigControlResponse:
+    """Handles requests to stop any active acoustic sound playback on the rig's speaker."""
+    logging.info("RigControlServicer: StopSound()")
+
+    if self._rig_driver:
+      success = self._rig_driver.stop_sound()
+      if not success:
+        return RigControlResponse(
+            success=False,
+            error_message="Physical rig stop sound execution failed",
+        )
+
+    return RigControlResponse(success=True)
+

@@ -503,6 +503,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
     }
 
     return {
+        "name": str(rig_name).strip(),
         "capabilities": rig_caps_set,
         "serial_port": str(serial_port).strip() if serial_port else None,
         "driver": str(driver).strip(),
