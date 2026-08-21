@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The Android Open Source Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/pcc_surface_background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <!-- App Header Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card"
+            android:elevation="2dp"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:layout_marginBottom="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="PCC Egress &amp; Audit Dashboard"
+                android:textColor="@color/pcc_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Interactive testing of PCC sandbox egress flow &amp; framework audit logging."
+                android:textColor="@color/pcc_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Section 1: Setup & Status -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card"
+            android:elevation="2dp"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:layout_marginBottom="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1. Setup &amp; Configuration"
+                android:textColor="@color/pcc_text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:layout_marginBottom="8dp"
+                android:text="Verify assistant role, understander registration, and permissions."
+                android:textColor="@color/pcc_text_secondary"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_validate_setup"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:backgroundTint="@color/pcc_primary"
+                android:textColor="@color/pcc_text_on_primary"
+                android:textSize="12sp"
+                android:text="Validate Setup Status" />
+
+            <TextView
+                android:id="@+id/txt_setup_validation_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_status_badge"
+                android:padding="8dp"
+                android:text="Setup Status: Checking..."
+                android:textColor="@color/pcc_text_primary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Section 2: Egress & Interaction Flow -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card"
+            android:elevation="2dp"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:layout_marginBottom="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="2. Egress Flow (:pcc &amp; :non_pcc)"
+                android:textColor="@color/pcc_text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:layout_marginBottom="8dp"
+                android:text="Publish hint via PCS to launch PCC query dialog and route egress."
+                android:textColor="@color/pcc_text_secondary"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_trigger_hint"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:backgroundTint="@color/pcc_secondary"
+                android:textColor="@color/pcc_text_on_primary"
+                android:textSize="12sp"
+                android:text="Trigger Hint via PCS" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="2dp"
+                android:text="Received Egress Query (Proxy Receiver):"
+                android:textColor="@color/pcc_text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txt_received_query"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_query_box"
+                android:padding="8dp"
+                android:text="None (Waiting for egress trigger...)"
+                android:textColor="@color/pcc_on_primary_container"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="2dp"
+                android:text="Assistant Proxy Response:"
+                android:textColor="@color/pcc_text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/edt_response_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_status_badge"
+                android:hint="Type response to return to PCC sandbox..."
+                android:inputType="text"
+                android:padding="8dp"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btn_send_response"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="@color/pcc_primary"
+                android:textColor="@color/pcc_text_on_primary"
+                android:textSize="12sp"
+                android:text="Send Response" />
+        </LinearLayout>
+
+        <!-- Section 3: Framework Audit Logging -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card"
+            android:elevation="2dp"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:layout_marginBottom="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="3. Framework Audit Logs"
+                android:textColor="@color/pcc_text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:layout_marginBottom="8dp"
+                android:text="Inspect persisted audit entries directly from system_server database."
+                android:textColor="@color/pcc_text_secondary"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_enable_audit"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/pcc_success"
+                    android:textColor="@color/pcc_text_on_primary"
+                    android:textSize="11sp"
+                    android:text="Enable Audit (ALL)" />
+
+                <Button
+                    android:id="@+id/btn_disable_audit"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/pcc_danger"
+                    android:textColor="@color/pcc_text_on_primary"
+                    android:textSize="11sp"
+                    android:text="Disable Audit (OFF)" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txt_audit_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_status_badge"
+                android:padding="6dp"
+                android:text="Status: UNKNOWN"
+                android:textColor="@color/pcc_text_primary"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_fetch_audit"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="@color/pcc_primary"
+                android:textColor="@color/pcc_text_on_primary"
+                android:textSize="12sp"
+                android:text="Fetch Audit Logs" />
+
+            <TextView
+                android:id="@+id/txt_audit_logs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_audit_box"
+                android:padding="8dp"
+                android:scrollbars="vertical"
+                android:text="No audit logs loaded yet. Click 'Fetch Audit Logs'."
+                android:textColor="@color/pcc_text_primary"
+                android:typeface="monospace"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- Section 4: Diagnostics & Errors -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card"
+            android:elevation="2dp"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:layout_marginBottom="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="4. Diagnostics &amp; Live Logs"
+                android:textColor="@color/pcc_text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txt_error_logs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_error_box"
+                android:padding="8dp"
+                android:scrollbars="vertical"
+                android:text="No errors encountered"
+                android:textColor="@color/pcc_on_danger_container"
+                android:typeface="monospace"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

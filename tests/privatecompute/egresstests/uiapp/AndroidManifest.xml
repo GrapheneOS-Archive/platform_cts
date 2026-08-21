@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The Android Open Source Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.android.cts.pcc.egresstests.uiapp">
+
+    <uses-permission android:name="android.permission.PERSONAL_CONTEXT_PUBLISH_HINTS" />
+    <uses-permission android:name="android.permission.PERSONAL_CONTEXT_RECEIVE_HINTS" />
+    <uses-permission android:name="android.permission.PERSONAL_CONTEXT_PUBLISH_INSIGHTS" />
+    <uses-permission android:name="android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.PERSONAL_CONTEXT_READ_SETTINGS" />
+    <uses-permission android:name="android.permission.ACCESS_PRIVATE_COMPUTE_AUDIT_DATA" />
+    <uses-permission android:name="android.permission.MODIFY_PRIVATE_COMPUTE_AUDIT_STATE" />
+    <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
+    <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND" />
+
+    <application
+        android:label="PCC Egress Test App"
+        android:testOnly="true">
+        <!-- Mock Assistant Activity to satisfy role requirements -->
+        <activity android:name=".MockAssistantActivity"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Non-PCC UI Activity -->
+        <activity android:name=".InteractiveTestActivity"
+                  android:label="PCC Egress Test App"
+                  android:process=":non_pcc"
+                  android:theme="@style/Theme.PccEgressApp"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Non-PCC Egress Receiver Service -->
+        <service android:name=".EgressTestReceiverService"
+                 android:process=":non_pcc"
+                 android:permission="android.permission.BIND_PCC_EGRESS_SERVICE"
+                 android:exported="true">
+            <intent-filter>
+                <action android:name="android.app.privatecompute.EgressReceiverService" />
+            </intent-filter>
+        </service>
+
+        <!-- PCC Understander Service -->
+        <service android:name=".InteractiveUnderstanderService"
+                 android:process=":pcc"
+                 android:permission="android.permission.BIND_CONTEXT_COMPONENT_SERVICE"
+                 android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.personalcontext.understander.ContextUnderstanderService" />
+                <action android:name="android.service.personalcontext.UnderstanderService" />
+            </intent-filter>
+        </service>
+
+        <!-- PCC Query Input Dialog Activity -->
+        <activity android:name=".PccQueryInputActivity"
+                  android:process=":pcc"
+                  android:theme="@style/Theme.PccEgressApp.Dialog"
+                  android:exported="true" />
+    </application>
+
+</manifest>
