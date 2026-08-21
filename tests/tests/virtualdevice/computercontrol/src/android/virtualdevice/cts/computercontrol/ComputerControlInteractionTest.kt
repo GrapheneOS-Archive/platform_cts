@@ -611,6 +611,22 @@ class ComputerControlInteractionTest {
         }
     }
 
+    @Test
+    fun launchIntent_includesReferrer() {
+        val intent = context.packageManager.getLaunchIntentForPackage(TEST_APP_PACKAGE_NAME)!!
+        computerControlRule.launchApp(
+            packageNames = listOf(TEST_APP_PACKAGE_NAME),
+            intent = intent,
+            waitAction = {
+                val ready = testAppInteractions.nextAction<Action.ActivityReady>()
+                assertThat(ready.referrer?.scheme).isEqualTo("android-app")
+                assertThat(ready.referrer?.authority).isEqualTo(context.packageName)
+            }
+        ).use { agent ->
+            // Launch successful and referrer verified via ActivityReady
+        }
+    }
+
     // ===========================================================================
     // Mirror Handover - Interactions Prohibited When Not Active
 
