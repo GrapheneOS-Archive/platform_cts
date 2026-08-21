@@ -8686,11 +8686,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     /**
-     * Verify that registering and unregistering a {@link WifiScanResultInterceptor} succeeds
-     * when the caller holds the {@link android.Manifest.permission#NETWORK_SETTINGS} permission.
+     * Verify that registering and unregistering a {@link WifiScanResultInterceptor} succeeds when
+     * the caller holds the {@link android.Manifest.permission#NETWORK_SETTINGS} permission.
      */
     @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "CinnamonBun")
     @Test
     public void testRegisterAndUnregisterScanResultInterceptor() throws Exception {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -8716,7 +8716,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * instance throws a {@link NullPointerException}.
      */
     @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "CinnamonBun")
     @Test
     public void testRegisterScanResultInterceptorNull() throws Exception {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -8741,12 +8741,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     /**
-     * Verify that registering a {@link WifiScanResultInterceptor} without the
-     * {@link android.Manifest.permission#NETWORK_SETTINGS} permission throws a
-     * {@link SecurityException}.
+     * Verify that registering a {@link WifiScanResultInterceptor} without the {@link
+     * android.Manifest.permission#NETWORK_SETTINGS} permission throws a {@link SecurityException}.
      */
     @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "CinnamonBun")
     @Test
     public void testRegisterScanResultInterceptorWithoutPermission() throws Exception {
         WifiScanResultInterceptor interceptor = new WifiScanResultInterceptor() {
@@ -8769,7 +8768,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * triggered.
      */
     @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "CinnamonBun")
     @Test
     public void testScanResultInterceptorIsCalledWhenScanTriggers() throws Exception {
         if (!hasLocationFeature()) {
