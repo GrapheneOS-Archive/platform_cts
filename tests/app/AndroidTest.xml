@@ -21,6 +21,15 @@
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.LocationCheck" />
+
+    <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
+        <option name="force-skip-system-props" value="true" />
+        <option name="set-global-setting" key="verifier_engprod" value="1" />
+        <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
+        <option name="restore-settings" value="true" />
+        <option name="enable-testing-secondary-user-on-secondary-display" value="true" />
+    </target_preparer>
+
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="force-install-mode" value="FULL"/>
         <option name="cleanup-apks" value="true" />
@@ -49,14 +58,6 @@
         <option name="run-command" value="input keyevent KEYCODE_HOME" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS com.android.cts.launcherapps.simpleapp" />
         <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS com.android.cts.launcherapps.simpleapp" />
-    </target_preparer>
-
-    <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
-        <option name="force-skip-system-props" value="true" />
-        <option name="set-global-setting" key="verifier_engprod" value="1" />
-        <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
-        <option name="restore-settings" value="true" />
-        <option name="enable-testing-secondary-user-on-secondary-display" value="true" />
     </target_preparer>
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
