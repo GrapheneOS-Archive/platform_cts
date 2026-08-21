@@ -24,6 +24,8 @@
   </application>
 
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- TODO(b/542608092): use appop loopback permission when available -->
+  <uses-permission android:name="android.permission.USE_LOOPBACK_INTERFACE" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
   <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
