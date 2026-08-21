@@ -196,11 +196,15 @@ public abstract class InputHidTestCase extends InputTestCase {
             new PollingCheck() {
                 @Override
                 protected boolean check() {
-                    final int deviceId = mHidDevice.getDeviceId();
-                    final InputDevice inputDevice = inputManager.getInputDevice(deviceId);
-                    if (inputDevice != null && capability.check(inputDevice)) {
-                        result.set(inputDevice);
-                        return true;
+                    for (int id : inputManager.getInputDeviceIds()) {
+                        final InputDevice inputDevice = inputManager.getInputDevice(id);
+                        if (inputDevice != null
+                                && inputDevice.getVendorId() == mVid
+                                && inputDevice.getProductId() == mPid
+                                && capability.check(inputDevice)) {
+                            result.set(inputDevice);
+                            return true;
+                        }
                     }
                     return false;
                 }
