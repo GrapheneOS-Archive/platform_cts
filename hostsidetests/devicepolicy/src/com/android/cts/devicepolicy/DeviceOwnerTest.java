@@ -80,6 +80,7 @@ public final class DeviceOwnerTest extends BaseDeviceOwnerTest {
     private static final String LOCK_TASK_APP_APK = "CtsLockTaskApp.apk";
 
     private static final String ARG_PID_BEFORE_STOP = "pidOfSimpleapp";
+    private static final long FGS_STOP_PACKAGE_WAIT_TIMEOUT_MILLIS = 10_000;
 
     private static final int TYPE_NONE = 0;
 
@@ -899,6 +900,10 @@ public final class DeviceOwnerTest extends BaseDeviceOwnerTest {
      */
     private void tryFgsStoppingProtectedPackage(int userId, boolean canUserStopPackage)
             throws Exception {
+        tryWaitForSuccess(
+                () -> !executeShellCommand(String.format("pidof %s", SIMPLE_APP_PKG)).trim().isEmpty(),
+                "Failed to get PID for " + SIMPLE_APP_PKG,
+                FGS_STOP_PACKAGE_WAIT_TIMEOUT_MILLIS);
         String pid = executeShellCommand(String.format("pidof %s", SIMPLE_APP_PKG)).trim();
         fgsStopPackageForUser(SIMPLE_APP_PKG, userId);
         if (canUserStopPackage) {
