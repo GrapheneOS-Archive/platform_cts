@@ -124,11 +124,6 @@ public class MediaSessionManagerTest {
                 .getSystemService(Context.MEDIA_SESSION_SERVICE);
     }
 
-    @After
-    public void tearDown() throws Exception {
-        getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
-    }
-
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
@@ -504,7 +499,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
+    @EnsureHasPermission(Manifest.permission.SET_VOLUME_KEY_LONG_PRESS_LISTENER)
     public void testSetOnVolumeKeyLongPressListener() throws Exception {
         Context context = getInstrumentation().getTargetContext();
         if (context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)
@@ -553,7 +548,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
+    @EnsureHasPermission(Manifest.permission.SET_MEDIA_KEY_LISTENER)
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MEDIA_KEY_LISTENER_FIFO_QUEUE)
     public void testSetOnMediaKeyListener() throws Exception {
         testSetOnMediaKeyListener(/* delayBetweenKeyDownUpMs= */ 0);
@@ -564,7 +559,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
+    @EnsureHasPermission(Manifest.permission.SET_MEDIA_KEY_LISTENER)
     @RequiresFlagsDisabled(Flags.FLAG_ENABLE_MEDIA_KEY_LISTENER_FIFO_QUEUE)
     public void testSetOnMediaKeyListener_flagDisabled() throws Exception {
         testSetOnMediaKeyListener(/* delayBetweenKeyDownUpMs= */ 100);
