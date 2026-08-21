@@ -27,6 +27,7 @@
         <option name="cleanup-apks" value="true" />
         <option name="install-arg" value="-t" />
         <option name="test-file-name" value="CtsBackgroundActivityAppASdkSandbox.apk" />
+        <option name="test-file-name" value="CtsBackgroundActivityAppASdkHost.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppA.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppA33.apk" />
     </target_preparer>

@@ -38,6 +38,7 @@ android_test {
         "cts_window-sidecar",
         "cts_window-extensions",
         "cts_window_jetpack_utils",
+        "sts-device-util",
     ],
 
     test_suites: [
@@ -48,6 +49,7 @@ android_test {
     data: [
         ":CtsBackgroundActivityAppA",
         ":CtsBackgroundActivityAppA33",
+        ":CtsBackgroundActivityAppASdkHost",
         ":CtsBackgroundActivityAppASdkSandbox",
         ":CtsBackgroundActivityAppB",
         ":CtsBackgroundActivityAppB33",

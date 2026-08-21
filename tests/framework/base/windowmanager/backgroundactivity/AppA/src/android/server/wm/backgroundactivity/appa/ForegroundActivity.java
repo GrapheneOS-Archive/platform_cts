@@ -64,6 +64,9 @@ public class ForegroundActivity extends Activity {
         mA = Components.get(getApplicationContext());
 
         Intent intent = getIntent();
+        if (intent.getBooleanExtra("enter_pip", false)) {
+            enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder().build());
+        }
         mRelaunch = intent.getBooleanExtra(
                 mA.FOREGROUND_ACTIVITY_EXTRA.RELAUNCH_FOREGROUND_ACTIVITY_EXTRA, false);
         mActivityId = intent.getIntExtra(mA.FOREGROUND_ACTIVITY_EXTRA.ACTIVITY_ID, -1);

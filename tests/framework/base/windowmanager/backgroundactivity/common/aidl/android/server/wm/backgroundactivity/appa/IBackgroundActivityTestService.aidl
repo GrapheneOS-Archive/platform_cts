@@ -23,4 +23,5 @@ interface IBackgroundActivityTestService {
     PendingIntent generatePendingIntent(boolean isBroadcast);
     void getAndStartManageSpaceActivity();
     void startActivity(in Intent intent);
+    IBinder loadSdk(in String sdkName);
 }
