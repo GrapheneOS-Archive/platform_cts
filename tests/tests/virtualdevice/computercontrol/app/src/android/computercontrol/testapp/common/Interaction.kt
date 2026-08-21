@@ -49,9 +49,9 @@ sealed interface Action : Parcelable {
     }
 
     @Parcelize
-    data object ActivityReady : Action {
+    data class ActivityReady(val referrer: android.net.Uri? = null) : Action {
         override fun toString(): String {
-            return "ActivityReady"
+            return "ActivityReady(referrer=$referrer)"
         }
     }
 

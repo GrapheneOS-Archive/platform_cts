@@ -116,7 +116,7 @@ class AppActivity : ComponentActivity() {
     private fun checkAndSendActivityReady() {
         if (isWindowFocused && isEnterAnimationComplete && !activityReadySignaled) {
             activityReadySignaled = true
-            sendInteraction(Interaction(Action.ActivityReady))
+            sendInteraction(Interaction(Action.ActivityReady(referrer)))
         }
     }
 }
