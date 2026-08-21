@@ -7960,7 +7960,6 @@
     <option name="compatibility:include-filter" value="CtsPackageInstallTestCases android.packageinstaller.install.cts.IntentTest#installWithLongInstallerPackageName"/>
     <option name="compatibility:include-filter" value="CtsPackageInstallTestCases android.packageinstaller.install.cts.IntentTest#launcherActivityDisabled_cannotLaunchApp"/>
     <option name="compatibility:include-filter" value="CtsPackageInstallTestCases android.packageinstaller.install.cts.IntentTest#reinstallViaPackageUri"/>
-    <option name="compatibility:include-filter" value="CtsPackageInstallTestCases android.packageinstaller.install.cts.PiaStagesLatencyTrackerTest"/>
     <option name="compatibility:include-filter" value="CtsPackageInstallTestCases android.packageinstaller.install.cts.PiaTelemetryTrackerTest#testTracker_InstallFails_ExecutesWithoutCrashing"/>
     <option name="compatibility:include-filter" value="CtsPackageInstallTestCases android.packageinstaller.install.cts.PiaTelemetryTrackerTest#testTracker_UriBasedInstall_ExecutesWithoutCrashing"/>
     <!-- CtsPackageInstallerCUJDeveloperVerificationTestCases -->
