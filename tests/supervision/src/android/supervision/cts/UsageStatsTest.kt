@@ -86,14 +86,6 @@ class UsageStatsTest : BaseSupervisionTest() {
                 val targetPkg = testApp.packageName()
 
                 wakeDevice()
-                val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_HOME)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                TestApis
-                    .context()
-                    .instrumentedContext()
-                    .startActivity(homeIntent)
 
                 val timeZone = ZoneId.systemDefault()
                 val today = LocalDate.now(timeZone)
@@ -263,7 +255,7 @@ class UsageStatsTest : BaseSupervisionTest() {
         val flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TASK
         intent.addFlags(flags)
-        TestApis.context().instrumentedContext().startActivity(intent)
+        TestApis.activities().startActivity(intent)
     }
 
     companion object {
