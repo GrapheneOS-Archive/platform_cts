@@ -97,18 +97,6 @@ public final class MirroringHierarchyValidator {
     }
 
     /**
-     * Helper method to get the container size for an activity based on device configuration.
-     */
-    public static Point getContainerSizeFromActivity(@NonNull Activity activity) {
-        if (activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) {
-            Rect bounds = activity.getWindowManager().getMaximumWindowMetrics().getBounds();
-            return new Point(bounds.width(), bounds.height());
-        }
-        Rect bounds = activity.getResources().getConfiguration().windowConfiguration.getBounds();
-        return new Point(bounds.width(), bounds.height());
-    }
-
-    /**
      * Helper method to compute the expected size of a mirrored activity window on a scaled virtual
      * display in single-app mirroring mode.
      *
