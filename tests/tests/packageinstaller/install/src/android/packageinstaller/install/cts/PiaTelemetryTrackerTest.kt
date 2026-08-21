@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 @AppModeFull(reason = "Instant apps cannot install packages")
-class PiaStagesLatencyTrackerTest : PackageInstallerTestBase() {
+class PiaTelemetryTrackerTest : PackageInstallerTestBase() {
 
     @Before
     fun ensureCleanStateBefore() {

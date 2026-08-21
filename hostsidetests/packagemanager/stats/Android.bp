@@ -61,12 +61,23 @@ java_test_host {
         "src/**/PackageManagerStatsTestsBase.java",
         "src/**/SettingsProviderSettingChangedStatsTests.java",
         "src/**/PiaStagesLatencyTrackerStatsTest.java",
+        "src/**/PackageInstallerActivityDialogActionReportedStatsTest.java",
         "src/**/Utils.java",
     ],
     device_common_data: [
         // Include the device-side test module so the presubmit builder packages it
         ":CtsPackageInstallTestCases",
         ":CtsEmptyTestApp",
+        ":CtsPackageInstallerCUJInstallationTestCases",
+        ":CtsEmptyTestAppV2",
+        ":CtsInstallerCujTestApp",
+        ":CtsInstallerCujTestAppV2",
+        ":CtsInstallerCujTestInstaller",
+        ":CtsInstallerCujTestInstallerV2",
+        ":CtsInstallerCujTestNoLauncherActivityApp",
+        ":CtsInstallerCujTestNoLauncherActivityAppV2",
+        ":CtsInstallerCujTestRegisteredAppStoreApp",
+        ":CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp",
     ],
     test_config: "AndroidTest.xml",
 }
