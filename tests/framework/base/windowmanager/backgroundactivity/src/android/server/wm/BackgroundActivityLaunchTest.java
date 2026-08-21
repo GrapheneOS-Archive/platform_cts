@@ -66,7 +66,6 @@ import static android.server.wm.backgroundactivity.appb33.Components.APP_B_33_TE
 import static android.server.wm.backgroundactivity.appc.Components.APP_C_BIND_SERVICE_ACTIVITY;
 import static android.server.wm.backgroundactivity.appc33.Components.APP_C_33_BIND_SERVICE_ACTIVITY;
 import static android.server.wm.backgroundactivity.common.Components.EVENT_NOTIFIER_EXTRA;
-import static android.view.Display.DEFAULT_DISPLAY;
 import static android.view.WindowManager.LayoutParams.TYPE_WALLPAPER;
 
 import static com.android.compatibility.common.util.SystemUtil.runShellCommandOrThrow;
@@ -117,7 +116,6 @@ import android.util.Log;
 import android.view.Surface;
 import android.view.textclassifier.TextClassification;
 
-import androidx.test.filters.FlakyTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
@@ -382,7 +380,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         startActivity(APP_A_FOREGROUND_ACTIVITY);
         startViaApp(APP_A_TEST_SERVICE, APP_B_FOREGROUND_ACTIVITY);
         assertActivityFocused(APP_B_FOREGROUND_ACTIVITY);
-        mWmState.waitForAppTransitionIdleOnDisplay(DEFAULT_DISPLAY);
+        mWmState.waitForAppTransitionIdleOnDisplay(getMainDisplayId());
         assertTaskStackHasComponents(
                 APP_A_FOREGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
 
@@ -1666,6 +1664,8 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                     .that(allowBindActivityComponent).isNotNull();
             mWmState.waitForValidState(allowBindActivityComponent);
             mWmState.assertVisibility(allowBindActivityComponent, true);
+            mWmState.waitForAppTransitionIdleOnDisplay(getMainDisplayId());
+            mInstrumentation.waitForIdleSync();
 
             boolean buttonClicked = false;
             BySelector selector = By.clickable(true);
@@ -1685,7 +1685,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                     break;
                 }
             }
-            assertWithMessage("Create' button not found/clicked in %s", objectTexts)
+            assertWithMessage("'CREATE' or 'ALLOW' button not found/clicked in %s", objectTexts)
                     .that(buttonClicked)
                     .isTrue();
 
@@ -1693,6 +1693,13 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             mWmState.waitForActivityState(widgetConfigTestActivity, WindowManagerState.STATE_RESUMED);
             mWmState.assertResumedActivity("widgetConfigTestActivity should be resumed",
                     widgetConfigTestActivity);
+
+            AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(mContext);
+            assertWithMessage(
+                            "Widget ID %s was not bound (click missed or dialog canceled)",
+                            appWidgetId)
+                    .that(appWidgetManager.getAppWidgetInfo(appWidgetId))
+                    .isNotNull();
         }
     }
 
@@ -1700,7 +1707,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assumeSetupComplete();
         pressHomeButton();
         mWmState.waitForHomeActivityVisible();
-        mWmState.waitForAppTransitionIdleOnDisplay(DEFAULT_DISPLAY);
+        mWmState.waitForAppTransitionIdleOnDisplay(getMainDisplayId());
         recordTaskStateDump("pressHome - home visible on default display");
     }
 
