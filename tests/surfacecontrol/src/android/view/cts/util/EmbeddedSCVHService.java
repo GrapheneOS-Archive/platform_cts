@@ -41,6 +41,7 @@ import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.Process;
 import android.os.RemoteException;
 import android.util.Log;
 import android.view.Choreographer;
@@ -179,9 +180,10 @@ public class EmbeddedSCVHService extends Service {
         }
 
         @Override
-        public void sendCrash() {
+        public void killSelf() {
             mVr.getView().getViewTreeObserver().addOnPreDrawListener(() -> {
-                throw new RuntimeException();
+                Process.killProcess(Process.myPid());
+                return true;
             });
         }
 

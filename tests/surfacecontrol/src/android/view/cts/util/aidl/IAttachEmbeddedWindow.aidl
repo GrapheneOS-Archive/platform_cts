@@ -26,7 +26,7 @@ import android.window.InputTransferToken;
 interface IAttachEmbeddedWindow {
     SurfacePackage attachEmbedded(IBinder hostToken, int width, int height, int displayId, long delayMs);
     void relayout(in LayoutParams lp);
-    void sendCrash();
+    void killSelf();
     String attachEmbeddedSurfaceControl(in SurfaceControl sc, in InputTransferToken hostToken,
             int width, int height,
             in @nullable IMotionEventReceiver motionEventReceiver);
