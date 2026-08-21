@@ -134,10 +134,17 @@ public class ContextAPISingletonProcessTests {
     @Test
     @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_SINGLETON_PROCESS_PERMISSION_FEATURE)
     public void testSelfPermission() throws Exception {
-        assertThat(mSingletonService.checkSelfPermission())
-                .isEqualTo(PackageManager.PERMISSION_GRANTED);
-        assertThat(mDefaultService.checkSelfPermission())
-                .isEqualTo(PackageManager.PERMISSION_DENIED);
+        mInstrumentation
+                .getUiAutomation()
+                .adoptShellPermissionIdentity("android.permission.INTERACT_ACROSS_USERS_SINGLETON");
+        try {
+            assertThat(mSingletonService.checkSelfPermission())
+                    .isEqualTo(PackageManager.PERMISSION_GRANTED);
+            assertThat(mDefaultService.checkSelfPermission())
+                    .isEqualTo(PackageManager.PERMISSION_DENIED);
+        } finally {
+            mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
+        }
     }
 
 
