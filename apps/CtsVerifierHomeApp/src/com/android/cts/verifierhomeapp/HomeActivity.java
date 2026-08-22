@@ -45,6 +45,10 @@ public final class HomeActivity extends Activity {
                             new ComponentName(
                                     HomeTestConstants.CTS_VERIFIER_PKG,
                                     HomeTestConstants.TEST_ACTIVITY_NAME));
+                    intent.addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK
+                                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                     startActivity(intent);
                 });
     }
