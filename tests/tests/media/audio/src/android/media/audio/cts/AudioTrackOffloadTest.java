@@ -181,6 +181,8 @@ public class AudioTrackOffloadTest {
         }
 
         AudioTrack trackTwo = null;
+        final AtomicBoolean keepWriting = new AtomicBoolean(true);
+        Thread writerThread = null;
 
         try (AssetFileDescriptor audioToOffload = getContext().getResources()
                 .openRawResourceFd(R.raw.sine1khzs40dblong);
@@ -194,32 +196,35 @@ public class AudioTrackOffloadTest {
                     .isEqualTo(bufferSizeInBytes3sec);
 
             trackOne.play();
-            new Thread(() -> {
-                int written = 0;
-                int continuousZeroByteWritten = 0;
-                while (written < data.length) {
-                    int wrote = trackOne.write(data, written, data.length - written,
-                            AudioTrack.WRITE_BLOCKING);
-                    if (wrote < 0) {
-                        Log.w(TAG, "First audiotrack write ended by: " + wrote);
-                        break;
-                    } else if (wrote == 0) {
-                        continuousZeroByteWritten++;
-                        if (continuousZeroByteWritten > MAX_CONTINUOUS_ZERO_BYTES_WRITTEN) {
-                            Log.e(TAG, "First audiotrack tried " + continuousZeroByteWritten +
-                                    " times, but still get 0 byte written, total written bytes: "
-                                    + wrote);
+            writerThread = new Thread(() -> {
+                try {
+                    int written = 0;
+                    int continuousZeroByteWritten = 0;
+                    while (keepWriting.get() && written < data.length) {
+                        int wrote = trackOne.write(data, written, data.length - written,
+                                AudioTrack.WRITE_BLOCKING);
+                        if (wrote < 0) {
+                            Log.w(TAG, "First audiotrack write ended by: " + wrote);
                             break;
+                        } else if (wrote == 0) {
+                            if (++continuousZeroByteWritten > MAX_CONTINUOUS_ZERO_BYTES_WRITTEN) {
+                                Log.e(TAG, "First audiotrack tried " + continuousZeroByteWritten
+                                        + " times, wrote 0 bytes, total: " + written);
+                                break;
+                            }
+                            SystemClock.sleep(TIME_WAIT_FOR_AVAILABILITY_MS);
+                        } else {
+                            continuousZeroByteWritten = 0;
                         }
-                        SystemClock.sleep(TIME_WAIT_FOR_AVAILABILITY_MS);
-                    } else {
-                        continuousZeroByteWritten = 0;
-                    }
-                    written += wrote;
-                    Log.i(TAG, String.format("wrote %d bytes (%d out of %d)",
+                        written += wrote;
+                        Log.i(TAG, String.format("wrote %d bytes (%d out of %d)",
                                 wrote, written, data.length));
+                    }
+                } catch (IllegalStateException e) {
+                    Log.i(TAG, "First audiotrack write aborted: track released", e);
                 }
-            }).start();
+            }, "AudioTrackOffloadTest-writer");
+            writerThread.start();
 
             // 0.3s, ensure trackOne starts first
             SystemClock.sleep(300);
@@ -249,14 +254,24 @@ public class AudioTrackOffloadTest {
                     .isEqualTo(1);
             }
         } finally {
+            keepWriting.set(false);
+            if (writerThread != null) {
+                writerThread.interrupt();
+            }
             trackOne.pause();
             trackOne.release();
+            if (writerThread != null) {
+                try {
+                    writerThread.join(1000);
+                } catch (InterruptedException ignored) {
+                }
+            }
             if (trackTwo != null) {
                 trackTwo.pause();
                 trackTwo.unregisterStreamEventCallback(mCallback);
                 trackTwo.release();
             }
-        };
+        }
     }
 
     @CddTest(requirements = {"5.5.4/C-SR-2"})
