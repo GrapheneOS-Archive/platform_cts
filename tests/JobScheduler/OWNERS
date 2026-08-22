@@ -3,5 +3,3 @@ set noparent
 
 include platform/frameworks/base:/apex/jobscheduler/JOB_OWNERS
 
-per-file *RegisteredAppStore* = file:platform/frameworks/base:/PACKAGE_MANAGER_OWNERS
-per-file src/android/jobscheduler/cts/RegisteredAppStoreJobTest.java = file:platform/frameworks/base:/PACKAGE_MANAGER_OWNERS
