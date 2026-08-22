@@ -55,6 +55,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.DeviceConfigStateHelper;
 import com.android.compatibility.common.util.ShellUtils;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.compatibility.common.util.UserHelper;
 import com.android.server.am.nano.ServiceRecordProto;
 
 import org.junit.After;
@@ -506,10 +507,7 @@ public class FgsTimeoutTest {
         assertHelperPackageProcState(PROCESS_STATE_TOP);
 
         // Press the home button to send the app to the background.
-        final UserManager userManager = sContext.getSystemService(UserManager.class);
-        final int displayId = userManager.isVisibleBackgroundUsersSupported()
-                ? userManager.getMainDisplayIdAssignedToUser()
-                : DEFAULT_DISPLAY;
+        final int displayId = new UserHelper(sContext).getMainDisplayId();
         SystemUtil.runShellCommand(InstrumentationRegistry.getInstrumentation().getUiAutomation(),
                 String.format("input -d %d keyevent %d", displayId, KEYCODE_HOME));
 

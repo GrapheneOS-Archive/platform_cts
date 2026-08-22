@@ -52,6 +52,7 @@ import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
 import com.android.bedstead.multiuser.annotations.RequireRunOnVisibleBackgroundNonProfileUser;
 import com.android.compatibility.common.util.PollingCheck;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -79,10 +80,9 @@ public class CarDisplayInputLockTest {
     @Before
     public void setUp() throws Exception {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        UserManager userManager = mContext.getSystemService(UserManager.class);
         assumeTrue(
                 "This test is enabled only in multi-user/multi-display devices",
-                userManager.isVisibleBackgroundUsersSupported());
+                new UserHelper(mContext).isVisibleBackgroundUserSupported());
 
         mDisplayManager = mContext.getSystemService(DisplayManager.class);
         mInstrumentation = InstrumentationRegistry.getInstrumentation();

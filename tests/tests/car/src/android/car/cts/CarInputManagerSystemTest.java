@@ -39,6 +39,7 @@ import android.view.KeyEvent;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -84,7 +85,7 @@ public final class CarInputManagerSystemTest {
 
         // TODO(b/284220186): Remove this assumption check on this bug is fixed.
         assumeFalse("This test is disabled on multi-user/multi-display devices",
-                mUserManager.isVisibleBackgroundUsersSupported());
+                new UserHelper(mContext).isVisibleBackgroundUserSupported());
 
         injectKey(KeyEvent.KEYCODE_SLEEP);
         waitUntilScreenOnIs(false);

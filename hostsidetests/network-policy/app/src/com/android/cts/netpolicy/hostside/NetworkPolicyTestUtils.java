@@ -154,7 +154,7 @@ public class NetworkPolicyTestUtils {
         return FeatureUtil.isAutomotive()
                 && getContext()
                         .getSystemService(UserManager.class)
-                        .isVisibleBackgroundUsersSupported();
+                        .isVisibleBackgroundFullUsersSupported();
     }
 
     public static boolean isLowRamDevice() {

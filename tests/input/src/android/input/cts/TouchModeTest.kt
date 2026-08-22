@@ -301,7 +301,7 @@ class TouchModeTest {
         }.findFirst()
         if (display.isEmpty) {
             return createVirtualDisplay(flags = 0)
-        } else if (userManager.isVisibleBackgroundUsersSupported()) {
+        } else if (userHelper.isVisibleBackgroundUserSupported) {
             // On MUMD devices, a display must be assigned to a user, in order for the user to be
             // able to have access to the display.
             externalDisplayId = display.get().displayId

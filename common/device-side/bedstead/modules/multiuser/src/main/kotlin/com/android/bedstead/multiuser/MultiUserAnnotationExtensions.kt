@@ -89,7 +89,7 @@ fun RequireHeadlessSystemUserMode.logic(interactive: OptionalBoolean) {
 }
 
 fun RequireVisibleBackgroundUsersSupported.logic() {
-    if (!users().isVisibleBackgroundUsersSupported()) {
+    if (!users().isVisibleBackgroundFullUsersSupported()) {
         failOrSkip(
             "Device does not support visible background users, but test requires it. " +
                     "Reason: $reason",
@@ -99,7 +99,7 @@ fun RequireVisibleBackgroundUsersSupported.logic() {
 }
 
 fun RequireVisibleBackgroundUsersNotSupported.logic() {
-    if (users().isVisibleBackgroundUsersSupported()) {
+    if (users().isVisibleBackgroundFullUsersSupported()) {
         val message = "Device supports visible background users, but test requires that " +
                 "it doesn't. Reason: $reason"
         failOrSkip(message, failureMode)
@@ -107,7 +107,7 @@ fun RequireVisibleBackgroundUsersNotSupported.logic() {
 }
 
 fun RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported.logic() {
-    if (!users().isVisibleBackgroundUsersOnDefaultDisplaySupported()) {
+    if (!users().isVisibleBackgroundFullUsersOnDefaultDisplaySupported()) {
         val message = "Device does not support visible background users on default display, " +
                 "but test requires it. Reason: $reason"
         failOrSkip(message, failureMode)
@@ -115,7 +115,7 @@ fun RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported.logic() {
 }
 
 fun RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported.logic() {
-    if (users().isVisibleBackgroundUsersOnDefaultDisplaySupported()) {
+    if (users().isVisibleBackgroundFullUsersOnDefaultDisplaySupported()) {
         val message = "Device supports visible background users on default display, " +
                 "but test requires that it doesn't. Reason: $reason"
         failOrSkip(message, failureMode)
