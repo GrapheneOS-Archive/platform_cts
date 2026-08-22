@@ -30,15 +30,27 @@ public class InstallStatusReceiver extends BroadcastReceiver {
         int status =
                 intent.getIntExtra(
                         PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_INVALID);
+        int legacyStatus = intent.getIntExtra("android.content.pm.extra.LEGACY_STATUS", 0);
         String message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
         String callbackAction = intent.getStringExtra(InstallReceiver.EXTRA_CALLBACK_ACTION);
 
-        Log.d(TAG, "Install status received: status=" + status + ", message=" + message);
+        Log.d(
+                TAG,
+                "Install status received: status="
+                        + status
+                        + ", legacyStatus="
+                        + legacyStatus
+                        + ", message="
+                        + message
+                        + ", extras="
+                        + intent.getExtras());
 
         if (callbackAction != null) {
             Intent resultIntent = new Intent(callbackAction);
             resultIntent.putExtra(PackageInstaller.EXTRA_STATUS, status);
-            resultIntent.putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, message);
+            resultIntent.putExtra(
+                    PackageInstaller.EXTRA_STATUS_MESSAGE,
+                    message != null ? message : ("legacyStatus=" + legacyStatus));
             resultIntent.addFlags(
                     Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
             context.sendBroadcast(resultIntent);

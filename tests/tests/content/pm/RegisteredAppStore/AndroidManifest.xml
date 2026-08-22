@@ -22,6 +22,11 @@
 
     <application>
         <uses-library android:name="android.test.runner" />
+        <provider
+            android:name="android.content.pm.cts.TestFileProvider"
+            android:authorities="android.content.pm.cts.registeredappstore.testfileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
