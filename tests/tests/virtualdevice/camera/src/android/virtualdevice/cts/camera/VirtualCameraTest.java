@@ -39,8 +39,6 @@ import static android.virtualdevice.cts.camera.util.VirtualCameraUtils.grantCame
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
-import static com.android.internal.camera.flags.Flags.FLAG_CAMERA_DEVICE_TYPE_API;
-
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.util.concurrent.MoreExecutors.directExecutor;
 
@@ -709,7 +707,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_CAMERA_DEVICE_TYPE_API)
     public void virtualCamera_hasCorrectDeviceType() throws Exception {
         setupVirtualDeviceCameraManager();
         try (VirtualCamera camera = createFrontVirtualCamera()) {

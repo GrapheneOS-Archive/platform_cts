@@ -35,8 +35,6 @@ import static android.virtualdevice.cts.camera.util.VirtualCameraUtils.toFormat;
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
-import static com.android.internal.camera.flags.Flags.FLAG_CAMERA_DEVICE_TYPE_API;
-
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
@@ -195,7 +193,6 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_CAMERA_DEVICE_TYPE_API)
     public void captureImage_withCustomCharacteristics_hasCorrectDeviceTypeInResult()
             throws Exception {
         CameraCharacteristics characteristics =
@@ -270,7 +267,6 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_CAMERA_DEVICE_TYPE_API)
     public void captureImage_hasCorrectDeviceTypeInResult() {
         mCaptureHelper.createVirtualCamera();
         CaptureConfiguration captureConfiguration =

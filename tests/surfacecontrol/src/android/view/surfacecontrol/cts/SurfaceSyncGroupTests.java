@@ -102,9 +102,9 @@ public class SurfaceSyncGroupTests {
             SurfaceSyncGroup surfaceSyncGroup = new SurfaceSyncGroup(TAG);
             surfaceSyncGroup.add(surfacePackage, () -> {
                 try {
-                    iAttachEmbeddedWindow.sendCrash();
+                    iAttachEmbeddedWindow.killSelf();
                 } catch (RemoteException e) {
-                    Log.e(TAG, "Failed to send crash to embedded");
+                    Log.e(TAG, "Failed to send kill to embedded");
                 }
             });
             surfaceSyncGroup.add(mActivity.getWindow().getRootSurfaceControl(),

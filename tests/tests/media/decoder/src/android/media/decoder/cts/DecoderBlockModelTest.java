@@ -70,10 +70,15 @@ public class DecoderBlockModelTest {
     private String mCodecName;
     private String mTestFile;
     private String mMediaType;
+    private boolean mObtainBlockForEachBuffer;
+    private boolean mSendEosSeparately;
 
     private static List<Object[]> prepareParamList(List<Object[]> exhaustiveArgsList) {
         final List<Object[]> argsList = new ArrayList<>();
-        int argLength = exhaustiveArgsList.get(0).length;
+        boolean[] sendEosSeparately =
+                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2
+                        ? new boolean[] {true, false}
+                        : new boolean[] {false};
         for (Object[] arg : exhaustiveArgsList) {
             String mediaType = (String) arg[0];
             String testFile = (String) arg[1];
@@ -82,23 +87,27 @@ public class DecoderBlockModelTest {
                 if (TestArgs.shouldSkipCodec(codec)) {
                     continue;
                 }
-                Object[] testArgs = new Object[argLength + 1];
-                testArgs[0] = codec;
-                testArgs[1] = testFile;
-                testArgs[2] = mediaType;
-                argsList.add(testArgs);
+                for (boolean obtainBlock : new boolean[] {true, false}) {
+                    for (boolean sendEosSep : sendEosSeparately) {
+                        Object[] testArgs = new Object[5];
+                        testArgs[0] = codec;
+                        testArgs[1] = testFile;
+                        testArgs[2] = mediaType;
+                        testArgs[3] = obtainBlock;
+                        testArgs[4] = sendEosSep;
+                        argsList.add(testArgs);
+                    }
+                }
             }
         }
         return argsList;
     }
 
     /**
-     * Parameter Map:
-     * 0: codecName
-     * 1: testFile
-     * 2: mediaType
+     * Parameter Map: 0: codecName 1: testFile 2: mediaType 3: obtainBlockForEachBuffer 4:
+     * sendEosSeparately
      */
-    @Parameterized.Parameters(name = "{0}_{1}_{2}")
+    @Parameterized.Parameters(name = "{0}_{1}_{2}_{3}_{4}")
     public static Collection<Object[]> input() {
         final List<Object[]> exhaustiveArgsList = new ArrayList<>(Arrays.asList(new Object[][]{
                 {MediaFormat.MIMETYPE_AUDIO_RAW, "bbb_2ch_48kHz.wav"},
@@ -157,10 +166,17 @@ public class DecoderBlockModelTest {
         return prepareParamList(exhaustiveArgsList);
     }
 
-    public DecoderBlockModelTest(String codecName, String testFile, String mediaType) {
+    public DecoderBlockModelTest(
+            String codecName,
+            String testFile,
+            String mediaType,
+            boolean obtainBlockForEachBuffer,
+            boolean sendEosSeparately) {
         mCodecName = codecName;
         mTestFile = mInpPrefix + testFile;
         mMediaType = mediaType;
+        mObtainBlockForEachBuffer = obtainBlockForEachBuffer;
+        mSendEosSeparately = sendEosSeparately;
     }
 
     @Presubmit
@@ -168,74 +184,29 @@ public class DecoderBlockModelTest {
     @ApiTest(apis = "MediaCodec#CONFIGURE_FLAG_USE_BLOCK_MODEL")
     @Test
     public void testDecoderBlockModel() throws InterruptedException {
+        assumeTrue("Test needs Android 11", mIsAtLeastR);
         if (mMediaType.startsWith("video/")) {
-            testDecodeShortVideoWithBlockPerBuffer();
-            testDecodeShortVideoWithSharedBlock();
+            MediaCodecBlockModelHelper.runThread(() -> runDecodeShortVideo());
         } else if (mMediaType.startsWith("audio/")) {
-            testDecodeShortAudioWithBlockPerBuffer();
-            testDecodeShortAudioWithSharedBlock();
+            MediaCodecBlockModelHelper.runThread(() -> runDecodeShortAudio());
         } else {
             fail("unexpected track format: " + mMediaType);
         }
     }
 
-    /**
-     * Tests whether decoding a short group-of-pictures succeeds. The test queues a few video
-     * frames by obtaining a new block for each frame then signals end-of-stream. The test fails
-     * if the decoder doesn't output the queued frames.
-     */
-    public void testDecodeShortVideoWithBlockPerBuffer() throws InterruptedException {
-        assumeTrue("Test needs Android 11", mIsAtLeastR);
-        MediaCodecBlockModelHelper.runThread(() -> runDecodeShortVideo(
-                LAST_BUFFER_TIMESTAMP_US,
-                true /* obtainBlockForEachBuffer */));
-    }
-
-    /**
-     * Tests whether decoding a short group-of-pictures succeeds. The test queues a few video
-     * frames by reusing the existing block then signals end-of-stream. The test fails if the
-     * decoder doesn't output the queued frames.
-     */
-    public void testDecodeShortVideoWithSharedBlock() throws InterruptedException {
-        assumeTrue("Test needs Android 11", mIsAtLeastR);
-        MediaCodecBlockModelHelper.runThread(() -> runDecodeShortVideo(
-                LAST_BUFFER_TIMESTAMP_US,
-                false /* obtainBlockForEachBuffer */));
-    }
-
-    /**
-     * Tests whether decoding a short audio succeeds. The test queues a few audio frames by
-     * obtaining a new block for each frame then signals end-of-stream. The test fails if the
-     * decoder doesn't output the queued frames.
-     */
-    public void testDecodeShortAudioWithBlockPerBuffer() throws InterruptedException {
-        assumeTrue("Test needs Android 11", mIsAtLeastR);
-        MediaCodecBlockModelHelper.runThread(() -> runDecodeShortAudio(
-                LAST_BUFFER_TIMESTAMP_US,
-                true /* obtainBlockForEachBuffer */));
-    }
-
-    /**
-     * Tests whether decoding a short audio succeeds. The test queues a few audio frames by reusing
-     * the existing block then signals end-of-stream. The test fails if the decoder doesn't
-     * output the queued frames.
-     */
-    public void testDecodeShortAudioWithSharedBlock() throws InterruptedException {
-        assumeTrue("Test needs Android 11", mIsAtLeastR);
-        MediaCodecBlockModelHelper.runThread(() -> runDecodeShortAudio(
-                LAST_BUFFER_TIMESTAMP_US,
-                false /* obtainBlockForEachBuffer */));
-    }
-
-    private MediaCodecBlockModelHelper.Result runDecodeShortVideo(long lastBufferTimestampUs,
-            boolean obtainBlockForEachBuffer) {
-        return MediaCodecBlockModelHelper.runDecodeShortVideo(mCodecName,
+    private MediaCodecBlockModelHelper.Result runDecodeShortVideo() {
+        return MediaCodecBlockModelHelper.runDecodeShortVideo(
+                mCodecName,
                 MediaCodecBlockModelHelper.getMediaExtractorForMimeType(mTestFile, "video/"),
-                lastBufferTimestampUs, obtainBlockForEachBuffer, null, null, null);
+                LAST_BUFFER_TIMESTAMP_US,
+                mObtainBlockForEachBuffer,
+                null,
+                null,
+                null,
+                mSendEosSeparately);
     }
 
-    private MediaCodecBlockModelHelper.Result runDecodeShortAudio(long lastBufferTimestampUs,
-            boolean obtainBlockForEachBuffer) {
+    private MediaCodecBlockModelHelper.Result runDecodeShortAudio() {
         MediaExtractor mediaExtractor = null;
         MediaCodec mediaCodec = null;
         try {
@@ -250,16 +221,16 @@ public class DecoderBlockModelTest {
             MediaCodecBlockModelHelper.Result result =
                     MediaCodecBlockModelHelper.runComponentWithLinearInput(
                             mediaCodec,
-                            null,  // crypto
+                            null, // crypto
                             mediaFormat,
-                            null,  // surface
-                            false,  // encoder
-                            new MediaCodecBlockModelHelper.ExtractorInputSlotListener
-                                    .Builder()
+                            null, // surface
+                            false, // encoder
+                            new MediaCodecBlockModelHelper.ExtractorInputSlotListener.Builder()
                                     .setExtractor(mediaExtractor)
-                                    .setLastBufferTimestampUs(lastBufferTimestampUs)
-                                    .setObtainBlockForEachBuffer(obtainBlockForEachBuffer)
+                                    .setLastBufferTimestampUs(LAST_BUFFER_TIMESTAMP_US)
+                                    .setObtainBlockForEachBuffer(mObtainBlockForEachBuffer)
                                     .setTimestampQueue(inputTimestampList)
+                                    .setSendEosSeparately(mSendEosSeparately)
                                     .build(),
                             new MediaCodecBlockModelHelper.DummyOutputSlotListener(
                                     false /* graphic */, outputTimestampList));

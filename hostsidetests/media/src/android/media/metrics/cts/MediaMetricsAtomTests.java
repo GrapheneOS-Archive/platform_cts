@@ -1303,6 +1303,84 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         assertThat(data).isEmpty();
     }
 
+    @Test
+    public void testMediaProcessingEvent_privilegedUidOverride() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(), TEST_PKG, MEDIA_PROCESSING_EVENT_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaProcessingExtensionAtoms.registerAllExtensions(registry);
+        LogSessionIdListener listener = new LogSessionIdListener();
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testMediaProcessingEvent_privilegedUidOverride",
+                listener);
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+        String logSessionId = listener.getLogSessionId();
+
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).hasSize(1);
+        MediaProcessingExtensionAtoms.MediaProcessingEventReported atom =
+                data.get(0)
+                        .getAtom()
+                        .getExtension(MediaProcessingExtensionAtoms.mediaProcessingEventReported);
+
+        assertThat(atom.getLogSessionId()).isEqualTo(logSessionId);
+        assertThat(atom.getUid()).isEqualTo(10200);
+        assertThat(atom.getProcessorName()).isEqualTo("test.processor");
+        assertThat(atom.getEvent().toString()).isEqualTo("EVENT_INITIALIZE");
+        assertThat(atom.getStatus().toString()).isEqualTo("NO_ERROR");
+        assertThat(atom.getComponentsList()).containsExactly(
+                android.media.processing.Enums.Component.COMPONENT_AUDIO_SPEED_ADJUSTMENT);
+        assertThat(atom.getComponentScopesList()).containsExactly(0);
+        assertThat(atom.getFlags()).isEqualTo(123L);
+        assertThat(atom.getMetricsList()).containsExactly(
+                android.media.processing.Enums.Metric.METRIC_AUDIO_SPEED_ADJUSTMENT_FACTOR);
+        assertThat(atom.getMetricValuesList()).containsExactly(15000L);
+    }
+
+    @Test
+    public void testMediaProcessingEvent_unprivilegedUidOverrideIgnored() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(), TEST_PKG, MEDIA_PROCESSING_EVENT_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaProcessingExtensionAtoms.registerAllExtensions(registry);
+        LogSessionIdListener listener = new LogSessionIdListener();
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testMediaProcessingEvent_unprivilegedUidOverrideIgnored",
+                listener);
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+        String logSessionId = listener.getLogSessionId();
+
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).hasSize(1);
+        MediaProcessingExtensionAtoms.MediaProcessingEventReported atom =
+                data.get(0)
+                        .getAtom()
+                        .getExtension(MediaProcessingExtensionAtoms.mediaProcessingEventReported);
+
+        assertThat(atom.getLogSessionId()).isEqualTo(logSessionId);
+        assertThat(atom.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
+        assertThat(atom.getProcessorName()).isEqualTo("test.processor");
+        assertThat(atom.getEvent().toString()).isEqualTo("EVENT_INITIALIZE");
+        assertThat(atom.getStatus().toString()).isEqualTo("NO_ERROR");
+        assertThat(atom.getComponentsList()).containsExactly(
+                android.media.processing.Enums.Component.COMPONENT_AUDIO_SPEED_ADJUSTMENT);
+        assertThat(atom.getComponentScopesList()).containsExactly(0);
+        assertThat(atom.getFlags()).isEqualTo(123L);
+        assertThat(atom.getMetricsList()).containsExactly(
+                android.media.processing.Enums.Metric.METRIC_AUDIO_SPEED_ADJUSTMENT_FACTOR);
+        assertThat(atom.getMetricValuesList()).containsExactly(15000L);
+    }
+
     private static <T> List<T> toMyAtoms(List<StatsLog.EventMetricData> data,
             Function<AtomsProto.Atom, T> mapper) {
         return data.stream().map(StatsLog.EventMetricData::getAtom).map(mapper).collect(

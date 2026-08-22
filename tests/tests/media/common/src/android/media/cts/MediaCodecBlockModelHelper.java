@@ -163,6 +163,12 @@ public class MediaCodecBlockModelHelper {
                 return this;
             }
 
+            /** Sets whether to send the EOS flag in a separate buffer. */
+            public Builder setSendEosSeparately(boolean separate) {
+                mSendEosSeparately = separate;
+                return this;
+            }
+
             public ExtractorInputSlotListener build() {
                 if (mExtractor == null) {
                     throw new IllegalStateException("Extractor must be set");
@@ -170,7 +176,7 @@ public class MediaCodecBlockModelHelper {
                 return new ExtractorInputSlotListener(
                         mExtractor, mLastBufferTimestampUs,
                         mObtainBlockForEachBuffer, mTimestampList,
-                        mContentEncrypted);
+                        mContentEncrypted, mSendEosSeparately);
             }
 
             private MediaExtractor mExtractor = null;
@@ -178,6 +184,7 @@ public class MediaCodecBlockModelHelper {
             private boolean mObtainBlockForEachBuffer = false;
             private List<Long> mTimestampList = null;
             private boolean mContentEncrypted = false;
+            private boolean mSendEosSeparately = false;
         }
 
         private ExtractorInputSlotListener(
@@ -185,18 +192,47 @@ public class MediaCodecBlockModelHelper {
                 Long lastBufferTimestampUs,
                 boolean obtainBlockForEachBuffer,
                 List<Long> timestampList,
-                boolean contentEncrypted) {
+                boolean contentEncrypted,
+                boolean sendEosSeparately) {
             mExtractor = extractor;
             mLastBufferTimestampUs = lastBufferTimestampUs;
             mObtainBlockForEachBuffer = obtainBlockForEachBuffer;
             mTimestampList = timestampList;
             mContentEncrypted = contentEncrypted;
+            mSendEosSeparately = sendEosSeparately;
         }
 
         @Override
         public void onInputSlot(MediaCodec codec, int index, LinearInputBlock input) throws Exception {
             // Try to feed more data into the codec.
-            if (mExtractor.getSampleTrackIndex() == -1 || mSignaledEos) {
+            if (mSignaledEos) {
+                if (mSendEosSeparately && !mEosSent) {
+                    if (mObtainBlockForEachBuffer) {
+                        String[] codecNames = new String[] {codec.getName()};
+                        if (mContentEncrypted) {
+                            codecNames[0] = codecNames[0] + ".secure";
+                        }
+                        input.block.recycle();
+                        input.block = MediaCodec.LinearBlock.obtain(APP_BUFFER_SIZE, codecNames);
+                        assertTrue(
+                                "Blocks obtained through LinearBlock.obtain must be mappable",
+                                input.block.isMappable());
+                        input.buffer = input.block.map();
+                        input.offset = 0;
+                    }
+                    MediaCodec.QueueRequest request = codec.getQueueRequest(index);
+                    request.setLinearBlock(input.block, input.offset, 0);
+                    request.setFlags(MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                    // The obtain block flag isn't particularly related to the presentation time,
+                    // but we're using the flag to check the behavior. Having a separate flag
+                    // would double the execution time.
+                    request.setPresentationTimeUs(mObtainBlockForEachBuffer ? 0 : mLastTimestampUs);
+                    request.queue();
+                    mEosSent = true;
+                }
+                return;
+            }
+            if (mExtractor.getSampleTrackIndex() == -1) {
                 return;
             }
             long size = mExtractor.getSampleSize();
@@ -231,6 +267,7 @@ public class MediaCodecBlockModelHelper {
                 input.offset = 0;
             }
             long timestampUs = mExtractor.getSampleTime();
+            mLastTimestampUs = timestampUs;
             int written = mExtractor.readSampleData(input.buffer, input.offset);
             boolean encrypted =
                     (mExtractor.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_ENCRYPTED) != 0;
@@ -248,7 +285,8 @@ public class MediaCodecBlockModelHelper {
                 request.setLinearBlock(input.block, input.offset, written);
             }
             request.setPresentationTimeUs(timestampUs);
-            request.setFlags(mSignaledEos ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
+            boolean sendEos = mSignaledEos && !mSendEosSeparately;
+            request.setFlags(sendEos ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
             if (mSetParams) {
                 request.setIntegerParameter("vendor.int", 0);
                 request.setLongParameter("vendor.long", 0);
@@ -272,6 +310,9 @@ public class MediaCodecBlockModelHelper {
         private boolean mSetParams = true;
         private final MediaCodec.CryptoInfo mCryptoInfo = new MediaCodec.CryptoInfo();
         private final boolean mContentEncrypted;
+        private final boolean mSendEosSeparately;
+        private boolean mEosSent = false;
+        private long mLastTimestampUs = 0;
     }
 
     private static interface OutputSlotListener {
@@ -397,7 +438,8 @@ public class MediaCodecBlockModelHelper {
             boolean obtainBlockForEachBuffer,
             MediaFormat format,
             List<FormatChangeEvent> events,
-            byte[] sessionId) {
+            byte[] sessionId,
+            boolean sendEosSeparately) {
         OutputSurface outputSurface = null;
         MediaCodec mediaCodec = null;
         MediaCrypto crypto = null;
@@ -423,21 +465,23 @@ public class MediaCodecBlockModelHelper {
             }
             List<Long> inputTimestampList = Collections.synchronizedList(new ArrayList<>());
             List<Long> outputTimestampList = Collections.synchronizedList(new ArrayList<>());
-            Result result = runComponentWithLinearInput(
-                    mediaCodec,
-                    crypto,
-                    mediaFormat,
-                    outputSurface.getSurface(),
-                    false,  // encoder
-                    new MediaCodecBlockModelHelper.ExtractorInputSlotListener
-                            .Builder()
-                            .setExtractor(mediaExtractor)
-                            .setLastBufferTimestampUs(lastBufferTimestampUs)
-                            .setObtainBlockForEachBuffer(obtainBlockForEachBuffer)
-                            .setTimestampQueue(inputTimestampList)
-                            .setContentEncrypted(sessionId != null)
-                            .build(),
-                    new SurfaceOutputSlotListener(outputSurface, outputTimestampList, events));
+            Result result =
+                    runComponentWithLinearInput(
+                            mediaCodec,
+                            crypto,
+                            mediaFormat,
+                            outputSurface.getSurface(),
+                            false, // encoder
+                            new MediaCodecBlockModelHelper.ExtractorInputSlotListener.Builder()
+                                    .setExtractor(mediaExtractor)
+                                    .setLastBufferTimestampUs(lastBufferTimestampUs)
+                                    .setObtainBlockForEachBuffer(obtainBlockForEachBuffer)
+                                    .setTimestampQueue(inputTimestampList)
+                                    .setContentEncrypted(sessionId != null)
+                                    .setSendEosSeparately(sendEosSeparately)
+                                    .build(),
+                            new SurfaceOutputSlotListener(
+                                    outputSurface, outputTimestampList, events));
             if (result == Result.SUCCESS) {
                 StringBuilder msg = new StringBuilder();
                 boolean isEqual = TestUtils.arePtsListsIdentical(

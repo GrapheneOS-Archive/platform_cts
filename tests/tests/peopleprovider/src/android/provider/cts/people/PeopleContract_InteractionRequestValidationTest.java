@@ -53,11 +53,11 @@ public class PeopleContract_InteractionRequestValidationTest extends PeopleContr
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
-    public void testCreatePeopleInteractionRequest_multipleQueries_throwsException() {
+    public void testCreatePeopleInteractionRequest_multipleTargetPackages_throwsException() {
         Bundle queryArgs =
                 new PeopleContract.Persons.Query.Builder()
                         .addLookupQuery(TARGET_PACKAGE, List.of("some_key"))
-                        .addPhoneQuery(TARGET_PACKAGE, List.of("555-1234"))
+                        .addPhoneQuery("different.package.name", List.of("555-1234"))
                         .build();
 
         assertThrows(
