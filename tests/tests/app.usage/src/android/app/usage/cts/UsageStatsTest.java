@@ -261,14 +261,6 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
 
     @After
     public void cleanUp() throws Exception {
-        setAppOpsMode("default");
-        setAppOpsModeForPackage(TEST_APP_PKG, "default");
-
-        if (mCachedUsageSourceSetting != null &&
-                !mCachedUsageSourceSetting.equals(
-                    getSetting(Settings.Global.APP_TIME_LIMIT_USAGE_SOURCE))) {
-            setUsageSourceSetting(mCachedUsageSourceSetting);
-        }
         synchronized (mStartedActivities) {
             for (Activity activity : mStartedActivities) {
                 if (!activity.isFinishing()) {
@@ -286,20 +278,32 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
 
         if (mUiDevice != null) {
             mUiDevice.pressHome();
+
+            if (mTargetPackage != null) {
+                setAppOpsMode("default");
+            }
+            setAppOpsModeForPackage(TEST_APP_PKG, "default");
+
+            if (mCachedUsageSourceSetting != null &&
+                    !mCachedUsageSourceSetting.equals(
+                        getSetting(Settings.Global.APP_TIME_LIMIT_USAGE_SOURCE))) {
+                setUsageSourceSetting(mCachedUsageSourceSetting);
+            }
+
+            // delete any usagestats data that was created for the test packages
+            if (mContext != null) {
+                clearTestPackagesData(mContext.getUserId());
+            }
+
+            // Destroy the other user if created
+            if (mOtherUser != 0) {
+                clearTestPackagesData(mOtherUser);
+                stopUser(mOtherUser, true, true);
+                removeUser(mOtherUser);
+                mOtherUser = 0;
+            }
         }
 
-        // delete any usagestats data that was created for the test packages
-        if (mContext != null) {
-            clearTestPackagesData(mContext.getUserId());
-        }
-
-        // Destroy the other user if created
-        if (mOtherUser != 0) {
-            clearTestPackagesData(mOtherUser);
-            stopUser(mOtherUser, true, true);
-            removeUser(mOtherUser);
-            mOtherUser = 0;
-        }
         // Use test API to prevent PermissionManager from killing the test process when revoking
         // permission.
         if (mContext != null && mTargetPackage != null) {
