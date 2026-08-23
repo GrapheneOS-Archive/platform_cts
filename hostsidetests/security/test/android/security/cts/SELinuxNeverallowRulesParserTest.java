@@ -224,4 +224,176 @@ public class SELinuxNeverallowRulesParserTest extends BaseHostJUnit4Test {
         assertEquals(rules1.get(0).getStableId(), rules2.get(1).getStableId());
         assertEquals(rules1.get(1).getStableId(), rules2.get(0).getStableId());
     }
+
+    @Test
+    public void testCilParsingEmpty() throws Exception {
+        String policy = "(allow s t (c (p)))";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertTrue(rules.isEmpty());
+    }
+
+    @Test
+    public void testCilParsingWithoutConditions() throws Exception {
+        String policy =
+                "; A comment, no big deal\n"
+                        + "(neverallow d1 d2 (c1 (p)))\n"
+                        + "(neverallow d2 d3 (c2 (p2)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(2, rules.size());
+        assertEquals("(neverallow d1 d2 (c1 (p)))", rules.get(0).mText());
+        assertEquals(false, rules.get(0).launchingWithROnly());
+        assertEquals(false, rules.get(0).launchingWithSOnly());
+        assertEquals(false, rules.get(0).compatiblePropertyOnly());
+        assertEquals("(neverallow d2 d3 (c2 (p2)))", rules.get(1).mText());
+        assertEquals(false, rules.get(1).launchingWithROnly());
+        assertEquals(false, rules.get(1).launchingWithSOnly());
+        assertEquals(false, rules.get(1).compatiblePropertyOnly());
+    }
+
+    @Test
+    public void testCilParsingWithCtsAttributes() throws Exception {
+        String policy =
+                "; Attribute declarations and definitions\n"
+                        + "(typeattribute cts_typeattr_1)\n"
+                        + "(typeattributeset cts_typeattr_1 (and (domain) (not (init))))\n"
+                        + "(typeattribute unreferenced_attr)\n"
+                        + "(typeattributeset unreferenced_attr (other_type))\n"
+                        + "(neverallow cts_typeattr_1 d2 (c1 (p)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(1, rules.size());
+        assertEquals("(neverallow cts_typeattr_1 d2 (c1 (p)))", rules.get(0).mText());
+        assertTrue(rules.get(0).mCilAttributes().contains("(typeattribute cts_typeattr_1)"));
+        assertTrue(
+                rules.get(0)
+                        .mCilAttributes()
+                        .contains("(typeattributeset cts_typeattr_1 (and (domain) (not (init))))"));
+        assertFalse(rules.get(0).mCilAttributes().contains("unreferenced_attr"));
+        assertFalse(rules.get(0).mCilAttributes().contains("(neverallow"));
+    }
+
+    @Test
+    public void testCilParsingNestedAttributes() throws Exception {
+        String policy =
+                "(typeattribute cts_typeattr_1)\n"
+                        + "(typeattributeset cts_typeattr_1 (and (domain) (not (init))))\n"
+                        + "(typeattribute cts_typeattr_2)\n"
+                        + "(typeattributeset cts_typeattr_2 (and (cts_typeattr_1) (not"
+                        + " (vendor_init))))\n"
+                        + "(neverallow cts_typeattr_2 d2 (c1 (p)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(1, rules.size());
+        assertEquals("(neverallow cts_typeattr_2 d2 (c1 (p)))", rules.get(0).mText());
+        assertTrue(rules.get(0).mCilAttributes().contains("(typeattribute cts_typeattr_1)"));
+        assertTrue(
+                rules.get(0)
+                        .mCilAttributes()
+                        .contains("(typeattributeset cts_typeattr_1 (and (domain) (not (init))))"));
+        assertTrue(rules.get(0).mCilAttributes().contains("(typeattribute cts_typeattr_2)"));
+        assertTrue(
+                rules.get(0)
+                        .mCilAttributes()
+                        .contains(
+                                "(typeattributeset cts_typeattr_2 (and (cts_typeattr_1) (not"
+                                        + " (vendor_init))))"));
+        assertFalse(rules.get(0).mCilAttributes().contains("(neverallow"));
+    }
+
+    @Test
+    public void testCilStableIdNotTheSame() throws Exception {
+        String policy =
+                "; A comment\n"
+                        + "(neverallow d1 d2 (c1 (p)))\n"
+                        + "(neverallow d2 d3 (c2 (p2)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(2, rules.size());
+        assertFalse(rules.get(0).getStableId().equals(rules.get(1).getStableId()));
+    }
+
+    @Test
+    public void testCilParsingWithSentinelRules() throws Exception {
+        String policy =
+                "(neverallow cts_marker_begin_launching_with_s_only"
+                        + " cts_marker (process (fork)))\n"
+                        + "(neverallow d1 d2 (c1 (p)))\n"
+                        + "(neverallow cts_marker_end_launching_with_s_only"
+                        + " cts_marker (process (fork)))\n"
+                        + "(neverallow d2 d3 (c2 (p2)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(2, rules.size());
+        assertEquals("(neverallow d1 d2 (c1 (p)))", rules.get(0).mText());
+        assertTrue(rules.get(0).launchingWithSOnly());
+        assertEquals("(neverallow d2 d3 (c2 (p2)))", rules.get(1).mText());
+        assertFalse(rules.get(1).launchingWithSOnly());
+    }
+
+    @Test
+    public void testCilParsingWithNestedSentinelRules() throws Exception {
+        String policy =
+                "(neverallow cts_marker_begin_compatible_property_only"
+                        + " cts_marker (process (fork)))\n"
+                        + "(neverallow cts_marker_begin_launching_with_r_only"
+                        + " cts_marker (process (fork)))\n"
+                        + "(neverallow d1 d2 (c1 (p)))\n"
+                        + "(neverallow cts_marker_end_launching_with_r_only"
+                        + " cts_marker (process (fork)))\n"
+                        + "(neverallow d2 d3 (c2 (p2)))\n"
+                        + "(neverallow cts_marker_end_compatible_property_only"
+                        + " cts_marker (process (fork)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(2, rules.size());
+        assertEquals("(neverallow d1 d2 (c1 (p)))", rules.get(0).mText());
+        assertTrue(rules.get(0).compatiblePropertyOnly());
+        assertTrue(rules.get(0).launchingWithROnly());
+        assertEquals("(neverallow d2 d3 (c2 (p2)))", rules.get(1).mText());
+        assertTrue(rules.get(1).compatiblePropertyOnly());
+        assertFalse(rules.get(1).launchingWithROnly());
+    }
+
+    @Test
+    public void testCilParsingWithInlinedUserOnlyMarker() throws Exception {
+        String policy =
+                "(type cts_marker_user_only)\n"
+                        + "(neverallow d1 d2 (c1 (p)))\n"
+                        + "(neverallow (and (domain) (not (cts_marker_user_only))) d2 (c1 (p)))\n"
+                        + "(neverallow d3 d4 (c2 (p2)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(3, rules.size());
+        assertFalse(rules.get(0).userOnly());
+        assertTrue(rules.get(1).userOnly());
+        assertTrue(rules.get(1).mCilAttributes().contains("(type cts_marker_user_only)"));
+        assertFalse(rules.get(2).userOnly());
+    }
+
+    @Test
+    public void testCilParsingWithAttributeUserOnlyMarker() throws Exception {
+        String policy =
+                "(type cts_marker_user_only)\n"
+                        + "(typeattribute cts_typeattr_1)\n"
+                        + "(typeattributeset cts_typeattr_1 (and (domain) (not"
+                        + " (cts_marker_user_only))))\n"
+                        + "(neverallow cts_typeattr_1 d2 (c1 (p)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(1, rules.size());
+        assertTrue(rules.get(0).userOnly());
+        assertTrue(rules.get(0).mCilAttributes().contains("(type cts_marker_user_only)"));
+        assertTrue(rules.get(0).mCilAttributes().contains("(typeattribute cts_typeattr_1)"));
+    }
+
+    @Test
+    public void testCilParsingMissingEndSentinel() throws Exception {
+        String policy =
+                "(neverallow cts_marker_begin_launching_with_s_only"
+                        + " cts_marker (process (fork)))\n"
+                        + "(neverallow d1 d2 (c1 (p)))\n";
+        assertThrows(Exception.class, () -> SELinuxNeverallowRule.parseCilPolicy(policy));
+    }
+
+    @Test
+    public void testCilParsingMissingBeginSentinel() throws Exception {
+        String policy =
+                "(neverallow d1 d2 (c1 (p)))\n"
+                        + "(neverallow cts_marker_end_launching_with_s_only"
+                        + " cts_marker (process (fork)))\n";
+        assertThrows(Throwable.class, () -> SELinuxNeverallowRule.parseCilPolicy(policy));
+    }
 }
