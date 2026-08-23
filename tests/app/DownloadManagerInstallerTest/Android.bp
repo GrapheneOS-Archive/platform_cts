@@ -20,7 +20,6 @@ package {
 android_test {
     name: "CtsDownloadManagerInstaller",
     defaults: ["cts_defaults"],
-    certificate: "platform",
     libs: [
         "android.test.runner.stubs.test",
         "org.apache.http.legacy.stubs.test",
