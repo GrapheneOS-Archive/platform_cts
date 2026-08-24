@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.view.accessibility.cts;
+package android.security.cts.bug_527035301;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -45,8 +45,8 @@ public class AccessibilityDragAndDropSecurityTest extends StsExtraBusinessLogicT
     private Instrumentation mInstrumentation;
 
     @Rule
-    public ActivityScenarioRule<DummyActivity> mActivityRule =
-            new ActivityScenarioRule<>(DummyActivity.class);
+    public ActivityScenarioRule<PocActivity> mActivityRule =
+            new ActivityScenarioRule<>(PocActivity.class);
 
     @Before
     public void setUp() {
@@ -128,7 +128,7 @@ public class AccessibilityDragAndDropSecurityTest extends StsExtraBusinessLogicT
     }
 
     @Test
-    @AsbSecurityTest(cveBugId = {527035301})
+    @AsbSecurityTest(cveBugId = {514737735, 527035301})
     public void testStartAccessibilityDrag_unauthorized_isBlocked() {
         final boolean[] dragStarted = new boolean[1];
 
@@ -161,7 +161,7 @@ public class AccessibilityDragAndDropSecurityTest extends StsExtraBusinessLogicT
     }
 
     @Test
-    @AsbSecurityTest(cveBugId = {527035301})
+    @AsbSecurityTest(cveBugId = {514737735, 527035301})
     public void testDrop_unauthorized_isBlocked() {
         final View[] sourceView = new View[1];
 
@@ -203,7 +203,7 @@ public class AccessibilityDragAndDropSecurityTest extends StsExtraBusinessLogicT
     }
 
     @Test
-    @AsbSecurityTest(cveBugId = {527035301})
+    @AsbSecurityTest(cveBugId = {514737735, 527035301})
     public void testDrop_unauthorizedCrossWindow_isBlocked() {
         final View[] sourceView = new View[1];
         final View[] targetView = new View[1];
