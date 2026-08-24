@@ -235,8 +235,7 @@ public class SystemMediaRouter2Test {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
     public void testGetInstance_withSystemPackageName() {
-        MediaRouter2 systemRouter =
-                MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+        MediaRouter2 systemRouter = MediaRouter2.getInstance(mContext, "android");
 
         assertThat(systemRouter).isNotNull();
         assertThat(
@@ -244,14 +243,13 @@ public class SystemMediaRouter2Test {
                                 .getSystemController()
                                 .getRoutingSessionInfo()
                                 .getClientPackageName())
-                .isEqualTo(MediaRouter2.PACKAGE_NAME_SYSTEM);
+                .isEqualTo("android");
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
     public void systemRouter_doesNotSeeRemoteRoutes() throws Exception {
-        MediaRouter2 systemRouter =
-                MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+        MediaRouter2 systemRouter = MediaRouter2.getInstance(mContext, "android");
         mAppRouter2.registerRouteCallback(
                 mExecutor,
                 mAppRouterPlaceHolderCallback,
@@ -309,8 +307,7 @@ public class SystemMediaRouter2Test {
         var systemRoutes = mSystemRouter2ForCts.getSystemController().getSelectedRoutes();
 
         for (var systemRoute : systemRoutes) {
-            assertThat(systemRoute.getProviderPackageName())
-                    .isEqualTo(MediaRouter2.PACKAGE_NAME_SYSTEM);
+            assertThat(systemRoute.getProviderPackageName()).isEqualTo("android");
         }
     }
 

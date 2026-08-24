@@ -472,7 +472,7 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @Test
     public void systemProxyRouter_cannotSeeAppProjectionRoute() throws Exception {
-        mSystemProxyRouter = MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+        mSystemProxyRouter = MediaRouter2.getInstance(mContext, "android");
 
         mSystemProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
@@ -503,7 +503,7 @@ public class PrivilegedMediaRoutingDeviceTest {
     @Test
     public void createRoutingSession_withDisplayExtensionRoute_createsSeparateSession()
             throws Exception {
-        mSystemProxyRouter = MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+        mSystemProxyRouter = MediaRouter2.getInstance(mContext, "android");
         mSystemProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
@@ -576,7 +576,7 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @Test
     public void stopScan_doesNotReleaseDisplayExtensionSession() throws Exception {
-        mSystemProxyRouter = MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+        mSystemProxyRouter = MediaRouter2.getInstance(mContext, "android");
         mSystemProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
