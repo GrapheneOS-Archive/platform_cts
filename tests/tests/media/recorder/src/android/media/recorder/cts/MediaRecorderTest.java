@@ -2030,22 +2030,50 @@ public class MediaRecorderTest extends MediaTestBase {
         final int qualityLow = 10;
         final int qualityHigh = 90;
 
-        long lowQualityFileSize =
+        double lowQualityAvgFrameSize =
                 recordWithQuality(
                         qualityLow, width, height, frameRate, 0.15f, OUTPUT_PATH + ".mp4");
-        long highQualityFileSize =
+        double highQualityAvgFrameSize =
                 recordWithQuality(
                         qualityHigh, width, height, frameRate, 0.15f, OUTPUT_PATH2 + ".mp4");
 
         assertTrue(
-                "File size with higher quality should be bigger. Size HI: "
-                        + highQualityFileSize
-                        + ", Size LO: "
-                        + lowQualityFileSize,
-                highQualityFileSize > lowQualityFileSize);
+                "Average frame size with higher quality should be bigger. Avg HI: "
+                        + highQualityAvgFrameSize
+                        + ", Avg LO: "
+                        + lowQualityAvgFrameSize,
+                highQualityAvgFrameSize > lowQualityAvgFrameSize);
     }
 
-    private long recordWithQuality(
+    private int getFrameCount(String filePath) throws Exception {
+        MediaExtractor extractor = new MediaExtractor();
+        try {
+            extractor.setDataSource(filePath);
+            int videoTrackIndex = -1;
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                MediaFormat format = extractor.getTrackFormat(i);
+                String mime = format.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("video/")) {
+                    videoTrackIndex = i;
+                    break;
+                }
+            }
+            if (videoTrackIndex < 0) {
+                return 0;
+            }
+            extractor.selectTrack(videoTrackIndex);
+            int count = 0;
+            while (extractor.getSampleTrackIndex() >= 0) {
+                count++;
+                extractor.advance();
+            }
+            return count;
+        } finally {
+            extractor.release();
+        }
+    }
+
+    private double recordWithQuality(
             int quality, int width, int height, int frameRate, float noiseLevel, String outputPath)
             throws Exception {
         mMediaRecorder.reset();
@@ -2079,9 +2107,11 @@ public class MediaRecorderTest extends MediaTestBase {
         assertTrue(outFile.exists());
         long fileSize = outFile.length();
         assertTrue(fileSize > 0);
+        int frameCount = getFrameCount(outputPath);
+        assertTrue("Recording must have video frames: " + outputPath, frameCount > 0);
         outFile.delete();
         encSurface.release();
-        return fileSize;
+        return (double) fileSize / frameCount;
     }
 
     private static void checkRecordingConfig(AudioRecordingConfiguration config) {
