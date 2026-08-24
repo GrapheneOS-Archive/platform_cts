@@ -205,36 +205,39 @@ public class InlineAuthenticationTest extends AbstractLoginActivityTestCase {
         sReplier.addResponse(builder.build());
         mActivity.expectAutoFill("dude", "sweet");
 
-        // Trigger auto-fill.
+        // Trigger autofill on the username field and consume the fill request.
         assertSuggestionShownBySelectViewId(ID_USERNAME, "auth");
         sReplier.getNextFillRequest();
 
-        // Make sure UI is show on 2nd field as well
+        // The suggestion should also show when focusing the password field.
         assertSuggestionShownBySelectViewId(ID_PASSWORD, "auth");
 
-        // Now tap on 1st field to show it again...
+        // Tap back on the username field; the suggestion should show again.
         assertSuggestionShownBySelectViewId(ID_USERNAME, "auth");
 
         if (cancelFirstAttempt) {
-            // Trigger the auth dialog, but emulate cancel.
+            // First attempt: tap "auth" but make the auth activity return RESULT_CANCELED.
             AuthenticationActivity.setResultCode(RESULT_CANCELED);
             mUiBot.selectDataset("auth");
             mUiBot.waitForIdle();
-            mUiBot.assertDatasets("auth");
+            // Cancelling must keep the session alive: "auth" re-appears on the focused username.
+            // The strip is torn down and re-inflated after the cancel; use the shared
+            // stale-read-retrying assertion (added in ag/41584684) instead of a local poller.
+            ((InlineUiBot) mUiBot).assertDatasetsOnStableStrip("auth");
 
-            // Make sure it's still shown on other fields...
+            // It should still show when focusing the password field...
             assertSuggestionShownBySelectViewId(ID_PASSWORD, "auth");
 
-            // Tap on 1st field to show it again...
+            // ...and again when tapping back on the username field.
             assertSuggestionShownBySelectViewId(ID_USERNAME, "auth");
         }
 
-        // ...and select it this time
+        // Final attempt: let the auth activity succeed (RESULT_OK) and select "auth".
         AuthenticationActivity.setResultCode(RESULT_OK);
         mUiBot.selectDataset("auth");
         mUiBot.waitForIdle();
 
-        // Check the results.
+        // The authenticated dataset should now be autofilled.
         mActivity.assertAutoFilled();
     }
 

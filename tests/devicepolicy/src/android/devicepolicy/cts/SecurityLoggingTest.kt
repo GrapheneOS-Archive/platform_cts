@@ -15,9 +15,15 @@
  */
 package android.devicepolicy.cts
 
+import android.app.PendingIntent
 import android.app.admin.DevicePolicyManager
+import android.app.admin.PackageDetails
 import android.app.admin.SecurityLog
 import android.app.admin.SecurityLog.SecurityEvent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.content.pm.VersionedPackage
 import android.os.SystemClock
 import android.os.UserHandle
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -43,10 +49,13 @@ import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.users.UserReference
+import com.android.bedstead.nene.utils.BlockingBroadcastReceiver
 import com.android.bedstead.permissions.CommonPermissions
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.bedstead.remotedpc.RemotePolicyManager
+import com.android.bedstead.testapp.TestApp
+import com.android.bedstead.testapps.testApps
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.BlockingCallback
 import com.android.eventlib.truth.EventLogsSubject.assertThat
@@ -347,6 +356,290 @@ class SecurityLoggingTest {
         } finally {
             dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
         }
+    }
+
+    @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
+    @Postsubmit(reason = "new test")
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveSecurityLogs"])
+    @RequireFlagsEnabled(
+        android.app.admin.flags.Flags.FLAG_PACKAGE_FAILURE_SECURITY_LOGGING_ENABLED
+    )
+    fun packageInstallAndUninstall_logsSecurityEvents() {
+        val dpc = deviceState.dpc()
+        val userId = TestApis.users().instrumented().id()
+
+        try {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), true)
+
+            val testApp = deviceState.testApps().query().get()
+            val app = testApp.install()
+            app.uninstall()
+
+            TestApis.devicePolicy().forceSecurityLogs()
+            assertThat(dpc.events().securityLogsAvailable()).eventOccurred()
+
+            val logs = dpc.devicePolicyManager().retrieveSecurityLogs(dpc.componentName())
+            assertThat(logs).isNotNull()
+
+            val installEvent =
+                logs
+                    .stream()
+                    .filter { e ->
+                        e.tag == SecurityLog.TAG_PACKAGE_INSTALLED &&
+                            (e.data as Array<*>)[0] == testApp.packageName() &&
+                            (e.data as Array<*>)[2] == userId
+                    }
+                    .findFirst()
+            assertThat(installEvent.isPresent).isTrue()
+
+            val uninstallEvent =
+                logs
+                    .stream()
+                    .filter { e ->
+                        e.tag == SecurityLog.TAG_PACKAGE_UNINSTALLED &&
+                            (e.data as Array<*>)[0] == testApp.packageName() &&
+                            (e.data as Array<*>)[2] == userId
+                    }
+                    .findFirst()
+            assertThat(uninstallEvent.isPresent).isTrue()
+        } finally {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
+        }
+    }
+
+    @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
+    @Postsubmit(reason = "new test")
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveSecurityLogs"])
+    @RequireFlagsEnabled(
+        android.app.admin.flags.Flags.FLAG_PACKAGE_FAILURE_SECURITY_LOGGING_ENABLED
+    )
+    fun packageInstallFailure_logsSecurityEvent() {
+        val dpc = deviceState.dpc()
+        val userId = TestApis.users().instrumented().id()
+        val context = TestApis.context().instrumentedContext()
+
+        try {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), true)
+
+            val testOnlyApp = deviceState.testApps().query().whereTestOnly().isTrue().get()
+
+            TestApis.permissions()
+                .withPermission(
+                    CommonPermissions.INSTALL_PACKAGES,
+                    CommonPermissions.INSTALL_TEST_ONLY_PACKAGE,
+                )
+                .use { triggerInstallFailure(context, testOnlyApp) }
+
+            TestApis.devicePolicy().forceSecurityLogs()
+            assertThat(dpc.events().securityLogsAvailable()).eventOccurred()
+
+            val logs = dpc.devicePolicyManager().retrieveSecurityLogs(dpc.componentName())
+            assertThat(logs).isNotNull()
+
+            assertPackageInstallFailureEvent(logs, userId, testOnlyApp.packageName())
+        } finally {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
+        }
+    }
+
+    @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
+    @Postsubmit(reason = "new test")
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveSecurityLogs"])
+    @RequireFlagsEnabled(
+        android.app.admin.flags.Flags.FLAG_PACKAGE_FAILURE_SECURITY_LOGGING_ENABLED
+    )
+    fun packageUninstallFailure_logsSecurityEvent() {
+        val dpc = deviceState.dpc()
+        val userId = TestApis.users().instrumented().id()
+        val context = TestApis.context().instrumentedContext()
+
+        try {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), true)
+
+            val testApp = deviceState.testApps().query().whereTestOnly().isFalse().get()
+
+            TestApis.permissions()
+                .withPermission(
+                    CommonPermissions.INSTALL_PACKAGES,
+                    CommonPermissions.DELETE_PACKAGES,
+                )
+                .use { installAndTriggerUninstallFailure(context, testApp) }
+
+            TestApis.devicePolicy().forceSecurityLogs()
+            assertThat(dpc.events().securityLogsAvailable()).eventOccurred()
+
+            val logs = dpc.devicePolicyManager().retrieveSecurityLogs(dpc.componentName())
+            assertThat(logs).isNotNull()
+
+            assertPackageUninstallFailureEvent(logs, userId, testApp.packageName())
+        } finally {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
+        }
+    }
+
+    private fun installAndTriggerUninstallFailure(
+        context: Context,
+        testApp: TestApp,
+    ) {
+        val packageInstaller = context.packageManager.packageInstaller
+        val installParams =
+            PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        installParams.setAppPackageName(testApp.packageName())
+        val installSuccessAction = "android.devicepolicy.cts.INSTALL_SUCCESS_ACTION"
+        // PackageInstaller session commit delivers result asynchronously via an IntentSender.
+        // We register a BlockingBroadcastReceiver to synchronously await the installation result.
+        BlockingBroadcastReceiver.create(context, installSuccessAction).register().use { receiver ->
+            val intent = Intent(installSuccessAction).setPackage(context.packageName)
+            val pendingIntent =
+                PendingIntent.getBroadcast(
+                    context,
+                    0,
+                    intent,
+                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            val sessionId = packageInstaller.createSession(installParams)
+            val session = packageInstaller.openSession(sessionId)
+            session.openWrite("base.apk", 0, -1).use { out -> out.write(testApp.apkBytes()) }
+            session.commit(pendingIntent.intentSender)
+            receiver.awaitForBroadcast()
+        }
+
+        try {
+            // Trigger uninstall failure: uninstall with mismatched version code.
+            // PackageInstaller uninstallation completes asynchronously via IntentSender.
+            val uninstallAction = "android.devicepolicy.cts.UNINSTALL_ACTION"
+            BlockingBroadcastReceiver.create(context, uninstallAction).register().use { receiver ->
+                val intent = Intent(uninstallAction).setPackage(context.packageName)
+                val pendingIntent =
+                    PendingIntent.getBroadcast(
+                        context,
+                        0,
+                        intent,
+                        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    )
+                packageInstaller.uninstall(
+                    VersionedPackage(testApp.packageName(), 999999),
+                    pendingIntent.intentSender,
+                )
+                receiver.awaitForBroadcast()
+            }
+        } finally {
+            // Clean up testApp
+            val cleanupAction = "android.devicepolicy.cts.CLEANUP_ACTION"
+            BlockingBroadcastReceiver.create(context, cleanupAction).register().use { receiver ->
+                val intent = Intent(cleanupAction).setPackage(context.packageName)
+                val pendingIntent =
+                    PendingIntent.getBroadcast(
+                        context,
+                        0,
+                        intent,
+                        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    )
+                packageInstaller.uninstall(testApp.packageName(), pendingIntent.intentSender)
+                receiver.awaitForBroadcast()
+            }
+        }
+    }
+
+    private fun triggerInstallFailure(
+        context: Context,
+        testOnlyApp: TestApp,
+    ) {
+        val packageInstaller = context.packageManager.packageInstaller
+        val params =
+            PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(testOnlyApp.packageName())
+        // Attempting to install a test-only application without setting the INSTALL_ALLOW_TEST flag
+        // causes PackageManager to reject the installation with INSTALL_FAILED_TEST_ONLY,
+        // triggering the TAG_PACKAGE_INSTALL_FAILED security event.
+        val installAction = "android.devicepolicy.cts.INSTALL_ACTION"
+        BlockingBroadcastReceiver.create(context, installAction).register().use { receiver ->
+            val intent = Intent(installAction).setPackage(context.packageName)
+            val pendingIntent =
+                PendingIntent.getBroadcast(
+                    context,
+                    0,
+                    intent,
+                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            val sessionId = packageInstaller.createSession(params)
+            val session = packageInstaller.openSession(sessionId)
+            session.openWrite("base.apk", 0, -1).use { out -> out.write(testOnlyApp.apkBytes()) }
+            session.commit(pendingIntent.intentSender)
+            receiver.awaitForBroadcast()
+        }
+    }
+
+    private fun SecurityEvent.getPackageFailureDetails(): PackageDetails? {
+        val array = data as? Array<*> ?: return null
+        return if (array.size >= 2) array[1] as? PackageDetails else null
+    }
+
+    private fun SecurityEvent.getTargetUser(): UserHandle? {
+        val array = data as? Array<*> ?: return null
+        return if (array.isNotEmpty()) array[0] as? UserHandle else null
+    }
+
+    private fun assertPackageInstallFailureEvent(
+        logs: List<SecurityEvent>,
+        userId: Int,
+        expectedPackageName: String,
+    ) {
+        val event =
+            logs
+                .stream()
+                .filter { e ->
+                    e.tag == SecurityLog.TAG_PACKAGE_INSTALL_FAILED &&
+                        e.getTargetUser() == UserHandle.of(userId) &&
+                        e.getPackageFailureDetails()?.packageName == expectedPackageName
+                }
+                .findFirst()
+        assertThat(event.isPresent).isTrue()
+
+        val details = event.get().getPackageFailureDetails()!!
+        assertThat(details.packageName).isEqualTo(expectedPackageName)
+        assertThat(details.installationSource)
+            .isAnyOf(
+                PackageDetails.INSTALLATION_SOURCE_UNSPECIFIED,
+                PackageDetails.INSTALLATION_SOURCE_PRIVILEGED_INSTALLER,
+                PackageDetails.INSTALLATION_SOURCE_CUSTOM,
+            )
+        assertThat(details.userFacingType)
+            .isAnyOf(
+                PackageDetails.USER_FACING_TYPE_UNSPECIFIED,
+                PackageDetails.USER_FACING_TYPE_USER_FACING,
+                PackageDetails.USER_FACING_TYPE_NOT_USER_FACING,
+            )
+    }
+
+    private fun assertPackageUninstallFailureEvent(
+        logs: List<SecurityEvent>,
+        userId: Int,
+        expectedPackageName: String,
+    ) {
+        val event =
+            logs
+                .stream()
+                .filter { e ->
+                    e.tag == SecurityLog.TAG_PACKAGE_UNINSTALL_FAILED &&
+                        e.getTargetUser() == UserHandle.of(userId) &&
+                        e.getPackageFailureDetails()?.packageName == expectedPackageName
+                }
+                .findFirst()
+        assertThat(event.isPresent).isTrue()
+
+        val details = event.get().getPackageFailureDetails()!!
+        assertThat(details.packageName).isEqualTo(expectedPackageName)
+        assertThat(details.installationSource)
+            .isAnyOf(
+                PackageDetails.INSTALLATION_SOURCE_PRIVILEGED_INSTALLER,
+                PackageDetails.INSTALLATION_SOURCE_CUSTOM,
+            )
+        assertThat(details.userFacingType)
+            .isAnyOf(
+                PackageDetails.USER_FACING_TYPE_USER_FACING,
+                PackageDetails.USER_FACING_TYPE_NOT_USER_FACING,
+            )
     }
 
     // TODO: Add test that logs are filtered for non-device-owner

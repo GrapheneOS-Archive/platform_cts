@@ -25,6 +25,7 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 
 import com.android.cts.audiorts.proto.RigCapability;
+import com.android.cts.audiorts.proto.SoundType;
 import com.android.cts.verifier.audio.rts.base.RtsRigControllerBridge;
 
 import java.util.ArrayList;
@@ -83,6 +84,49 @@ public class RtsRigControlHelper {
         Log.i(TAG, "[Reset Rig] Resetting Audio Rig state to default...");
         boolean success = mRigController.resetRigState();
         Log.i(TAG, "[Reset Rig] resetRigState result = " + success);
+        return success;
+    }
+
+    /**
+     * Starts acoustic sound playback on the physical rig's speaker for the given sound type.
+     *
+     * @param soundType The acoustic sound type (e.g. SINE_WAVE_1KHZ, HIFI_ULTRASOUND, WHITE_NOISE,
+     *     PINK_NOISE).
+     * @return {@code true} if sound playback was started and confirmed by the host rig.
+     */
+    public boolean playSound(SoundType soundType) {
+        if (mRigController == null) {
+            Log.e(TAG, "playSound: RtsRigControllerBridge is null");
+            return false;
+        }
+        if (soundType == null || soundType == SoundType.SOUND_TYPE_UNSPECIFIED) {
+            Log.e(TAG, "playSound: soundType must not be null or UNSPECIFIED");
+            return false;
+        }
+
+        Log.i(TAG, "[Play Sound] Starting sound playback for " + soundType.name() + "...");
+
+        boolean success = mRigController.playSound(soundType);
+        Log.i(TAG, "[Play Sound] playSound result = " + success);
+
+        return success;
+    }
+
+    /**
+     * Stops any active acoustic sound playback on the physical rig's speaker (silence).
+     *
+     * @return {@code true} if stop sound was confirmed by the host rig.
+     */
+    public boolean stopSound() {
+        if (mRigController == null) {
+            Log.e(TAG, "stopSound: RtsRigControllerBridge is null");
+            return false;
+        }
+        Log.i(TAG, "[Stop Sound] Stopping sound playback on rig speaker...");
+
+        boolean success = mRigController.stopSound();
+        Log.i(TAG, "[Stop Sound] stopSound result = " + success);
+
         return success;
     }
 

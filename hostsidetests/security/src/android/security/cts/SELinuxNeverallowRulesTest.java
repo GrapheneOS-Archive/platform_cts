@@ -56,7 +56,7 @@ import java.util.List;
 @RunWith(DeviceJUnit4Parameterized.class)
 @UseParametersRunnerFactory(DeviceJUnit4ClassRunnerWithParameters.RunnerFactory.class)
 public class SELinuxNeverallowRulesTest extends BaseHostJUnit4Test {
-    private static File sSepolicyAnalyze;
+    private static File sSecilcheck;
     private File devicePolicyFile;
     private File deviceSystemPolicyFile;
 
@@ -69,13 +69,13 @@ public class SELinuxNeverallowRulesTest extends BaseHostJUnit4Test {
      */
     private ITestDevice mDevice;
 
-    /** Generate the test parameters based on the embedded policy (general_sepolicy.conf). */
+    /** Generate the test parameters based on the embedded policy (cts_sepolicy.cil). */
     @Parameters(name = "id={0}")
     public static Iterable<Object[]> generateRules() throws Exception {
-        File publicPolicy = SELinuxHostTest.copyResourceToTempFile("/general_sepolicy.conf");
+        File publicPolicy = SELinuxHostTest.copyResourceToTempFile("/cts_sepolicy.cil");
         String policy = Files.readString(publicPolicy.toPath());
 
-        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parsePolicy(policy);
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
 
         assertFalse("No test generated from the CTS-embedded policy", rules.isEmpty());
         List<Object[]> genRules = new ArrayList<>();
@@ -94,10 +94,10 @@ public class SELinuxNeverallowRulesTest extends BaseHostJUnit4Test {
     public SELinuxNeverallowRule mRule;
 
     @BeforeClass
-    public static void copySepolicyAnalyze() throws Exception {
-        if (sSepolicyAnalyze == null) {
-            sSepolicyAnalyze = SELinuxHostTest.copyResourceToTempFile("/sepolicy-analyze");
-            sSepolicyAnalyze.setExecutable(true);
+    public static void copySecilcheck() throws Exception {
+        if (sSecilcheck == null) {
+            sSecilcheck = SELinuxHostTest.copyResourceToTempFile("/secilcheck");
+            sSecilcheck.setExecutable(true);
         }
     }
 
@@ -127,10 +127,10 @@ public class SELinuxNeverallowRulesTest extends BaseHostJUnit4Test {
     }
 
     @AfterClass
-    public static void removeSepolicyAnalyze() throws Exception {
-        if (sSepolicyAnalyze != null) {
-            sSepolicyAnalyze.delete();
-            sSepolicyAnalyze = null;
+    public static void removeSecilcheck() throws Exception {
+        if (sSecilcheck != null) {
+            sSecilcheck.delete();
+            sSecilcheck = null;
         }
     }
 
@@ -143,6 +143,6 @@ public class SELinuxNeverallowRulesTest extends BaseHostJUnit4Test {
                         && mVendorSepolicyVersion < mSystemSepolicyVersion)
                 ? deviceSystemPolicyFile : devicePolicyFile;
 
-        mRule.testNeverallowRule(sSepolicyAnalyze, policyFile);
+        mRule.testNeverallowRule(sSecilcheck, policyFile);
     }
 }

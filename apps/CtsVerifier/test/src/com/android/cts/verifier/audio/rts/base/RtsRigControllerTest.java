@@ -22,11 +22,14 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.cts.audiorts.proto.PlaySoundRequest;
 import com.android.cts.audiorts.proto.ResetRigRequest;
 import com.android.cts.audiorts.proto.RigCapability;
 import com.android.cts.audiorts.proto.RigControlResponse;
 import com.android.cts.audiorts.proto.RigControlServiceGrpc;
 import com.android.cts.audiorts.proto.SetPeripheralConnectionRequest;
+import com.android.cts.audiorts.proto.SoundType;
+import com.android.cts.audiorts.proto.StopSoundRequest;
 
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -40,8 +43,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Ravenwood unit tests verifying {@link RtsRigController} gRPC communication, configurable backoff
@@ -61,7 +66,10 @@ public class RtsRigControllerTest {
             extends RigControlServiceGrpc.RigControlServiceImplBase {
         final AtomicInteger setPeripheralAttempts = new AtomicInteger(0);
         final AtomicInteger resetRigAttempts = new AtomicInteger(0);
+        final AtomicInteger playSoundAttempts = new AtomicInteger(0);
+        final AtomicInteger stopSoundAttempts = new AtomicInteger(0);
         final AtomicBoolean lastRequestedConnected = new AtomicBoolean(false);
+        final AtomicReference<SoundType> lastRequestedSoundType = new AtomicReference<>();
 
         int failuresBeforeSuccess = 0;
         boolean permanentFailure = false;
@@ -96,6 +104,50 @@ public class RtsRigControllerTest {
         public void resetRig(
                 ResetRigRequest request, StreamObserver<RigControlResponse> responseObserver) {
             int attempt = resetRigAttempts.incrementAndGet();
+            if (permanentFailure || attempt <= failuresBeforeSuccess) {
+                responseObserver.onError(
+                        Status.UNAVAILABLE
+                                .withDescription("Simulated transient error")
+                                .asRuntimeException());
+                return;
+            }
+
+            RigControlResponse response =
+                    RigControlResponse.newBuilder()
+                            .setSuccess(hostSuccessFlag)
+                            .setErrorMessage(hostErrorMessage)
+                            .build();
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
+        }
+
+        @Override
+        public void playSound(
+                PlaySoundRequest request, StreamObserver<RigControlResponse> responseObserver) {
+            int attempt = playSoundAttempts.incrementAndGet();
+            lastRequestedSoundType.set(request.getSoundType());
+
+            if (permanentFailure || attempt <= failuresBeforeSuccess) {
+                responseObserver.onError(
+                        Status.UNAVAILABLE
+                                .withDescription("Simulated transient error")
+                                .asRuntimeException());
+                return;
+            }
+
+            RigControlResponse response =
+                    RigControlResponse.newBuilder()
+                            .setSuccess(hostSuccessFlag)
+                            .setErrorMessage(hostErrorMessage)
+                            .build();
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
+        }
+
+        @Override
+        public void stopSound(
+                StopSoundRequest request, StreamObserver<RigControlResponse> responseObserver) {
+            int attempt = stopSoundAttempts.incrementAndGet();
             if (permanentFailure || attempt <= failuresBeforeSuccess) {
                 responseObserver.onError(
                         Status.UNAVAILABLE
@@ -278,5 +330,96 @@ public class RtsRigControllerTest {
         assertTrue(resetSuccess);
         assertEquals(1, mFakeRigController.getResetCallCount());
         assertFalse(mFakeRigController.isConnected(RigCapability.RIG_CAPABILITY_USB_HEADSET));
+    }
+
+    @Test
+    public void testPlaySound_allSoundTypes_success() {
+        Arrays.stream(SoundType.values())
+                .filter(
+                        type ->
+                                type != SoundType.SOUND_TYPE_UNSPECIFIED
+                                        && type != SoundType.UNRECOGNIZED)
+                .forEach(
+                        soundType -> {
+                            mFakeService.playSoundAttempts.set(0);
+                            boolean result = mRigController.playSound(soundType);
+
+                            assertTrue(
+                                    "Expected playSound to succeed for " + soundType.name(),
+                                    result);
+                            assertEquals(1, mFakeService.playSoundAttempts.get());
+                            assertEquals(soundType, mFakeService.lastRequestedSoundType.get());
+                        });
+    }
+
+    @Test
+    public void testPlaySound_unspecified_returnsFalse() {
+        boolean result = mRigController.playSound(SoundType.SOUND_TYPE_UNSPECIFIED);
+
+        assertFalse("Expected playSound to reject UNSPECIFIED sound type", result);
+        assertEquals(0, mFakeService.playSoundAttempts.get());
+    }
+
+    @Test
+    public void testPlaySound_null_returnsFalse() {
+        boolean result = mRigController.playSound(null);
+
+        assertFalse("Expected playSound to reject null sound type", result);
+        assertEquals(0, mFakeService.playSoundAttempts.get());
+    }
+
+    @Test
+    public void testPlaySound_transientFailureRetriesAndSucceeds() {
+        mFakeService.failuresBeforeSuccess = 2;
+
+        boolean result = mRigController.playSound(SoundType.SOUND_TYPE_SINE_WAVE);
+
+        assertTrue("Expected playSound to succeed after retries", result);
+        assertEquals(3, mFakeService.playSoundAttempts.get());
+    }
+
+    @Test
+    public void testPlaySound_persistentFailure_returnsFalse() {
+        mFakeService.permanentFailure = true;
+
+        boolean result = mRigController.playSound(SoundType.SOUND_TYPE_WHITE_NOISE);
+
+        assertFalse("Expected playSound to return false after retries exhausted", result);
+        assertEquals(3, mFakeService.playSoundAttempts.get());
+    }
+
+    @Test
+    public void testStopSound_success() {
+        boolean result = mRigController.stopSound();
+
+        assertTrue("Expected stopSound to succeed", result);
+        assertEquals(1, mFakeService.stopSoundAttempts.get());
+    }
+
+    @Test
+    public void testStopSound_persistentFailure_returnsFalse() {
+        mFakeService.permanentFailure = true;
+
+        boolean result = mRigController.stopSound();
+
+        assertFalse("Expected stopSound to return false after retries", result);
+        assertEquals(3, mFakeService.stopSoundAttempts.get());
+    }
+
+    @Test
+    public void testFakeRtsRigControllerBridge_playSoundAndStopSound() {
+        assertEquals(SoundType.SOUND_TYPE_UNSPECIFIED, mFakeRigController.getActiveSoundType());
+        assertEquals(0, mFakeRigController.getPlaySoundCallCount());
+        assertEquals(0, mFakeRigController.getStopSoundCallCount());
+
+        boolean playSuccess = mFakeRigController.playSound(SoundType.SOUND_TYPE_PINK_NOISE);
+        assertTrue(playSuccess);
+        assertEquals(SoundType.SOUND_TYPE_PINK_NOISE, mFakeRigController.getActiveSoundType());
+        assertEquals(1, mFakeRigController.getPlaySoundCallCount());
+
+        boolean stopSuccess = mFakeRigController.stopSound();
+        assertTrue(stopSuccess);
+        assertEquals(SoundType.SOUND_TYPE_UNSPECIFIED, mFakeRigController.getActiveSoundType());
+        assertEquals(1, mFakeRigController.getStopSoundCallCount());
     }
 }

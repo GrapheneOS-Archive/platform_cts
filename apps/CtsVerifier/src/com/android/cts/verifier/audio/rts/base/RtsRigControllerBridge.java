@@ -19,6 +19,7 @@ package com.android.cts.verifier.audio.rts.base;
 import androidx.annotation.WorkerThread;
 
 import com.android.cts.audiorts.proto.RigCapability;
+import com.android.cts.audiorts.proto.SoundType;
 
 /**
  * Controller bridge interface abstracting physical hardware rig control operations from Android.
@@ -46,4 +47,22 @@ public interface RtsRigControllerBridge {
      */
     @WorkerThread
     boolean resetRigState();
+
+    /**
+     * Starts acoustic sound playback on the physical rig's speaker for the given sound type.
+     *
+     * @param soundType The acoustic sound type (e.g. SINE_WAVE_1KHZ, HIFI_ULTRASOUND, WHITE_NOISE,
+     *     PINK_NOISE).
+     * @return {@code true} if the sound playback command was confirmed by the host rig.
+     */
+    @WorkerThread
+    boolean playSound(SoundType soundType);
+
+    /**
+     * Stops any active acoustic sound playback on the physical rig's speaker (silence).
+     *
+     * @return {@code true} if the stop sound command was confirmed by the host rig.
+     */
+    @WorkerThread
+    boolean stopSound();
 }

@@ -17,6 +17,7 @@
 package com.android.cts.verifier.audio.rts.base;
 
 import com.android.cts.audiorts.proto.RigCapability;
+import com.android.cts.audiorts.proto.SoundType;
 
 import java.util.Collections;
 import java.util.EnumSet;
@@ -29,15 +30,30 @@ import java.util.Set;
 public class FakeRtsRigControllerBridge implements RtsRigControllerBridge {
 
     private final Set<RigCapability> mConnectedCapabilities = EnumSet.noneOf(RigCapability.class);
+    private SoundType mActiveSoundType = SoundType.SOUND_TYPE_UNSPECIFIED;
 
     private boolean mShouldFail = false;
     private int mSetPeripheralCallCount = 0;
     private int mResetCallCount = 0;
+    private int mPlaySoundCallCount = 0;
+    private int mStopSoundCallCount = 0;
     private RigCapability mLastSetCapability = null;
     private Boolean mLastSetConnected = null;
 
     public synchronized void setShouldFail(boolean shouldFail) {
         mShouldFail = shouldFail;
+    }
+
+    public synchronized SoundType getActiveSoundType() {
+        return mActiveSoundType;
+    }
+
+    public synchronized int getPlaySoundCallCount() {
+        return mPlaySoundCallCount;
+    }
+
+    public synchronized int getStopSoundCallCount() {
+        return mStopSoundCallCount;
     }
 
     public synchronized Set<RigCapability> getConnectedCapabilities() {
@@ -67,6 +83,8 @@ public class FakeRtsRigControllerBridge implements RtsRigControllerBridge {
     public synchronized void clearHistory() {
         mSetPeripheralCallCount = 0;
         mResetCallCount = 0;
+        mPlaySoundCallCount = 0;
+        mStopSoundCallCount = 0;
         mLastSetCapability = null;
         mLastSetConnected = null;
     }
@@ -100,6 +118,30 @@ public class FakeRtsRigControllerBridge implements RtsRigControllerBridge {
             return false;
         }
         mConnectedCapabilities.clear();
+        mActiveSoundType = SoundType.SOUND_TYPE_UNSPECIFIED;
+        return true;
+    }
+
+    @Override
+    public synchronized boolean playSound(SoundType soundType) {
+        mPlaySoundCallCount++;
+        if (mShouldFail) {
+            return false;
+        }
+        if (soundType != null && soundType != SoundType.SOUND_TYPE_UNSPECIFIED) {
+            mActiveSoundType = soundType;
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public synchronized boolean stopSound() {
+        mStopSoundCallCount++;
+        if (mShouldFail) {
+            return false;
+        }
+        mActiveSoundType = SoundType.SOUND_TYPE_UNSPECIFIED;
         return true;
     }
 }

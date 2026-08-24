@@ -42,13 +42,14 @@ class RigDriverFactory:
 
     driver_type = str(rig_config.get("driver", "")).lower()
     serial_port = rig_config.get("serial_port")
+    rig_name = str(rig_config.get("name", "unknown_rig")).strip()
 
     if driver_type == "teensy":
       if not serial_port:
         raise ValueError(
             "Missing required 'serial_port' in rig_config dictionary!"
         )
-      return TeensyRigDriver(port=str(serial_port).strip())
+      return TeensyRigDriver(port=str(serial_port).strip(), rig_name=rig_name)
 
     logging.warning("Unsupported rig driver type: '%s'", driver_type)
     return None
