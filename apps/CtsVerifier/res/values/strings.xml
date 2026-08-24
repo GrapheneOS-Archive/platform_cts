@@ -13,7 +13,8 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
-<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2"
+           xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">CTS Verifier</string>
     <string name="module_id">noabi CtsVerifier</string>
 
@@ -7145,6 +7146,8 @@ You should be prompted to select credentials; choose the ones you just installed
         This test verifies the support for Content Capture For Notes APIs on devices that have the
         ROLE_NOTES enabled.
 
+        \n\nNote: On devices where the note-taking app opens in a freeform window instead of an app bubble, the entire test can be SKIPPED as Content Capture will not be supported.
+
         \n\nFor this test you need to install CtsDefaultNotesApp.apk and set it as the Default notes
         app.
 
@@ -7187,7 +7190,8 @@ You should be prompted to select credentials; choose the ones you just installed
     <!-- Test titles and instructions -->
     <string name="ccfn_launch_and_add_test">Fire intent action then add screenshot</string>
     <string name="ccfn_launch_and_add_test_info">
-        1. Open the CtsDefaultNotesApp using certain actions such as the stylus button click.
+        1. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
+        \nadb shell am start -a android.intent.action.ACTION_CREATE_NOTE
         \n2. Then tap on the Fire Intent Action button shown in the CtsDefaultNotesApp.
         \n3. Android SystemUI should show a UI with a button that lets you add the screenshot to the
         notes app, tap on this button.
@@ -7196,7 +7200,8 @@ You should be prompted to select credentials; choose the ones you just installed
     </string>
     <string name="ccfn_launch_and_cancel_test">Fire intent action then cancel screenshot</string>
     <string name="ccfn_launch_and_cancel_test_info">
-        1. Open the CtsDefaultNotesApp using certain actions such as the stylus button click.
+        1. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
+        \nadb shell am start -a android.intent.action.ACTION_CREATE_NOTE
         \n2. Then tap on the Fire Intent Action button shown in the CtsDefaultNotesApp.
         \n3. Android SystemUI should show a UI with a button that lets you cancel, tap on this
         button.
@@ -7216,11 +7221,12 @@ You should be prompted to select credentials; choose the ones you just installed
         \n4. If so, pass this test else fail.
     </string>
     <string name="ccfn_launch_blocked_by_admin">Fire intent action but blocked by admin</string>
-    <string name="ccfn_launch_blocked_blocked_by_admin_info">
+    <string name="ccfn_launch_blocked_blocked_by_admin_info" tools:ignore="TypographyDashes">
         1. Ensure device owner is set up by running:
         \nadb shell dpm set-device-owner --user 0 com.android.cts.verifier/.capturecontentfornotes.DeviceAdminTestReceiver
         \n2. Tap on the disable screenshot button shown below.
-        \n3. Open the CtsDefaultNotesApp using certain actions such as the stylus button click.
+        \n3. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
+        \nadb shell am start -a android.intent.action.ACTION_CREATE_NOTE
         \n4. Then tap on the Fire Intent Action button shown in the CtsDefaultNotesApp.
         \n5. Android SystemUI should not be shown, instead the CtsDefaultNotesApp should inform that
         screenshot blocked by admin.
@@ -7229,7 +7235,8 @@ You should be prompted to select credentials; choose the ones you just installed
     </string>
     <string name="ccfn_call_can_use_api_true">Trigger can all API which returns true</string>
     <string name="ccfn_call_can_use_api_true_info">
-        1. Open the CtsDefaultNotesApp using certain actions such as the stylus button click.
+        1. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
+        \nadb shell am start -a android.intent.action.ACTION_CREATE_NOTE
         \n2. Then tap on the Call Can Use API button.
         \n3. Verify the CtsDefaultNotesApp informs can use API returned true.
         \n4. If so, pass this test else fail.
@@ -7237,11 +7244,12 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="ccfn_call_can_use_api_blocked_by_admin">
         Trigger can call API but blocked by admin
     </string>
-    <string name="ccfn_call_can_use_api_blocked_by_admin_info">
+    <string name="ccfn_call_can_use_api_blocked_by_admin_info" tools:ignore="TypographyDashes">
         1. Ensure device owner is set up by running:
         \nadb shell dpm set-device-owner --user 0 com.android.cts.verifier/.capturecontentfornotes.DeviceAdminTestReceiver
         \n2. Tap on the disable screenshot button shown below.
-        \n3. Open the CtsDefaultNotesApp using certain actions such as the stylus button click.
+        \n3. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
+        \nadb shell am start -a android.intent.action.ACTION_CREATE_NOTE
         \n4. Tap on the Call Can Use API button.
         \n5. Verify the CtsDefaultNotesApp informs can use API returned false.
         \n6. If so, pass this test else fail.
