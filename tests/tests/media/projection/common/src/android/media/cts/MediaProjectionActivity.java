@@ -31,6 +31,7 @@ import android.content.res.Resources;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.WindowManager;
@@ -95,6 +96,11 @@ public class MediaProjectionActivity extends Activity {
     public static final String SHARE_BUTTON_TEST_TAG = "ShareButton";
     public static final String SHARE_CONTENT_LIST_TEST_TAG = "ShareContentList";
 
+    private static final String KEY_RESULT_CODE = "result_code";
+    private static final String KEY_RESULT_DATA = "result_data";
+    private static final String KEY_SKIP_CONSENT = "skip_consent";
+
+    private boolean mSkipConsent = false;
     private boolean mHandleActivityResult = false;
 
     private MediaProjectionManager mProjectionManager;
@@ -111,17 +117,34 @@ public class MediaProjectionActivity extends Activity {
         // UI automator need the screen ON in dismissPermissionDialog()
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         mProjectionManager = getSystemService(MediaProjectionManager.class);
-        mCountDownLatch = new CountDownLatch(1);
 
-        if (getIntent().hasExtra(EXTRA_SKIP_CONSENT)) {
+        mSkipConsent = getIntent().hasExtra(EXTRA_SKIP_CONSENT);
+        if (mSkipConsent) {
             mHandleActivityResult = true;
         }
 
         if (savedInstanceState != null) {
+            mResultCode = savedInstanceState.getInt(KEY_RESULT_CODE, 0);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                mResultData = savedInstanceState.getParcelable(KEY_RESULT_DATA, Intent.class);
+            } else {
+                mResultData = savedInstanceState.getParcelable(KEY_RESULT_DATA);
+            }
+            mSkipConsent = savedInstanceState.getBoolean(KEY_SKIP_CONSENT, mSkipConsent);
+            mCountDownLatch = new CountDownLatch(mResultData != null ? 0 : 1);
             return;
         }
 
+        mCountDownLatch = new CountDownLatch(1);
         startActivityForResult(createRequestIntent(), PERMISSION_CODE);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_RESULT_CODE, mResultCode);
+        outState.putParcelable(KEY_RESULT_DATA, mResultData);
+        outState.putBoolean(KEY_SKIP_CONSENT, mSkipConsent);
     }
 
     @Override
@@ -226,9 +249,12 @@ public class MediaProjectionActivity extends Activity {
     /** Perform the steps required to pass the MediaProjection consent flow */
     public void performMediaProjectionConsent(String displayName, String... targetTags)
             throws InterruptedException {
-        // If MediaProjection consent was skipped, check if the latch is already counted down
-        // or await briefly with a short timeout to handle the async onActivityResult delivery.
-        if (mCountDownLatch.await(PERMISSION_DIALOG_WAIT_MS, TimeUnit.MILLISECONDS)) {
+        if (mSkipConsent) {
+            // When consent is bypassed via shell permissions, SystemUI never displays a dialog.
+            // Wait directly for onActivityResult delivery.
+            assertTrue(
+                    "Timed out waiting for bypassed MediaProjection result",
+                    mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS));
             return;
         }
 
