@@ -400,6 +400,30 @@ class AppInteractionSessionTest {
         }
     }
 
+    @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    @ApiTest(apis = ["android.app.AppInteractionSession#update"])
+    fun updateSession_additionalTargetPackagesIsSelf_success() = doBlocking {
+        manager
+            .createSession(
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback({ it.run() }, {})
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
+                    .build()
+            )
+            .use { session ->
+                val updateParams =
+                    AppInteractionSession.UpdateParams.Builder()
+                        .setOnStartIntentSenderCallback({ it.run() }, {})
+                        .setAdditionalTargetPackages(listOf(context.packageName))
+                        .build()
+
+                val result = session.update(updateParams)
+
+                assertThat(result.exceptionOrNull()).isNull()
+            }
+    }
+
     @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")

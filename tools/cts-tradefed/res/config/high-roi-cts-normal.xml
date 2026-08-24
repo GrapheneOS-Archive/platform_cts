@@ -779,10 +779,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionRegistrationTest#unregister_callTwice_shouldNotAffectActiveRegistrationWithSameId"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionRegistrationTest#unregister_callTwice_shouldNotAffectActiveRegistrationWithSameIdAndFunction"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionServiceTest#callAppFunctionService_doesNotHaveAccessToCallingPackage"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_allowlistedAndUserConsent_success"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_allowlistedUserOriginallyAllowedAndThenDenied_fail"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_notAllowlisted_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_withoutPermission_throwsException"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionAllowlistV2Test#execute_downloadedTypeMetadata_succeeds"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionAllowlistV2Test#execute_dynamicAllowlistUpdate_failsAfterRemoving"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionAllowlistV2Test#execute_dynamicAllowlistUpdate_succeedsAfterAdding"/>

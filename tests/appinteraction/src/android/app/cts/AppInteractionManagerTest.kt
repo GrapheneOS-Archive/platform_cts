@@ -746,6 +746,24 @@ class AppInteractionManagerTest {
         assertThat(receivedIntentSender).isNotNull()
     }
 
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun createSession_requestSelfTarget_successWithoutConsent() = doBlocking {
+        val params =
+            AppInteractionSession.CreateParams.Builder()
+                .setOnStartIntentSenderCallback(Runnable::run, {})
+                .setTargetPackages(listOf(context.packageName))
+                .build()
+
+        val result = appInteractionManager.createSession(params)
+
+        assertThat(result.isSuccess).isTrue()
+        val session = result.getOrNull()
+        assertThat(session).isNotNull()
+        checkNotNull(session).close()
+    }
+
     @Test
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @EnsureHasAdditionalUser
