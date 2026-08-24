@@ -119,6 +119,12 @@ public class VendorVibrationSessionTest {
                     .setFlags(/* flags= */ FLAG_INVALIDATE_SETTINGS_CACHE,
                             /* mask= */ FLAG_INVALIDATE_SETTINGS_CACHE)
                     .build();
+    private static final VibrationAttributes RINGTONE_ATTRIBUTES =
+            new VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_RINGTONE)
+                    .setFlags(/* flags= */ FLAG_INVALIDATE_SETTINGS_CACHE,
+                            /* mask= */ FLAG_INVALIDATE_SETTINGS_CACHE)
+                    .build();
 
     private final Vibrator mVibrator;
     private final Executor mExecutor;
@@ -239,7 +245,7 @@ public class VendorVibrationSessionTest {
         assumeTrue(mVibrator.areVendorSessionsSupported());
 
         CancellationSignal cancellationSignal = new CancellationSignal();
-        TestCallback callback = startSession(TOUCH_ATTRIBUTES, cancellationSignal);
+        TestCallback callback = startSession(RINGTONE_ATTRIBUTES, cancellationSignal);
         cancellationSignal.cancel();
 
         // Cannot assert if onStarted() and onFinishing() were triggered because the session might
