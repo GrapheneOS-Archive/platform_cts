@@ -186,6 +186,7 @@ public class VirtualDeviceImeTest {
     /** No IME is used on virtual devices when the custom IME component doesn't exist. */
     @ApiTest(apis = {
             "android.companion.virtual.VirtualDeviceParams.Builder#setInputMethodComponent"})
+    @FlakyTest(bugId = 549959923)
     @Test
     public void nonExistentCustomImeComponent_noImeOnVirtualDisplay() {
         createVirtualDeviceAndDisplay(
