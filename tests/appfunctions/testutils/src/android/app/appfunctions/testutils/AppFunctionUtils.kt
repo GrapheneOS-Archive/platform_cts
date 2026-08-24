@@ -16,10 +16,6 @@
 package android.app.appfunctions.testutils
 
 import android.Manifest.permission.EXECUTE_APP_FUNCTIONS
-import android.os.allowlist.AllowlistManager
-import org.json.JSONArray
-import org.json.JSONObject
-import kotlinx.coroutines.runBlocking
 import android.app.appfunctions.AppFunctionException
 import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.AppFunctionManager.EnabledState
@@ -51,7 +47,10 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.json.JSONObject
 
 object AppFunctionUtils {
     suspend fun getAllAppFunctionPackages(context: Context): List<String> {
@@ -285,6 +284,9 @@ object AppFunctionUtils {
     /** Waits for the allowlist cache to update after performing [action]. */
     suspend fun waitForCacheUpdate(action: suspend () -> Unit) {
         val initialTimestamp = getAllowlistCacheTimestamp()
+        // Wait 2ms so SystemClock.elapsedRealtime() ticks. Fast consecutive shell operations
+        // can apply in <1ms causing identical timestamps, deadlocking the > check below.
+        delay(2)
         action()
         retryAssert {
             val currentTimestamp = getAllowlistCacheTimestamp()
@@ -344,7 +346,9 @@ object AppFunctionUtils {
         runBlocking {
             waitForCacheUpdate {
                 val result = ShellCommand.builder(shellCommand).execute()
-                assertWithMessage("Failed to set interaction allowlist with metadata. Actual result: $result")
+                assertWithMessage(
+                    "Failed to set interaction allowlist with metadata. Actual result: $result"
+                )
                     .that(result)
                     .startsWith("Added")
             }
@@ -366,7 +370,9 @@ object AppFunctionUtils {
     fun clearInteractionAllowlist() {
         runBlocking {
             waitForCacheUpdate {
-                ShellCommand.builder("cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE")
+                ShellCommand.builder(
+                    "cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE"
+                )
                     .execute()
             }
         }
@@ -386,7 +392,6 @@ object AppFunctionUtils {
             clearInteractionAllowlist()
         }
     }
-
 
     /**
      * The package that can be used to add to AppFunction allowlist.

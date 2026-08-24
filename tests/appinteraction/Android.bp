@@ -50,6 +50,9 @@ android_test {
         ":CtsAppFunctionsTestAgentHelperTargetSdk37NoUserControl",
         ":CtsAppFunctionsTestAgentHelperTargetSdk37WithUserControl",
         ":CtsAppFunctionsTestAgentHelperTargetSdk37OmittedUserControlProperty",
+        ":CtsComputerControlTestInteractor",
+        ":CtsComputerControlTestTarget",
+        ":CtsDualModeTestInteractor",
     ],
     srcs: [
         "src/**/*.java",
@@ -59,4 +62,52 @@ android_test {
         "cts",
         "general-tests",
     ],
+}
+
+android_test_helper_app {
+    name: "CtsComputerControlTestInteractor",
+    defaults: ["cts_defaults"],
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.rules",
+        "compatibility-device-util-axt",
+        "testng",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
+    certificate: ":cts-appsearch-helper-cert-a",
+    manifest: "test-apps/computercontrol-interactor/AndroidManifest.xml",
+}
+
+android_test_helper_app {
+    name: "CtsDualModeTestInteractor",
+    defaults: ["cts_defaults"],
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.rules",
+        "compatibility-device-util-axt",
+        "testng",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
+    certificate: ":cts-appsearch-helper-cert-a",
+    manifest: "test-apps/dual-mode-interactor/AndroidManifest.xml",
+}
+
+android_test_helper_app {
+    name: "CtsComputerControlTestTarget",
+    defaults: ["cts_defaults"],
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.rules",
+        "compatibility-device-util-axt",
+        "testng",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
+    certificate: ":cts-appsearch-helper-cert-a",
+    manifest: "test-apps/computercontrol-target/AndroidManifest.xml",
 }
