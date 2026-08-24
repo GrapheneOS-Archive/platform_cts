@@ -72,7 +72,8 @@ public final class SetPersonalContextModeEnabledDefaultRule implements TestRule 
         return new Statement() {
             @Override
             public void evaluate() throws Throwable {
-                final Context context = InstrumentationRegistry.getInstrumentation().getContext();
+                final Context context =
+                        InstrumentationRegistry.getInstrumentation().getTargetContext();
                 final PersonalContextManager pcm =
                         context.getSystemService(PersonalContextManager.class);
                 assumeNotNull(pcm);
