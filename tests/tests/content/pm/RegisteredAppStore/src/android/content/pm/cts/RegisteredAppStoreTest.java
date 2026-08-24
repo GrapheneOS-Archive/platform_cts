@@ -27,6 +27,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assert.assertThrows;
 
 import android.app.AppOpsManager;
+import android.app.PendingIntent;
 import android.app.role.OnRoleHoldersChangedListener;
 import android.app.role.RoleManager;
 import android.content.BroadcastReceiver;
@@ -43,6 +44,7 @@ import android.content.pm.PackageInstaller.SessionInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.SigningInfo;
 import android.net.Uri;
+import android.os.FileUtils;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
@@ -68,8 +70,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -114,6 +119,8 @@ public class RegisteredAppStoreTest {
             "android.packageinstaller.cts.cuj.registeredappstore.action.INSTALL_PACKAGE";
     private static final String ACTION_INSTALL_RESULT =
             "android.content.pm.cts.registeredappstore.INSTALL_RESULT";
+    private static final String ACTION_SESSION_COMMIT_STATUS =
+            "android.content.pm.cts.SESSION_COMMIT_STATUS";
     private static final String EXTRA_APK_PATH = "extra_apk_path";
     private static final String EXTRA_PACKAGE_NAME = "extra_package_name";
     private static final String EXTRA_REQUEST_UPDATE_OWNERSHIP = "extra_request_update_ownership";
@@ -215,6 +222,109 @@ public class RegisteredAppStoreTest {
                     mPackageInstaller.isInstallingRegisteredAppStore(
                             (PackageInstaller.InstallInfo) null);
                 });
+    }
+
+    @Test
+    public void testIsInstallingRegisteredAppStore_nonExistentSession_returnsFalse() {
+        boolean isInstalling =
+                runWithShellPermissionIdentity(
+                        () ->
+                                mPackageInstaller.isInstallingRegisteredAppStore(
+                                        SessionInfo.INVALID_ID),
+                        android.Manifest.permission.GET_REGISTERED_APP_STORE_INFO);
+        assertThat(isInstalling).isFalse();
+    }
+
+    @Test
+    public void testIsInstallingRegisteredAppStore_sessionId_returnsTrue() throws Exception {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        PackageInstaller.SessionParams params =
+                new PackageInstaller.SessionParams(
+                        PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        int sessionId = mPackageInstaller.createSession(params);
+        try (PackageInstaller.Session session = mPackageInstaller.openSession(sessionId)) {
+            try (InputStream in = Files.newInputStream(new File(TEST_APK_PATH).toPath());
+                    OutputStream out = session.openWrite("base.apk", 0, -1)) {
+                FileUtils.copy(in, out);
+                session.fsync(out);
+            }
+
+            final CompletableFuture<Integer> statusFuture = new CompletableFuture<>();
+            BroadcastReceiver statusReceiver =
+                    new BroadcastReceiver() {
+                        @Override
+                        public void onReceive(Context context, Intent intent) {
+                            statusFuture.complete(
+                                    intent.getIntExtra(
+                                            PackageInstaller.EXTRA_STATUS,
+                                            PackageInstaller.STATUS_FAILURE_INVALID));
+                        }
+                    };
+            IntentFilter filter = new IntentFilter(ACTION_SESSION_COMMIT_STATUS);
+            mContext.registerReceiver(statusReceiver, filter, Context.RECEIVER_EXPORTED);
+            try {
+                Intent statusIntent = new Intent(ACTION_SESSION_COMMIT_STATUS);
+                statusIntent.setPackage(mContext.getPackageName());
+                PendingIntent pendingIntent =
+                        PendingIntent.getBroadcast(
+                                mContext,
+                                sessionId,
+                                statusIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                session.commit(pendingIntent.getIntentSender());
+
+                int commitStatus = statusFuture.get(10, TimeUnit.SECONDS);
+                assertThat(commitStatus).isEqualTo(PackageInstaller.STATUS_PENDING_USER_ACTION);
+
+                boolean isInstalling =
+                        runWithShellPermissionIdentity(
+                                () -> mPackageInstaller.isInstallingRegisteredAppStore(sessionId),
+                                android.Manifest.permission.GET_REGISTERED_APP_STORE_INFO);
+                assertThat(isInstalling).isTrue();
+            } finally {
+                mContext.unregisterReceiver(statusReceiver);
+            }
+        } finally {
+            mPackageInstaller.abandonSession(sessionId);
+        }
+    }
+
+    @Test
+    public void testIsInstallingRegisteredAppStore_crossUserSession_filtered() throws Exception {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        try (var user = TestApis.users().createUser().createAndStart()) {
+            String output =
+                    runShellCommand(
+                                    "pm install-create --user "
+                                            + user.id()
+                                            + " -p "
+                                            + REGISTERED_APP_STORE_PACKAGE_NAME
+                                            + " -t")
+                            .trim();
+            int start = output.indexOf('[');
+            int end = output.indexOf(']');
+            int userSessionId = Integer.parseInt(output.substring(start + 1, end));
+            String writeResult =
+                    runShellCommand(
+                            "pm install-write " + userSessionId + " base.apk " + TEST_APK_PATH);
+            assertThat(writeResult).contains("Success");
+            try {
+                boolean isInstalling =
+                        runWithShellPermissionIdentity(
+                                () ->
+                                        mPackageInstaller.isInstallingRegisteredAppStore(
+                                                userSessionId),
+                                android.Manifest.permission.GET_REGISTERED_APP_STORE_INFO);
+                assertThat(isInstalling).isFalse();
+            } finally {
+                runShellCommand("pm install-abandon " + userSessionId);
+            }
+        }
     }
 
     @Test
