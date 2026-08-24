@@ -36,7 +36,6 @@ import java.util.concurrent.TimeUnit
  */
 class InputDeviceAssociationByDescriptor private constructor(
         private val instrumentation: Instrumentation,
-        private val deviceId: Int,
         val inputDeviceDescriptor: String,
         val associatedDisplay: Display
 ) : AutoCloseable {
@@ -53,7 +52,7 @@ class InputDeviceAssociationByDescriptor private constructor(
                 instrumentation.context.getSystemService(InputManager::class.java)
 
         /**
-         * Associate the device (represented by deviceId) against the display, both passed as
+         * Associate the device (represented by descriptor) against the display, both passed as
          * parameters.
          *
          * @return an instance of {@link InputDeviceAssociationByDescriptor} representing the
@@ -61,8 +60,7 @@ class InputDeviceAssociationByDescriptor private constructor(
          * @throws AssertionError is raised if the association takes more than the time defined in
          *     {@code DISPLAY_ASSOCIATION_TIMEOUT_MILLIS}
          */
-        fun associate(deviceId: Int, display: Display): InputDeviceAssociationByDescriptor {
-            val descriptor = inputManager.getInputDevice(deviceId)!!.descriptor
+        fun associate(descriptor: String, display: Display): InputDeviceAssociationByDescriptor {
             runWithShellPermissionIdentity({
                 inputManager.addUniqueIdAssociationByDescriptor(
                         descriptor,
@@ -83,13 +81,12 @@ class InputDeviceAssociationByDescriptor private constructor(
 
             return InputDeviceAssociationByDescriptor(
                 instrumentation,
-                deviceId,
                 descriptor,
                 display
             )
         }
 
-        fun disassociate(deviceId: Int, descriptor: String) {
+        fun disassociate(descriptor: String) {
             runWithShellPermissionIdentity({
                 inputManager.removeUniqueIdAssociationByDescriptor(descriptor)
             }, PERMISSION_ASSOCIATE_INPUT_DEVICE_TO_DISPLAY)
@@ -143,7 +140,7 @@ class InputDeviceAssociationByDescriptor private constructor(
 
     override fun close() {
         if (!closed) {
-            Associator(instrumentation).disassociate(deviceId, inputDeviceDescriptor)
+            Associator(instrumentation).disassociate(inputDeviceDescriptor)
             closed = true
         }
     }

@@ -69,6 +69,7 @@ public abstract class VirtualInputDevice implements
     private volatile CountDownLatch mDeviceRemovedSignal; // to wait for onInputDeviceRemoved signal
     // Input device ID assigned by input manager
     private int mDeviceId = Integer.MIN_VALUE;
+    private String mDeviceDescriptor = null;
     private final int mVendorId;
     private final int mProductId;
     private final int mSources;
@@ -130,7 +131,7 @@ public abstract class VirtualInputDevice implements
         if (display != null) {
             mDisplayAssociation =
                     new InputDeviceAssociationByDescriptor.Associator(mInstrumentation)
-                            .associate(mDeviceId, display);
+                            .associate(mDeviceDescriptor, display);
         }
     }
 
@@ -240,6 +241,10 @@ public abstract class VirtualInputDevice implements
         }
     }
 
+    public String getDeviceDescriptor() {
+        return mDeviceDescriptor;
+    }
+
     public int getDeviceId() {
         return mDeviceId;
     }
@@ -322,6 +327,7 @@ public abstract class VirtualInputDevice implements
         if (device.getVendorId() == mVendorId && device.getProductId() == mProductId) {
             if ((device.getSources() & mSources) == mSources) {
                 mDeviceId = device.getId();
+                mDeviceDescriptor = device.getDescriptor();
                 mDeviceAddedSignal.countDown();
             } else {
                 Log.i(TAG, "Mismatching sources for " + device);

@@ -130,7 +130,7 @@ class InputDeviceDisplayAssociationTest {
 
     private fun displayAssociation(keyboard: UinputKeyboard, displayId: Int) =
         InputDeviceAssociationByDescriptor.Associator(instrumentation)
-            .associate(keyboard.deviceId, displayManager.getDisplay(displayId))
+            .associate(keyboard.deviceDescriptor, displayManager.getDisplay(displayId))
 
     private fun assertAssociatedDisplayId(keyboard: UinputKeyboard, displayId: Int) {
         val inputDevice: InputDevice = inputManager.getInputDevice(keyboard.deviceId)!!
