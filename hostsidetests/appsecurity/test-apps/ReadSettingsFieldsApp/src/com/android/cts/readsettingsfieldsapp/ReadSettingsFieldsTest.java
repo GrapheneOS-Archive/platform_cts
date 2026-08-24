@@ -380,6 +380,7 @@ public class ReadSettingsFieldsTest extends AndroidTestCase {
     public void testGlobalSettingsWithRedactedValue() {
         testSettingWithRedactedValue(Settings.Global.ADB_ENABLED, "0");
         testSettingWithRedactedValue(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, "0");
+        testSettingWithRedactedValue("adb_wifi_enabled", "0");
     }
 
     private void testSettingWithRedactedValue(String key, String expectedRedactedValue) {
