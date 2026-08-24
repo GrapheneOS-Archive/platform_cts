@@ -94,7 +94,7 @@ class UserConfiguredVpnTest {
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
     @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = [UserConfiguredVpnPolicyScopeUser::class], singleTestOnly = true)
+    @CanSetPolicyTest(policy = [UserConfiguredVpnPolicyScopeDevice::class], singleTestOnly = true)
     fun setUserConfiguredVpn_allowed_clearsRestriction_scopeDevice() {
         setUserConfiguredVpn_allowed_clearsRestriction(
             android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
