@@ -29,6 +29,9 @@ import org.junit.After;
 
 import java.util.ArrayList;
 import java.util.concurrent.Callable;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Wrapper class for trying and testing mediacodec decoder components.
@@ -53,6 +56,82 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
     private double mFrameDrops;
     private long mRenderedStartTimeUs;
 
+    private OutputHandler mOutputHandler;
+    private Thread mThread;
+
+    class OutputHandler implements Runnable {
+        static class BufferData {
+            public final int frameCount;
+            public final int bufferIndex;
+            public final MediaCodec.BufferInfo info;
+
+            public BufferData(int frameCount, int bufferIndex, MediaCodec.BufferInfo info) {
+                this.frameCount = frameCount;
+                this.bufferIndex = bufferIndex;
+                this.info = info;
+            }
+        }
+
+        private final ArrayList<BufferData> mQueue = new ArrayList<>();
+        private boolean mStop = false;
+        private final Lock mLock = new ReentrantLock();
+        private final Condition mCondition = mLock.newCondition();
+
+        private BufferData getOutput() throws InterruptedException {
+            BufferData output = null;
+            mLock.lock();
+            try {
+                while (!mStop || !mQueue.isEmpty()) {
+                    if (mQueue.isEmpty()) {
+                        mCondition.await();
+                    } else {
+                        output = mQueue.remove(0);
+                        break;
+                    }
+                }
+            } finally {
+                mLock.unlock();
+            }
+            return output;
+        }
+
+        @Override
+        public void run() {
+            try {
+                while (true) {
+                    BufferData output = getOutput();
+                    if (output != null) {
+                        delayedReleaseOutput(output.frameCount, output.bufferIndex, output.info);
+                    } else {
+                        break;
+                    }
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        public void add(int outputCount, int bufferIndex, MediaCodec.BufferInfo info) {
+            mLock.lock();
+            try {
+                mQueue.add(new BufferData(outputCount, bufferIndex, info));
+                mCondition.signal();
+            } finally {
+                mLock.unlock();
+            }
+        }
+
+        public void stop() {
+            mLock.lock();
+            try {
+                mStop = true;
+                mCondition.signal();
+            } finally {
+                mLock.unlock();
+            }
+        }
+    }
+
     Decode(String mediaType, String testFile, String codecName, boolean isAsync,
            boolean secureMode) {
         super(mediaType, testFile, codecName, secureMode);
@@ -74,6 +153,20 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
 
     @After
     public void tearDownDecode() {
+        if (mOutputHandler != null) {
+            mOutputHandler.stop();
+        }
+        if (mThread != null) {
+            mThread.interrupt();
+            try {
+                mThread.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                Log.e(LOG_TAG, "Interrupted while waiting for output thread to finish", e);
+            }
+            mThread = null;
+            mOutputHandler = null;
+        }
         if (mSurface != null) {
             if (mOwnsSurface) mSurface.release();
             mSurface = null;
@@ -100,19 +193,23 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
     }
 
     @Override
-    protected void dequeueOutput(int bufferIndex, MediaCodec.BufferInfo info) {
-        evalFrameDropsWhileDequeue(bufferIndex, info, mMediaType);
+    protected void releaseOutput(int outputCount, int bufferIndex, MediaCodec.BufferInfo info) {
+        if (mOutputHandler != null) {
+            mOutputHandler.add(outputCount, bufferIndex, info);
+        } else {
+            mCodec.releaseOutputBuffer(bufferIndex, false);
+        }
     }
 
-    private void evalFrameDropsWhileDequeue(int bufferIndex, MediaCodec.BufferInfo info,
-                             String mediaType) {
-        if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-            mSawOutputEOS = true;
+    private void delayedReleaseOutput(int outputCount, int bufferIndex,
+            MediaCodec.BufferInfo info) {
+        if (info.size <= 0 || (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+            mCodec.releaseOutputBuffer(bufferIndex, false);
+            return;
         }
 
-        int outputCount = mOutputCount;
         long nowUs = System.nanoTime() / 1000;
-        int initialDelay = mediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1) ? 8 : 0;
+        int initialDelay = mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1) ? 8 : 0;
 
         if (outputCount == 0) {
             // delay rendering the first frame by the specific delay
@@ -138,19 +235,10 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
                     Thread.sleep(((getRenderedTimeUs(outputCount) - nowUs)
                             - (EACH_FRAME_TIME_INTERVAL_US / 2)) / 1000);
                 } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt(); // Restore the interrupted status
-                    throw new RuntimeException("the thread caught an interrupted exception"
-                            + "instead of sleeping before rendering the sample timestamp" + e);
+                    Thread.currentThread().interrupt();
                 }
             }
             mCodec.releaseOutputBuffer(bufferIndex, true);
-        }
-
-        if (info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-            mOutputCount++;
-            if (mOutputCountListener != null) {
-                mOutputCountListener.accept(mOutputCount);
-            }
         }
     }
 
@@ -176,6 +264,9 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
         mExtractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
         configureCodec(format, mIsAsync, false, false, mServerURL);
         // TODO(b/251003943) Remove once Surface from SurfaceView is used for secure decoders
+        mOutputHandler = new OutputHandler();
+        mThread = new Thread(mOutputHandler);
+        mThread.start();
         try {
             mCodec.start();
         } catch (Exception e) {
@@ -188,6 +279,8 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
         doWork(Integer.MAX_VALUE);
         queueEOS();
         waitForAllOutputs();
+        mOutputHandler.stop();
+        mThread.join();
         mCodec.stop();
         mCodec.release();
         mExtractor.release();
