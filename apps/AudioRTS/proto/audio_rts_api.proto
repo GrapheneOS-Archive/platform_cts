@@ -15,14 +15,20 @@ service TestSyncService {
   rpc StartTest(StartTestRequest) returns (StartTestResponse) {}
   rpc EndTest(EndTestRequest) returns (EndTestResponse) {}
 
-  // Dynamically registers discovered verification targets from the client to the host runner
-  rpc RegisterRtsTests(RegisterRtsTestsRequest) returns (RegisterRtsTestsResponse) {}
+  // Dynamically registers discovered verification targets from the client to
+  // the host runner
+  rpc RegisterRtsTests(RegisterRtsTestsRequest)
+      returns (RegisterRtsTestsResponse) {}
 
-  // Pulls test execution results from host for local DUT recording and reporting
-  rpc PullTestResults(PullTestResultsRequest) returns (PullTestResultsResponse) {}
+  // Pulls test execution results from host for local DUT recording and
+  // reporting
+  rpc PullTestResults(PullTestResultsRequest)
+      returns (PullTestResultsResponse) {}
 
-  // Reports the final status and total count of local result recordings back to the host
-  rpc ReportResultSyncStatus(ReportResultSyncStatusRequest) returns (ReportResultSyncStatusResponse) {}
+  // Reports the final status and total count of local result recordings back to
+  // the host
+  rpc ReportResultSyncStatus(ReportResultSyncStatusRequest)
+      returns (ReportResultSyncStatusResponse) {}
 }
 
 // ----------- Rig Control Service -----------
@@ -35,6 +41,12 @@ service RigControlService {
 
   // Reset physical rig hardware peripherals (disable all peripherals)
   rpc ResetRig(ResetRigRequest) returns (RigControlResponse);
+
+  // Starts acoustic stimulus playback on the rig's speaker
+  rpc PlaySound(PlaySoundRequest) returns (RigControlResponse);
+
+  // Stops any active acoustic stimulus (silence)
+  rpc StopSound(StopSoundRequest) returns (RigControlResponse);
 }
 
 // Physical audio hardware capabilities and instruments available in the rig
@@ -48,6 +60,15 @@ enum RigCapability {
   RIG_CAPABILITY_BUILTIN_MIC = 6;
   // Capability for a generic USB audio device for testing purposes
   RIG_CAPABILITY_USB_AUX = 7;
+}
+
+// Acoustic sound types and stimuli available from the rig's speaker
+enum SoundType {
+  SOUND_TYPE_UNSPECIFIED = 0;
+  SOUND_TYPE_SINE_WAVE = 1;
+  SOUND_TYPE_HIFI_ULTRASOUND = 2;
+  SOUND_TYPE_WHITE_NOISE = 3;
+  SOUND_TYPE_PINK_NOISE = 4;
 }
 
 // ---------------------- Test Sync Messages ----------------------
@@ -122,6 +143,12 @@ message SetPeripheralConnectionRequest {
 }
 
 message ResetRigRequest {}
+
+message PlaySoundRequest {
+  SoundType sound_type = 1;
+}
+
+message StopSoundRequest {}
 
 message RigControlResponse {
   bool success = 1;
