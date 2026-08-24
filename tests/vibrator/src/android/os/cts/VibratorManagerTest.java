@@ -41,6 +41,7 @@ import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -56,6 +57,10 @@ public class VibratorManagerTest {
                     InstrumentationRegistry.getInstrumentation().getUiAutomation(),
                     android.Manifest.permission.ACCESS_VIBRATOR_STATE,
                     android.Manifest.permission.WRITE_SETTINGS);
+
+    @ClassRule
+    public static final XrVibrationSettingsRule sXrVibrationSettingsRule =
+            new XrVibrationSettingsRule();
 
     private static final long CALLBACK_TIMEOUT_MILLIS = 5_000;
     private static final VibrationAttributes VIBRATION_ATTRIBUTES =
