@@ -872,6 +872,215 @@ public class RegisteredAppStoreTest {
                 .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
     }
 
+    @Test
+    public void testReinstalledRegisteredAppStore_withoutUpdateOwnership_updatesSuccessfully()
+            throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 2. Initial installation of EmptyTestApp by Registered App Store without update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+
+        // Verify that EmptyTestApp is installed without update owner
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+
+        // 3. Uninstall the Registered App Store
+        uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // Verify that installing package is cleared
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+        assertThat(installSourceInfo.getInstallingPackageName()).isNull();
+
+        // 4. Reinstall the Registered App Store
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 5. Update EmptyTestApp to V2 without requesting update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_V2_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+        PackageInfo packageInfo =
+                mContext.getPackageManager().getPackageInfo(EMPTY_TEST_APP_PACKAGE_NAME, 0);
+        assertThat(packageInfo.getLongVersionCode()).isEqualTo(2);
+
+        // 6. Verify that Registered App Store is the installing package and update owner is still
+        // null
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+    }
+
+    @Test
+    public void testRegisteredAppStore_withoutUpdateOwnership_updatesSuccessfully()
+            throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 2. Initial installation of EmptyTestApp by Registered App Store without update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+
+        // Verify that EmptyTestApp is installed with Registered App Store as installer of record
+        // and no update owner
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+
+        // 3. Update EmptyTestApp to V2 without requesting update ownership (same installer of
+        // record)
+        runShellCommand("am force-stop " + REGISTERED_APP_STORE_PACKAGE_NAME);
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_V2_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+        PackageInfo packageInfo =
+                mContext.getPackageManager().getPackageInfo(EMPTY_TEST_APP_PACKAGE_NAME, 0);
+        assertThat(packageInfo.getLongVersionCode()).isEqualTo(2);
+
+        // 4. Verify that Registered App Store is still the installing package and update owner is
+        // still null
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+    }
+
+    @Test
+    public void testReinstalledRegisteredAppStore_initialWithoutOwnership_updatesWithOwnership()
+            throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 2. Initial installation of EmptyTestApp by Registered App Store without update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+
+        // Verify that EmptyTestApp is installed without update owner
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+
+        // 3. Uninstall the Registered App Store
+        uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // Verify that installing package is cleared
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+        assertThat(installSourceInfo.getInstallingPackageName()).isNull();
+
+        // 4. Reinstall the Registered App Store
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 5. Update EmptyTestApp to V2 requesting update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_V2_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ true);
+        PackageInfo packageInfo =
+                mContext.getPackageManager().getPackageInfo(EMPTY_TEST_APP_PACKAGE_NAME, 0);
+        assertThat(packageInfo.getLongVersionCode()).isEqualTo(2);
+
+        // 6. Verify that silent update succeeded and update owner is still null (cannot gain
+        // ownership on update if not originally claimed)
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+    }
+
+    @Test
+    public void testReinstalledRegisteredAppStore_initialWithOwnership_updatesWithoutOwnership()
+            throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 2. Initial installation of EmptyTestApp by Registered App Store with update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ true);
+
+        // Verify that EmptyTestApp is installed and Registered App Store is the update owner
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // 3. Uninstall the Registered App Store
+        uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // Verify that update owner and installing package are cleared
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+        assertThat(installSourceInfo.getInstallingPackageName()).isNull();
+
+        // 4. Reinstall the Registered App Store
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 5. Update EmptyTestApp to V2 without requesting update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_V2_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+        PackageInfo packageInfo =
+                mContext.getPackageManager().getPackageInfo(EMPTY_TEST_APP_PACKAGE_NAME, 0);
+        assertThat(packageInfo.getLongVersionCode()).isEqualTo(2);
+
+        // 6. Verify that silent update succeeded and update owner is null (relinquished ownership)
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+    }
+
     private void installAppViaRegisteredAppStore(
             String apkPath, String packageName, boolean requestUpdateOwnership) throws Exception {
         final CountDownLatch latch = new CountDownLatch(1);
