@@ -107,6 +107,9 @@ public class IncrementalInstallTest extends BaseHostJUnit4Test {
     private final int TEST_APP_V2_VERSION = 2;
     private CompatibilityBuildHelper mBuildHelper;
 
+    private static Boolean sHasIncrementalFeature = null;
+    private static Boolean sAdbBinarySupportsIncremental = null;
+
     @Before
     public void setup() throws Exception {
         // Increase default timeout to 5 mins to accommodate for slow restarting devices.
@@ -117,8 +120,10 @@ public class IncrementalInstallTest extends BaseHostJUnit4Test {
         assumeTrue(hasIncrementalFeature());
         mBuildHelper = new CompatibilityBuildHelper(getBuild());
         assumeTrue(adbBinarySupportsIncremental());
-        uninstallApp(TEST_APP_PACKAGE_NAME);
-        assertFalse(isPackageInstalled(TEST_APP_PACKAGE_NAME));
+        if (isPackageInstalled(TEST_APP_PACKAGE_NAME)) {
+            uninstallApp(TEST_APP_PACKAGE_NAME);
+            assertFalse(isPackageInstalled(TEST_APP_PACKAGE_NAME));
+        }
     }
 
     @After
@@ -450,13 +455,20 @@ public class IncrementalInstallTest extends BaseHostJUnit4Test {
     }
 
     private boolean hasIncrementalFeature() throws Exception {
-        return "true\n".equals(getDevice().executeShellCommand(
-                "pm has-feature android.software.incremental_delivery"));
+        if (sHasIncrementalFeature == null) {
+            sHasIncrementalFeature = "true\n".equals(getDevice().executeShellCommand(
+                    "pm has-feature android.software.incremental_delivery"));
+        }
+        return sHasIncrementalFeature;
     }
 
     private boolean adbBinarySupportsIncremental() throws Exception {
-        return !installWithAdbInstaller(TEST_APP_BASE_APK_NAME).contains(
-                "Unknown option --incremental");
+        if (sAdbBinarySupportsIncremental == null) {
+            sAdbBinarySupportsIncremental = !installWithAdbInstaller(TEST_APP_BASE_APK_NAME).contains(
+                    "Unknown option --incremental");
+            uninstallApp(TEST_APP_PACKAGE_NAME);
+        }
+        return sAdbBinarySupportsIncremental;
     }
 
     private boolean adbBinarySupportsIncrementalWithMissingSignature() throws Exception {
