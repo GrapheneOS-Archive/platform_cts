@@ -59,7 +59,10 @@ public abstract class DefaultCameraAccessTestBase {
         Activity activity = setupWithVirtualDevice(virtualDevice);
         String[] cameras = getCameraIds();
         for (String cameraId : cameras) {
-            assertThat(accessCameraFromActivity(activity, cameraId)).isEqualTo(NO_ERROR);
+            assertThat(
+                            accessCameraFromActivity(
+                                    activity, cameraId, /* expectAccessAllowed= */ true))
+                    .isEqualTo(NO_ERROR);
         }
     }
 
@@ -67,7 +70,10 @@ public abstract class DefaultCameraAccessTestBase {
         Activity activity = setupWithVirtualDevice(virtualDevice);
         String[] cameras = getCameraIds();
         for (String cameraId : cameras) {
-            assertThat(accessCameraFromActivity(activity, cameraId)).isGreaterThan(NO_ERROR);
+            assertThat(
+                            accessCameraFromActivity(
+                                    activity, cameraId, /* expectAccessAllowed= */ false))
+                    .isGreaterThan(NO_ERROR);
         }
     }
 
@@ -87,7 +93,8 @@ public abstract class DefaultCameraAccessTestBase {
         return cameras;
     }
 
-    private int accessCameraFromActivity(Activity activity, String cameraId) {
+    private int accessCameraFromActivity(
+            Activity activity, String cameraId, boolean expectAccessAllowed) {
         ConditionVariable cond = new ConditionVariable();
         final CameraManager cameraManager = activity.getSystemService(CameraManager.class);
 
@@ -130,7 +137,9 @@ public abstract class DefaultCameraAccessTestBase {
                                         @Override
                                         public void onConfigured(
                                                 @NonNull CameraCaptureSession session) {
-                                            cond.open();
+                                            if (expectAccessAllowed) {
+                                                cond.open();
+                                            }
                                         }
 
                                         @Override
