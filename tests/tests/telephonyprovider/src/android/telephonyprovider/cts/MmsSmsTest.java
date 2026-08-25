@@ -69,7 +69,7 @@ public class MmsSmsTest {
     private SmsTestHelper mSmsTestHelper;
     private static final Instrumentation INSTRUMENTATION =
             InstrumentationRegistry.getInstrumentation();
-    private static final Context CONTEXT = INSTRUMENTATION.getContext();
+    private static final Context CONTEXT = INSTRUMENTATION.getTargetContext();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
