@@ -68,14 +68,18 @@ public class SimpleActivity extends Activity {
         reply.setAction(ACTIVITY_LAUNCHED_ACTION);
         sendBroadcast(reply);
 
-        int action = getIntent().getIntExtra(EXTRA_ACTION, ACTION_NONE);
-        if (action == ACTION_ENTER_PIP) {
-            enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
-        }
-
         final WindowInsetsController insetsController = getWindow().getInsetsController();
         if (insetsController != null) {
             insetsController.hide(WindowInsets.Type.navigationBars());
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        int action = getIntent().getIntExtra(EXTRA_ACTION, ACTION_NONE);
+        if (action == ACTION_ENTER_PIP) {
+            enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
         }
     }
 
