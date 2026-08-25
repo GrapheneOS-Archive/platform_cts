@@ -160,8 +160,11 @@ public class ProcStateAtomTests extends DeviceTestCase implements IBuildReceiver
         RunUtil.getDefault().sleep(waitTime + STATSD_REPORT_WAIT_TIME_MS + EXTRA_WAIT_TIME_MS);
 
         List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        AtomTestUtils.popUntilFind(data, onStates,
-                PROC_STATE_FUNCTION); // clear out initial proc states.
+        AtomTestUtils.popUntilFindSustained(
+                data,
+                onStates,
+                waitTime / 2,
+                PROC_STATE_FUNCTION); // clear out transient initial proc states.
         AtomTestUtils.assertStatesOccurredInOrder(stateSet, data, waitTime, PROC_STATE_FUNCTION);
     }
 
@@ -197,8 +200,11 @@ public class ProcStateAtomTests extends DeviceTestCase implements IBuildReceiver
         RunUtil.getDefault().sleep(waitTime + STATSD_REPORT_WAIT_TIME_MS + EXTRA_WAIT_TIME_MS);
 
         List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        AtomTestUtils.popUntilFind(data, onStates,
-                PROC_STATE_FUNCTION); // clear out initial proc states.
+        AtomTestUtils.popUntilFindSustained(
+                data,
+                onStates,
+                waitTime / 2,
+                PROC_STATE_FUNCTION); // clear out transient initial proc states.
         AtomTestUtils.assertStatesOccurredInOrder(stateSet, data, waitTime, PROC_STATE_FUNCTION);
     }
 
@@ -220,8 +226,11 @@ public class ProcStateAtomTests extends DeviceTestCase implements IBuildReceiver
         RunUtil.getDefault().sleep(waitTime + STATSD_REPORT_WAIT_TIME_MS + EXTRA_WAIT_TIME_MS);
 
         List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        AtomTestUtils.popUntilFind(data, onStates,
-                PROC_STATE_FUNCTION); // clear out initial proc states.
+        AtomTestUtils.popUntilFindSustained(
+                data,
+                onStates,
+                waitTime / 2,
+                PROC_STATE_FUNCTION); // clear out transient initial proc states.
         AtomTestUtils.assertStatesOccurredInOrder(stateSet, data, waitTime, PROC_STATE_FUNCTION);
     }
 
