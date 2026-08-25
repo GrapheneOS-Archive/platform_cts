@@ -1,4 +1,9 @@
+# Bug component: 24939 = per-file HardwareBuffer*,DataSpace*,DisplayLuts*
 per-file HardwareBuffer*=file:platform/frameworks/base:/graphics/java/android/graphics/OWNERS
 per-file DataSpace*=file:platform/frameworks/base:/graphics/java/android/graphics/OWNERS
 per-file DisplayLuts*=file:platform/frameworks/base:/graphics/java/android/graphics/OWNERS
+
+# Bug component: 62965 = per-file *GeomagneticField*
 per-file *GeomagneticField*=file:platform/frameworks/native:/services/sensorservice/OWNERS
+
+# Bug component: 30545 = per-file SecurityModelFeatureTest.java
