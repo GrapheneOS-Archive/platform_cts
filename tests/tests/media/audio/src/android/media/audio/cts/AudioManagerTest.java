@@ -112,6 +112,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.Vibrator;
@@ -3226,12 +3227,20 @@ public class AudioManagerTest {
     // waitForDevicesAdded/Removed to block the thread and wait. Calling waitForDevicesAdded/Removed
     // will clear the interested events so that the test can call expectDevicesAdded/Removed again.
     private static class AudioDeviceCallbackHelper extends AudioDeviceCallback {
+        private final Looper mExpectedLooper;
         MyBlockingRunnableListener mOnDevicesAdded;
+        private volatile Looper mLooperForDevicesAdded;
         MyBlockingRunnableListener mOnDevicesRemoved;
+        private volatile Looper mLooperForDevicesRemoved;
+
+        AudioDeviceCallbackHelper(Looper expectedLooper) {
+            mExpectedLooper = expectedLooper;
+        }
 
         @Override
         public void onAudioDevicesAdded(AudioDeviceInfo[] devices) {
             if (mOnDevicesAdded != null) {
+                mLooperForDevicesAdded = Looper.myLooper();
                 mOnDevicesAdded.onSomeEventThatsExpected();
             }
         }
@@ -3239,26 +3248,39 @@ public class AudioManagerTest {
         @Override
         public void onAudioDevicesRemoved(AudioDeviceInfo[] devices) {
             if (mOnDevicesRemoved != null) {
+                mLooperForDevicesRemoved = Looper.myLooper();
                 mOnDevicesRemoved.onSomeEventThatsExpected();
             }
         }
 
         void expectDevicesAdded() {
+            mLooperForDevicesAdded = null;
             mOnDevicesAdded = new MyBlockingRunnableListener();
         }
 
         void expectDevicesRemoved() {
+            mLooperForDevicesRemoved = null;
             mOnDevicesRemoved = new MyBlockingRunnableListener();
         }
 
         void waitForDevicesAdded() {
             mOnDevicesAdded.waitForExpectedEvent(TIME_TO_WAIT_CALLBACK_MS);
             mOnDevicesAdded = null;
+            Looper looper = mLooperForDevicesAdded;
+            mLooperForDevicesAdded = null;
+            assertWithMessage("onAudioDevicesAdded invoked on unexpected Looper")
+                    .that(looper)
+                    .isEqualTo(mExpectedLooper);
         }
 
         void waitForDevicesRemoved() {
             mOnDevicesRemoved.waitForExpectedEvent(TIME_TO_WAIT_CALLBACK_MS);
             mOnDevicesRemoved = null;
+            Looper looper = mLooperForDevicesRemoved;
+            mLooperForDevicesRemoved = null;
+            assertWithMessage("onAudioDevicesRemoved invoked on unexpected Looper")
+                    .that(looper)
+                    .isEqualTo(mExpectedLooper);
         }
     }
 
@@ -3294,15 +3316,16 @@ public class AudioManagerTest {
         }
 
         HandlerThread workerThread = new HandlerThread("worker");
-
-        AudioDeviceCallbackHelper callbackHelper = new AudioDeviceCallbackHelper();
-
+        AudioDeviceCallbackHelper callbackHelper = null;
         try {
+            workerThread.start();
+
+            callbackHelper =
+                    new AudioDeviceCallbackHelper(workerThread.getLooper());
+
             getInstrumentation()
                     .getUiAutomation()
                     .adoptShellPermissionIdentity(Manifest.permission.MODIFY_AUDIO_ROUTING);
-
-            workerThread.start();
 
             // Consume the first onAudioDevicesAdded callback.
             callbackHelper.expectDevicesAdded();
@@ -3334,7 +3357,9 @@ public class AudioManagerTest {
                                 .anyMatch(d -> d.getType() == device.getType()));
             }
         } finally {
-            mAudioManager.unregisterAudioDeviceCallback(callbackHelper);
+            if (callbackHelper != null) {
+                mAudioManager.unregisterAudioDeviceCallback(callbackHelper);
+            }
             workerThread.quit();
 
             getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
