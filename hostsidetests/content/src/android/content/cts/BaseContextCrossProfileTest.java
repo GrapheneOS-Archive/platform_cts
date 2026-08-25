@@ -160,8 +160,46 @@ public class BaseContextCrossProfileTest implements IDeviceTest {
         return sTestUserId;
     }
 
+    /**
+     * Creates a new user or profile on the device with the given parameters.
+     *
+     * <p>Defensively clears {@code DISALLOW_ADD_USER} or {@code DISALLOW_ADD_MANAGED_PROFILE}
+     * user restrictions to prevent creation failures caused by restriction leakage from preceding
+     * tests.
+     *
+     * @param extraParam additional arguments passed to {@code pm create-user} (e.g.
+     *         {@code "--profileOf <userId> --managed"} or an empty string for a secondary user)
+     * @return the userId of the newly created user or profile
+     * @throws DeviceNotAvailableException if the device is lost during execution
+     * @throws IllegalStateException if {@code pm create-user} fails or returns an unexpected
+     *         output
+     */
     private int createUser(String extraParam)
             throws DeviceNotAvailableException, IllegalStateException {
+        // Clear only the specific restriction evaluated by UserManagerService for this user type:
+        // - Managed profiles: DISALLOW_ADD_MANAGED_PROFILE ("no_add_managed_profile")
+        // - Secondary users:  DISALLOW_ADD_USER ("no_add_user")
+        final String restriction = extraParam.contains("--managed")
+                ? "no_add_managed_profile"
+                : "no_add_user";
+        final int currentUser = getDevice().getCurrentUser();
+
+        // Batch into a single ADB invocation to minimize host-device round-trip latency.
+        // On Headless System User Mode (HSUM) devices (e.g. Automotive), the current foreground
+        // user is non-system (currentUser != USER_SYSTEM), so clear the restriction on both
+        // USER_SYSTEM (default) and the active current user.
+        final StringBuilder clearCmd = new StringBuilder("pm set-user-restriction ")
+                .append(restriction)
+                .append(" 0");
+        if (currentUser != USER_SYSTEM) {
+            clearCmd.append("; pm set-user-restriction --user ")
+                    .append(currentUser)
+                    .append(" ")
+                    .append(restriction)
+                    .append(" 0");
+        }
+        getDevice().executeShellCommand(clearCmd.toString());
+
         final String command =
                 "pm create-user " + extraParam + " TestUser_" + System.currentTimeMillis();
         CLog.d("Starting command: " + command);
@@ -177,7 +215,7 @@ public class BaseContextCrossProfileTest implements IDeviceTest {
         } else {
             CLog.e("Failed to create user: %s", output);
         }
-        throw new IllegalStateException();
+        throw new IllegalStateException("Failed to create user. Device output: " + output);
     }
 
     protected static void runDeviceTests(ITestDevice device, String packageName,
