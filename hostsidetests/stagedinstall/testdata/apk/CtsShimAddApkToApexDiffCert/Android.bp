@@ -30,6 +30,9 @@ android_app_import {
         arm64: {
             apk: "arm/CtsShimAddApkToApexDiffCert.apk",
         },
+        riscv64: {
+            apk: "riscv64/CtsShimAddApkToApexDiffCert.apk",
+        },
         x86: {
             apk: "x86/CtsShimAddApkToApexDiffCert.apk",
         },
