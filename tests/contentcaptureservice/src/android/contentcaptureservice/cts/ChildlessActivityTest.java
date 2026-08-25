@@ -373,7 +373,8 @@ public class ChildlessActivityTest
         // Add View
         final LinearLayout rootView = activity.getRootView();
         final TextView child = newImportantView(activity, "Important I am");
-        activity.runOnUiThread(() -> rootView.addView(child));
+        activity.syncRunOnUiThread(() -> rootView.addView(child));
+        sleep();
 
         activity.finish();
         watcher.waitFor(DESTROYED);
@@ -435,7 +436,8 @@ public class ChildlessActivityTest
         final AutofillId childId = child.getAutofillId();
         Log.v(TAG, "childId: " + childId);
         child.setContentCaptureSession(childSession);
-        activity.runOnUiThread(() -> rootView.addView(child));
+        activity.syncRunOnUiThread(() -> rootView.addView(child));
+        sleep();
 
         activity.finish();
         watcher.waitFor(DESTROYED);
@@ -1251,7 +1253,7 @@ public class ChildlessActivityTest
         child.setContentCaptureSession(session);
         Log.i(TAG, "adding " + child.getAutofillId() + " on session "
                 + session.getContentCaptureSessionId());
-        activity.runOnUiThread(() -> activity.getRootView().addView(child));
+        activity.syncRunOnUiThread(() -> activity.getRootView().addView(child));
         return child;
     }
 
