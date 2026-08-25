@@ -75,7 +75,7 @@ public class CarActivityManagerTest {
     // Comes from android.window.DisplayAreaOrganizer.FEATURE_UNDEFINED
     private static final int FEATURE_UNDEFINED = -1;
 
-    private static final long TIMEOUT_FOR_ACTIVITY_DESTROYED = 1_000;  // ms
+    private static final long TIMEOUT_FOR_ACTIVITY_DESTROYED = 5_000; // ms
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -121,10 +121,12 @@ public class CarActivityManagerTest {
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
         if (mBlankActivity != null) {
             mBlankActivity.finishAndRemoveTask();
         }
+        // Clean up TestActivity in case a test failed before completing cleanup.
+        cleanUpTestActivity();
 
         mUiAutomation.dropShellPermissionIdentity();
     }
@@ -161,10 +163,7 @@ public class CarActivityManagerTest {
             assertThat(activity.getDisplay().getDisplayId()).isEqualTo(secondaryDisplayId);
 
             // destroy the newly created activity and remove the launch display area assignment
-            activity.finishAndRemoveTask();
-
-            // Wait for the Activity is completely removed.
-            assertThat(activity.waitForDestroyed()).isTrue();
+            cleanUpTestActivity();
 
             ret = mCarActivityManager.setPersistentActivity(mTestActivity,
                     secondaryDisplayId, FEATURE_UNDEFINED);
@@ -176,7 +175,7 @@ public class CarActivityManagerTest {
             assertThat(activity.getDisplay().getDisplayId()).isEqualTo(mTestAppDisplayId);
 
             // tear down
-            activity.finishAndRemoveTask();
+            cleanUpTestActivity();
         }
     }
 
@@ -249,6 +248,8 @@ public class CarActivityManagerTest {
 
             assertThat(TestActivity.sInstance.getDisplay().getDisplayId())
                     .isEqualTo(secondaryDisplayId);
+
+            cleanUpTestActivity();
         }
     }
 
@@ -290,6 +291,8 @@ public class CarActivityManagerTest {
             assertThat(originalActivityDestroyed).isTrue();
             assertThat(TestActivity.sInstance.getDisplay().getDisplayId())
                     .isEqualTo(secondaryDisplayId);
+
+            cleanUpTestActivity();
         }
     }
 
@@ -308,6 +311,8 @@ public class CarActivityManagerTest {
         assertThat(filteredTasks).hasSize(1);
         assertThat(filteredTasks.get(0).isVisible()).isTrue();
         assertThat(filteredTasks.get(0).getDisplayId()).isEqualTo(mTestAppDisplayId);
+
+        cleanUpTestActivity();
     }
 
     @ApiTest(apis = {"android.car.app.CarActivityManager#getVisibleTasks(int)"})
@@ -332,6 +337,8 @@ public class CarActivityManagerTest {
             assertThat(tasks).hasSize(1);
             assertThat(tasks.get(0).isVisible()).isTrue();
             assertThat(tasks.get(0).getDisplayId()).isEqualTo(displayId);
+
+            cleanUpTestActivity();
         }
     }
 
@@ -359,14 +366,12 @@ public class CarActivityManagerTest {
 
         PollingCheck.waitFor(() -> callback.isConnected());
         assertTrue(callback.isConnected());
-        activity.finishAndRemoveTask();
-        activity.waitForDestroyed();
+        cleanUpTestActivity();
     }
 
     public static final class TestCarTaskViewControllerCallback
             implements CarTaskViewControllerCallback {
         private boolean mConnected = false;
-
         @Override
         public void onConnected(@NonNull CarTaskViewController carTaskViewController) {
             mConnected = true;
@@ -418,5 +423,21 @@ public class CarActivityManagerTest {
     private boolean isAutoTaskStackWindowingEnabled() {
         String dumpsysOutput = SystemUtil.runShellCommandOrThrow("dumpsys car_service");
         return dumpsysOutput.contains("IsAutoTaskStackUsed: true");
+    }
+
+    /**
+     * Finishes and waits for the destruction of {@link TestActivity#sInstance}.
+     *
+     * <p>This must be called before a {@link VirtualDisplaySession} is closed. Otherwise, the
+     * virtual display is released while the active activity still references it, causing {@link
+     * android.view.WindowManager.InvalidDisplayException} when WindowManager attempts to update the
+     * window on the removed display.
+     */
+    private void cleanUpTestActivity() throws InterruptedException {
+        TestActivity activity = TestActivity.sInstance;
+        if (activity != null) {
+            activity.finishAndRemoveTask();
+            assertThat(activity.waitForDestroyed()).isTrue();
+        }
     }
 }
