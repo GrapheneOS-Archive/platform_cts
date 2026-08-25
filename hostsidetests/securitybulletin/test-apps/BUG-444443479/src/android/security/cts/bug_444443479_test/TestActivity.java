@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.security.cts.bug_444443479_test;
+package com.android.security.cts.bug_444443479_test;
 
 import android.app.Activity;
 
