@@ -116,6 +116,7 @@ android_library {
         "TelecomTestAppUtilsLib",
         "flag-junit",
         "telecom_module_flags-java",
+        "telecom_module_bugfix_flags-java",
     ],
     libs: [
         "android.test.base.stubs.test",
