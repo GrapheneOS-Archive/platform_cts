@@ -81,14 +81,14 @@ class ComputerControlMultiUserTest {
     @EnsureHasCloneProfile
     @RequireRunOnCloneProfile
     fun testRequestSession_cloneUser_succeeds() {
-        computerControlRule.requestSession(params)
+        assertThrows(SecurityException::class.java) { computerControlRule.requestSession(params) }
     }
 
     @Test
     @EnsureHasPrivateProfile
     @RequireRunOnPrivateProfile
     fun requestSession_privateUser_succeeds() {
-        computerControlRule.requestSession(params)
+        assertThrows(SecurityException::class.java) { computerControlRule.requestSession(params) }
     }
 
     @Test
