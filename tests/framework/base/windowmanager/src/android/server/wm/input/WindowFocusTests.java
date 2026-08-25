@@ -16,6 +16,7 @@
 
 package android.server.wm.input;
 
+import static android.content.pm.PackageManager.FEATURE_PC;
 import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY;
 import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_FOCUS;
 import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC;
@@ -467,6 +468,9 @@ public class WindowFocusTests extends WindowManagerTestBase {
     public void testTapNonFocusableWindow() throws Throwable {
         assumeTrue(supportsMultiDisplay());
         assumeFalse(perDisplayFocusEnabled());
+        // TODO(b/549372712): Remove assumption once FLAG_ENABLE_GLOBAL_KEYBOARD_WINDOW_NAVIGATION
+        // is launched to all platforms
+        assumeFalse(hasDeviceFeature(FEATURE_PC));
 
         PrimaryActivity primaryActivity = startActivity(PrimaryActivity.class, getMainDisplayId());
         final SecondaryActivity secondaryActivity =
