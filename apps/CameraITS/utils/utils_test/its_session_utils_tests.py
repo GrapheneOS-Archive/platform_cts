@@ -13,6 +13,7 @@
 # limitations under the License.
 """Tests for its_session_utils."""
 
+import collections
 import unittest
 import unittest.mock
 
@@ -152,6 +153,156 @@ class ItsSessionUtilsTests(unittest.TestCase):
     status, msg = its_session_utils.check_close_threshold_with_marginal_pass(
         9.3, threshold, abs_tol, marginal_factor, context)
     self.assertEqual(status, its_session_utils.TestPassingStatus.PASS)
+
+
+  @unittest.mock.patch.object(
+      its_session_utils.ItsSession, '__init__', return_value=None
+  )
+  def test_classify_camera_ids_virtual_cropped_front_camera(self, mock_init):
+    session = its_session_utils.ItsSession()
+    props_1 = {
+        'android.lens.facing': 0,
+        'android.sensor.info.physicalSize': {'width': 6.0, 'height': 4.5},
+        'android.sensor.info.activeArraySize': {
+            'left': 0, 'top': 0, 'right': 4000, 'bottom': 3000
+        },
+    }
+    props_3 = {
+        'android.lens.facing': 0,
+        'android.sensor.info.physicalSize': {'width': 6.0, 'height': 4.5},
+        'android.sensor.info.activeArraySize': {
+            'left': 0, 'top': 0, 'right': 4000, 'bottom': 3000
+        },
+    }
+    id_to_props = {'1': props_1, '3': props_3}
+    facing_to_ids = {0: ['1', '3']}
+
+    fov_facing = collections.namedtuple('FovAndFacing', ['fov', 'facing'])
+    id_to_fov_facing = {
+        '1': fov_facing('82.0', 0),
+        '3': fov_facing('72.5', 0),
+    }
+
+    with unittest.mock.patch.object(
+        session, '_camera_id_to_props', return_value=id_to_props
+    ), unittest.mock.patch.object(
+        session, 'get_facing_to_ids', return_value=facing_to_ids
+    ), unittest.mock.patch.object(
+        session, '_get_id_to_fov_facing', return_value=id_to_fov_facing
+    ), unittest.mock.patch.object(
+        session, 'get_primary_camera_id', return_value='1'
+    ):
+      classification = session.classify_camera_ids()
+      self.assertEqual(classification.primary_ids, ['1'])
+      self.assertEqual(classification.virtual_cropped_ids, ['3'])
+      self.assertEqual(
+          classification.details['3'].status,
+          its_session_utils.CAMERA_TYPE_VIRTUAL_CROPPED,
+      )
+      self.assertEqual(classification.details['3'].parent_id, '1')
+      self.assertEqual(classification.details['3'].facing, 0)
+      self.assertEqual(classification.details['1'].status, 'primary')
+      self.assertIsNone(classification.details['1'].parent_id)
+      self.assertTrue(session.is_virtual_cropped_camera('3'))
+      self.assertFalse(session.is_virtual_cropped_camera('1'))
+
+  @unittest.mock.patch.object(
+      its_session_utils.ItsSession, '__init__', return_value=None
+  )
+  def test_classify_camera_ids_cropped_front_camera_same_pitch_and_fl(
+      self, mock_init
+  ):
+    session = its_session_utils.ItsSession()
+    props_1 = {
+        'android.lens.facing': 0,
+        'android.lens.info.availableFocalLengths': [2.1, 2.7],
+        'android.sensor.info.physicalSize': {
+            'width': 4.08576, 'height': 3.06432
+        },
+        'android.sensor.info.pixelArraySize': {'width': 3648, 'height': 2736},
+        'android.sensor.info.activeArraySize': {
+            'left': 0, 'top': 0, 'right': 3648, 'bottom': 2736
+        },
+    }
+    props_3 = {
+        'android.lens.facing': 0,
+        'android.lens.info.availableFocalLengths': [2.1, 2.7],
+        'android.sensor.info.physicalSize': {
+            'width': 3.11808, 'height': 2.32960
+        },
+        'android.sensor.info.pixelArraySize': {'width': 2784, 'height': 2080},
+        'android.sensor.info.activeArraySize': {
+            'left': 0, 'top': 0, 'right': 2784, 'bottom': 2080
+        },
+    }
+    id_to_props = {'1': props_1, '3': props_3}
+    facing_to_ids = {0: ['1', '3']}
+
+    fov_facing = collections.namedtuple('FovAndFacing', ['fov', 'facing'])
+    id_to_fov_facing = {
+        '1': fov_facing('101.1', 0),
+        '3': fov_facing('85.6', 0),
+    }
+
+    with unittest.mock.patch.object(
+        session, '_camera_id_to_props', return_value=id_to_props
+    ), unittest.mock.patch.object(
+        session, 'get_facing_to_ids', return_value=facing_to_ids
+    ), unittest.mock.patch.object(
+        session, '_get_id_to_fov_facing', return_value=id_to_fov_facing
+    ), unittest.mock.patch.object(
+        session, 'get_primary_camera_id', return_value='1'
+    ):
+      classification = session.classify_camera_ids()
+      self.assertEqual(classification.primary_ids, ['1'])
+      self.assertEqual(classification.virtual_cropped_ids, ['3'])
+      self.assertEqual(
+          classification.details['3'].status,
+          its_session_utils.CAMERA_TYPE_VIRTUAL_CROPPED,
+      )
+      self.assertEqual(classification.details['3'].parent_id, '1')
+      self.assertEqual(classification.details['1'].status, 'primary')
+      self.assertTrue(session.is_virtual_cropped_camera('3'))
+      self.assertFalse(session.is_virtual_cropped_camera('1'))
+
+  @unittest.mock.patch.object(
+      its_session_utils.ItsSession, '__init__', return_value=None
+  )
+  def test_classify_camera_ids_independent_optical_sensor(self, mock_init):
+    session = its_session_utils.ItsSession()
+    props_0 = {
+        'android.lens.facing': 1,
+        'android.sensor.info.physicalSize': {'width': 8.0, 'height': 6.0},
+    }
+    props_2 = {
+        'android.lens.facing': 1,
+        'android.sensor.info.physicalSize': {'width': 5.0, 'height': 3.8},
+    }
+    id_to_props = {'0': props_0, '2': props_2}
+    facing_to_ids = {1: ['0', '2']}
+
+    fov_facing = collections.namedtuple('FovAndFacing', ['fov', 'facing'])
+    id_to_fov_facing = {
+        '0': fov_facing('85.3', 1),
+        '2': fov_facing('116.3', 1),
+    }
+
+    with unittest.mock.patch.object(
+        session, '_camera_id_to_props', return_value=id_to_props
+    ), unittest.mock.patch.object(
+        session, 'get_facing_to_ids', return_value=facing_to_ids
+    ), unittest.mock.patch.object(
+        session, '_get_id_to_fov_facing', return_value=id_to_fov_facing
+    ), unittest.mock.patch.object(
+        session, 'get_primary_camera_id', return_value='0'
+    ):
+      classification = session.classify_camera_ids()
+      self.assertEqual(classification.primary_ids, ['0'])
+      self.assertEqual(classification.virtual_cropped_ids, [])
+      self.assertEqual(classification.details['2'].status, 'secondary_optical')
+      self.assertIsNone(classification.details['2'].parent_id)
+      self.assertFalse(session.is_virtual_cropped_camera('2'))
+
 
 if __name__ == '__main__':
   unittest.main()

@@ -19,6 +19,7 @@ import logging
 import os
 import os.path
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,7 @@ import types
 
 import camera_properties_utils
 import capture_request_utils
+import error_util
 import gen2_rig_controller_utils
 import image_processing_utils
 import its_device_utils
@@ -128,6 +130,11 @@ _GEN2_RIG_SCENES = (
     'scene_ip', 'sensor_fusion', 'scene_flash', 'feature_combination',
     'scene_gen2_chart'
 )
+# Scenes required for virtual cropped cameras. Virtual cropped cameras share
+# physical sensor characteristics with their primary physical camera;
+# therefore, only aspect ratio and crop tests (scene4)
+# are required to validate the cropped stream behavior.
+_VIRTUAL_CROPPED_CAMERA_SCENES = ('scene4',)
 # All possible scenes
 _ALL_SCENES = (_TABLET_SCENES + _MANUAL_SCENES + _MOTION_SCENES +
                _FLASH_SCENES + _GEN2_RIG_SCENES)
@@ -995,20 +1002,78 @@ def main():
     else:
       allowed_scenes = _TABLET_SCENES if auto_scene_switch else _ALL_SCENES
 
+    is_virtual = False
+    virtual_details = None
+    parent_fov = None
+    cam_fov = None
+    parent_id = None
+    if its_session_utils.SUB_CAMERA_SEPARATOR not in camera_id:
+      try:
+        with its_session_utils.ItsSession(
+            device_id=device_id,
+            camera_id=camera_id) as cam:
+          classification = cam.classify_camera_ids()
+          is_virtual = str(camera_id) in classification.virtual_cropped_ids
+          if is_virtual:
+            virtual_details = classification.details.get(str(camera_id))
+            if virtual_details and virtual_details.parent_id:
+              parent_id = virtual_details.parent_id
+              parent_details = classification.details.get(parent_id)
+              if parent_details:
+                parent_fov = parent_details.fov
+            if virtual_details:
+              cam_fov = virtual_details.fov
+      except (error_util.CameraItsError, KeyError, socket.error,
+              subprocess.SubprocessError) as e:
+        logging.warning('Failed to check virtual camera status: %s', e)
+        is_virtual = False
+
+    if is_virtual:
+      allowed_scenes = [
+          s for s in allowed_scenes
+          if any(vc_scene in s for vc_scene in _VIRTUAL_CROPPED_CAMERA_SCENES)
+      ]
+      if (parent_id is not None and parent_fov is not None and
+          cam_fov is not None):
+        logging.info(
+            'Camera %s is a virtual cropped camera (FoV: %.1f° vs primary '
+            'camera %s FoV: %.1f°). Restricting allowed tests to: %s',
+            camera_id, cam_fov, parent_id, parent_fov, allowed_scenes
+        )
+      else:
+        logging.info(
+            'Camera %s is a virtual cropped camera. Restricting allowed '
+            'tests to: %s',
+            camera_id, allowed_scenes
+        )
+
     if '<scene-name>' in scenes or 'checkerboard' in scenes:
       per_camera_scenes = allowed_scenes
     else:
-      # Validate user input scene names against allowed scenes for this camera & rig
+      # Validate user scene names against allowed scenes for camera & rig
       per_camera_scenes = [s for s in scenes if s in allowed_scenes]
       skipped_scenes = [s for s in scenes if s not in allowed_scenes]
       if skipped_scenes:
-        logging.warning(
-            'Scene(s) %s are not supported for camera %s in testbed %s and will be skipped.',
-            skipped_scenes, camera_id, config_file_test_key
-        )
+        if (is_virtual and parent_id is not None and parent_fov is not None and
+            cam_fov is not None):
+          logging.info(
+              'Skipping scene(s) %s for camera %s because it is a virtual '
+              'cropped camera (FoV: %.1f° vs primary camera %s FoV: %.1f°). '
+              'Only %s is required.',
+              skipped_scenes, camera_id, cam_fov, parent_id, parent_fov,
+              ', '.join(_VIRTUAL_CROPPED_CAMERA_SCENES)
+          )
+        else:
+          logging.warning(
+              'Scene(s) %s are not supported for camera %s in testbed %s and '
+              'will be skipped.',
+              skipped_scenes, camera_id, config_file_test_key
+          )
       if not per_camera_scenes:
-        logging.info('No matching tests for camera %s in scene(s) %s, skipping.',
-                     camera_id, scenes)
+        logging.info(
+            'No matching tests for camera %s in scene(s) %s, skipping.',
+            camera_id, scenes
+        )
         continue
 
     # Folded state scenes will have 'folded' suffix only for

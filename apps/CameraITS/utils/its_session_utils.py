@@ -51,7 +51,9 @@ ANDROID18_API_LEVEL = 38
 FIRST_SEPARATE_VENDOR_API_LEVEL = 202404
 CAMERA_TYPE_TELE = 'telephoto'
 CAMERA_TYPE_ULTRAWIDE = 'ultrawide'
+CAMERA_TYPE_VIRTUAL_CROPPED = 'virtual_cropped'
 CAMERA_TYPE_WIDE = 'wide'
+VIRTUAL_CAMERA_FOV_DIFF_THRESH = 3.0
 CHART_DISTANCE_NO_SCALING = 0
 EDGE_MODE_FAST = 'FAST'
 EDGE_MODE_HQ = 'HQ'
@@ -173,6 +175,17 @@ class TestPassingStatus(enum.Enum):
   PASS = 'PASS'
   MARGINAL = 'MARGINAL'
   FAIL = 'FAIL'
+
+
+CameraClassificationDetails = collections.namedtuple(
+    'CameraClassificationDetails',
+    ['status', 'facing', 'fov', 'parent_id', 'reason'],
+)
+
+CameraClassification = collections.namedtuple(
+    'CameraClassification',
+    ['primary_ids', 'virtual_cropped_ids', 'details'],
+)
 
 
 def validate_tablet(tablet_name, brightness, device_id):
@@ -484,9 +497,14 @@ class ItsSession(object):
 
   def __init__(self, device_id=None, camera_id=None, hidden_physical_id=None,
                override_to_portrait=None):
-    self._camera_id = camera_id
+    if camera_id is not None and SUB_CAMERA_SEPARATOR in str(camera_id):
+      camera_id_combos = parse_camera_ids([str(camera_id)])
+      self._camera_id = camera_id_combos[0].id
+      self._hidden_physical_id = hidden_physical_id or camera_id_combos[0].sub_id
+    else:
+      self._camera_id = camera_id
+      self._hidden_physical_id = hidden_physical_id
     self._device_id = device_id
-    self._hidden_physical_id = hidden_physical_id
     self._override_to_portrait = override_to_portrait
 
     # Initialize device id and adb command.
@@ -2673,19 +2691,27 @@ class ItsSession(object):
       camera_fov: string; field of view for camera.
     """
 
-    focal_ls = props['android.lens.info.availableFocalLengths']
-    if len(focal_ls) > 1:
-      logging.debug('Doing capture to determine logical camera focal length')
-      cap = self.do_capture(capture_request_utils.auto_capture_request())
-      focal_l = cap['metadata']['android.lens.focalLength']
-    else:
-      focal_l = focal_ls[0]
+    focal_ls = props.get('android.lens.info.availableFocalLengths', [])
+    if not focal_ls:
+      logging.warning('No available focal lengths in camera properties')
+      return str(0)
 
-    sensor_size = props['android.sensor.info.physicalSize']
-    diag = math.sqrt(sensor_size['height']**2 + sensor_size['width']**2)
+    focal_l = focal_ls[0]
+    if len(focal_ls) > 1 and getattr(self, 'props', None) is not None:
+      try:
+        logging.debug('Doing capture to determine logical camera focal length')
+        cap = self.do_capture(capture_request_utils.auto_capture_request())
+        if cap and 'metadata' in cap and 'android.lens.focalLength' in cap['metadata']:
+          focal_l = cap['metadata']['android.lens.focalLength']
+      except (error_util.CameraItsError, KeyError, IndexError,
+              socket.error) as e:
+        logging.debug('Could not capture to determine focal length: %s', e)
+
+    sensor_size = props.get('android.sensor.info.physicalSize') or {}
+    diag = math.sqrt(sensor_size.get('height', 0)**2 + sensor_size.get('width', 0)**2)
     try:
       fov = str(round(2 * math.degrees(math.atan(diag / (2 * focal_l))), 2))
-    except ValueError:
+    except (ValueError, ZeroDivisionError):
       fov = str(0)
     logging.debug('Calculated FoV: %s', fov)
     return fov
@@ -2986,6 +3012,170 @@ class ItsSession(object):
       ids.sort()
     logging.debug('Facing to camera IDs: %s', facing_to_ids)
     return facing_to_ids
+
+  def _get_physical_sensor_identity(self, props):
+    """Returns a tuple representing physical sensor identity for a camera.
+
+    Args:
+      props: Camera properties object.
+    Returns:
+      A tuple of (physical_ids_set, physical_size, active_array_size,
+      pixel_pitch, focal_lengths) used to determine if two camera IDs share
+      the underlying hardware sensor.
+    """
+    physical_ids = set()
+    if camera_properties_utils.logical_multi_camera(props):
+      phys_ids = props.get('android.logicalMultiCamera.physicalIds', [])
+      if phys_ids:
+        physical_ids = set(phys_ids)
+
+    phys_size = props.get('android.sensor.info.physicalSize') or {}
+    phys_size_tuple = (phys_size.get('width', 0), phys_size.get('height', 0))
+
+    array_size = props.get('android.sensor.info.activeArraySize') or {}
+    array_size_tuple = (
+        array_size.get('left', 0), array_size.get('top', 0),
+        array_size.get('right', 0), array_size.get('bottom', 0)
+    )
+
+    pixel_array = props.get('android.sensor.info.pixelArraySize') or {}
+    pw = phys_size.get('width', 0)
+    ph = phys_size.get('height', 0)
+    xw = pixel_array.get('width', 0)
+    xh = pixel_array.get('height', 0)
+    pitch_w = round(pw / xw, 6) if xw else 0
+    pitch_h = round(ph / xh, 6) if xh else 0
+    pixel_pitch_tuple = (pitch_w, pitch_h)
+
+    focal_lengths = tuple(
+        props.get('android.lens.info.availableFocalLengths') or []
+    )
+
+    return (
+        frozenset(physical_ids),
+        phys_size_tuple,
+        array_size_tuple,
+        pixel_pitch_tuple,
+        focal_lengths,
+    )
+
+  def classify_camera_ids(self):
+    """Classify camera IDs into primary versus derived virtual/cropped cameras.
+
+    Uses robust identification criteria combining FoV threshold comparisons
+    and sensor physical ID mapping / hardware properties to identify virtual
+    or cropped secondary cameras (e.g., front camera software crops with
+    reduced FoV).
+
+    Returns:
+      CameraClassification namedtuple containing:
+        primary_ids: list of primary camera IDs across all facings.
+        virtual_cropped_ids: list of camera IDs classified as derived/virtual.
+        details: dict mapping camera_id to CameraClassificationDetails.
+    """
+    id_to_props = self._camera_id_to_props()
+    facing_to_ids = self.get_facing_to_ids()
+    id_to_fov_facing = self._get_id_to_fov_facing()
+
+    primary_ids = []
+    virtual_cropped_ids = []
+    details = {}
+
+    for facing, cam_ids in facing_to_ids.items():
+      if not cam_ids:
+        continue
+      try:
+        primary_id = self.get_primary_camera_id(facing)
+      except (NotImplementedError, KeyError, ValueError):
+        primary_id = cam_ids[0]
+
+      if primary_id not in cam_ids:
+        primary_id = cam_ids[0]
+
+      primary_props = id_to_props[primary_id]
+      primary_fov = float(id_to_fov_facing[primary_id].fov)
+      primary_identity = self._get_physical_sensor_identity(primary_props)
+
+      primary_ids.append(primary_id)
+      details[primary_id] = CameraClassificationDetails(
+          status='primary',
+          facing=facing,
+          fov=primary_fov,
+          parent_id=None,
+          reason='Primary camera ID for facing direction'
+      )
+
+      for cam_id in cam_ids:
+        if cam_id == primary_id:
+          continue
+
+        props = id_to_props[cam_id]
+        fov = float(id_to_fov_facing[cam_id].fov)
+        identity = self._get_physical_sensor_identity(props)
+
+        shared_sensor = False
+        if (primary_identity[0] and identity[0] and
+            primary_identity[0] == identity[0]):
+          shared_sensor = True
+        elif (primary_identity[1] == identity[1] and
+              primary_identity[1] != (0, 0)):
+          shared_sensor = True
+        elif (primary_identity[2] == identity[2] and
+              primary_identity[2] != (0, 0, 0, 0)):
+          shared_sensor = True
+        elif (primary_identity[3] == identity[3] and
+              primary_identity[3] != (0, 0) and
+              primary_identity[4] == identity[4] and len(identity[4]) > 0):
+          shared_sensor = True
+
+        fov_reduction = primary_fov - fov
+        is_reduced_fov = fov_reduction >= VIRTUAL_CAMERA_FOV_DIFF_THRESH
+
+        if shared_sensor and (is_reduced_fov or fov <= primary_fov):
+          virtual_cropped_ids.append(cam_id)
+          details[cam_id] = CameraClassificationDetails(
+              status=CAMERA_TYPE_VIRTUAL_CROPPED,
+              facing=facing,
+              fov=fov,
+              parent_id=primary_id,
+              reason=(
+                  f'Derived virtual/cropped camera sharing sensor physical '
+                  f'mapping with primary ID {primary_id} (FoV: {fov:.1f} vs '
+                  f'primary {primary_fov:.1f})'
+              )
+          )
+        else:
+          details[cam_id] = CameraClassificationDetails(
+              status='secondary_optical',
+              facing=facing,
+              fov=fov,
+              parent_id=None,
+              reason='Independent optical sensor or wide/tele stream'
+          )
+
+    virtual_cropped_ids.sort()
+    primary_ids.sort()
+    logging.debug('Camera classification details: %s', details)
+    return CameraClassification(
+        primary_ids=primary_ids,
+        virtual_cropped_ids=virtual_cropped_ids,
+        details=details
+    )
+
+  def is_virtual_cropped_camera(self, camera_id=None):
+    """Returns whether the specified camera ID is a virtual/cropped camera.
+
+    Args:
+      camera_id: Optional string camera ID. If None, uses self._camera_id.
+    Returns:
+      True if camera ID is classified as a derived virtual or cropped stream.
+    """
+    if camera_id is None:
+      camera_id = self._camera_id
+    if SUB_CAMERA_SEPARATOR in str(camera_id):
+      return False
+    classification = self.classify_camera_ids()
+    return str(camera_id) in classification.virtual_cropped_ids
 
   def is_low_light_boost_available(self, camera_id, extension=-1):
     """Checks if low light boost is available for camera id and extension.
