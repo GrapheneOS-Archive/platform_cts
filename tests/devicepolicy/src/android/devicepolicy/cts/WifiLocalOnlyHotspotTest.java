@@ -31,9 +31,9 @@ import android.content.Context;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.HandlerThread;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.EnsureWifiEnabled;
@@ -76,7 +76,10 @@ public final class WifiLocalOnlyHotspotTest {
         Manifest.permission.ACCESS_FINE_LOCATION,
         Manifest.permission.CHANGE_WIFI_STATE,
     })
-    @RequiresFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_WIFI_LOCAL_ONLY_HOTSPOT)
+    @RequireFlagsEnabled({
+        Flags.FLAG_POLICY_STREAMLINING_WIFI_LOCAL_ONLY_HOTSPOT,
+        Flags.FLAG_POLICY_STREAMLINING_SUBSCRIPTIONS,
+    })
     public void startLocalOnlyHotspot_disallowedByPolicy_failsWithError() throws Exception {
         Integer originalPolicy =
                 dpc(sDeviceState)
