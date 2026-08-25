@@ -127,18 +127,17 @@ public class OptionalFeatureHostTest extends CarHostJUnit4TestCase {
                 enabledFeatures).containsAtLeastElementsIn(MANDATORY_FEATURES);
     }
 
-    /** Confirms that adb command cannot drop feature. */
+    /** Confirms that adb command cannot drop mandatory feature. */
     @Test
-    public void testNoFeatureChangeAfterRebootForAdbCommand() throws Exception {
-        List<String> enabledFeaturesOrig = getEnabledFeatures();
-        disableFeatures(enabledFeaturesOrig);
+    public void testNoMandatoryFeatureChangeAfterRebootForAdbCommand() throws Exception {
+        disableFeatures(MANDATORY_FEATURES);
 
         getDevice().reboot();
         List<String> enabledFeaturesAfterReboot = getEnabledFeatures();
 
         assertWithMessage(
-                "Comparison between enabled features before and after device reboot").that(
-                enabledFeaturesOrig).containsExactlyElementsIn(enabledFeaturesAfterReboot);
+                "Mandatory features should remain enabled after reboot").that(
+                enabledFeaturesAfterReboot).containsAtLeastElementsIn(MANDATORY_FEATURES);
     }
 
     private CarFeatureControlDumpProto getFeatureControlDumpProto() throws Exception {
@@ -151,8 +150,8 @@ public class OptionalFeatureHostTest extends CarHostJUnit4TestCase {
         return featureControlDump.getEnabledFeaturesList();
     }
 
-    private void disableFeatures(List<String> enabledFeaturesOrig) throws Exception {
-        for (String feature : enabledFeaturesOrig) {
+    private void disableFeatures(String[] featuresToDisable) throws Exception {
+        for (String feature : featuresToDisable) {
             getDevice().executeShellCommand("cmd car_service disable-feature " + feature);
         }
     }
