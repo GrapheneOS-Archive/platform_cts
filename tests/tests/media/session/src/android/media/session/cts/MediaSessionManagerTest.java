@@ -15,6 +15,8 @@
  */
 package android.media.session.cts;
 
+import static com.android.bedstead.nene.TestApis.permissions;
+
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
@@ -59,6 +61,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.UserTest;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiLevelUtil;
@@ -79,6 +82,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -301,8 +305,10 @@ public class MediaSessionManagerTest {
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
     @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
-    public void testOnMediaKeyEventSessionChangedListener_noPermission_throwsSecurityException() {
-        MediaKeyEventSessionListener keyEventSessionListener =
+    public void testOnMediaKeyEventSessionChangedListener_securityExceptionAndRecovery()
+            throws Exception {
+        Executor executor = createExecutorWithScheduledShutdown();
+        MediaKeyEventSessionListener unauthorizedListener =
                 new MediaKeyEventSessionListener(/* expectedCallCount= */ 1);
         assertThrows(
                 "Expected security exception for call to"
@@ -310,7 +316,30 @@ public class MediaSessionManagerTest {
                 SecurityException.class,
                 () ->
                         mSessionManager.addOnMediaKeyEventSessionChangedListener(
-                                createExecutorWithScheduledShutdown(), keyEventSessionListener));
+                                executor, unauthorizedListener));
+
+        try (PermissionContext p =
+                permissions().withPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)) {
+            MediaKeyEventSessionListener authorizedListener =
+                    new MediaKeyEventSessionListener(/* expectedCallCount= */ 1);
+            try {
+                mSessionManager.addOnMediaKeyEventSessionChangedListener(
+                        executor, authorizedListener);
+                MediaSession session = createMediaKeySession();
+                mResourceReleaser.add(session::release);
+
+                boolean authorizedListenerCalled =
+                        authorizedListener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                boolean unauthorizedListenerCalled =
+                        unauthorizedListener.mCountDownLatch.await(WAIT_MS, TimeUnit.MILLISECONDS);
+                assertThat(authorizedListenerCalled).isTrue();
+                assertThat(unauthorizedListenerCalled).isFalse();
+            } finally {
+                // We can't use ResourceReleaser for this clean-up because we need the temporary
+                // permission from PermissionContext.
+                mSessionManager.removeOnMediaKeyEventSessionChangedListener(authorizedListener);
+            }
+        }
     }
 
     @Test
@@ -366,58 +395,68 @@ public class MediaSessionManagerTest {
 
     @Test
     @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
+    @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
+    public void testOnMediaKeyEventDispatchedListener_securityExceptionAndRecovery()
+            throws Exception {
+        Executor executor = createExecutorWithScheduledShutdown();
+        MediaKeyEventDispatchedListener unauthorizedListener =
+                new MediaKeyEventDispatchedListener();
+
+        assertThrows(
+                "Expected SecurityException for call to addOnMediaKeyEventDispatchedListener",
+                SecurityException.class,
+                () ->
+                        mSessionManager.addOnMediaKeyEventDispatchedListener(
+                                executor, unauthorizedListener));
+
+        try (PermissionContext p =
+                permissions()
+                        .withPermission(
+                                Manifest.permission.MEDIA_CONTENT_CONTROL,
+                                Manifest.permission.MANAGE_EXTERNAL_STORAGE)) {
+            MediaKeyEventDispatchedListener authorizedListener =
+                    new MediaKeyEventDispatchedListener();
+            try {
+                mSessionManager.addOnMediaKeyEventDispatchedListener(executor, authorizedListener);
+                MediaSession session = createMediaKeySession();
+                mResourceReleaser.add(session::release);
+
+                simulateMediaKeyInput(KeyEvent.KEYCODE_MEDIA_PLAY);
+
+                boolean authorizedListenerCalled =
+                        authorizedListener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                boolean unauthorizedListenerCalled =
+                        unauthorizedListener.mCountDownLatch.await(WAIT_MS, TimeUnit.MILLISECONDS);
+                assertThat(authorizedListenerCalled).isTrue();
+                assertThat(unauthorizedListenerCalled).isFalse();
+            } finally {
+                // We can't use ResourceReleaser for this clean-up because we need the temporary
+                // permission from PermissionContext.
+                mSessionManager.removeOnMediaKeyEventDispatchedListener(authorizedListener);
+            }
+        }
+    }
+
+    @Test
+    @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER})
     @EnsureHasPermission({
         Manifest.permission.STATUS_BAR_SERVICE,
         Manifest.permission.MEDIA_CONTENT_CONTROL
     })
     public void testRegisterAndUnregisterRemoteSessionCallback() throws Exception {
-        LinkedBlockingQueue<MediaSession.Token> volumeEvents = new LinkedBlockingQueue<>();
-        MediaSessionManager.RemoteSessionCallback callback =
-                new MediaSessionManager.RemoteSessionCallback() {
-                    @Override
-                    public void onVolumeChanged(@NonNull MediaSession.Token token, int flags) {
-                        volumeEvents.offer(token);
-                    }
-
-                    @Override
-                    public void onDefaultRemoteSessionChanged(@Nullable MediaSession.Token token) {}
-                };
+        TestRemoteSessionCallback callback = new TestRemoteSessionCallback();
         mSessionManager.registerRemoteSessionCallback(
                 createExecutorWithScheduledShutdown(), callback);
         mResourceReleaser.add(() -> mSessionManager.unregisterRemoteSessionCallback(callback));
-        MediaSession session = new MediaSession(getInstrumentation().getTargetContext(), TAG);
-        mResourceReleaser.add(session::release);
-        VolumeProvider volumeProvider =
-                new VolumeProvider(
-                        VolumeProvider.VOLUME_CONTROL_ABSOLUTE,
-                        /* maxVolume= */ 100,
-                        /* minVolume= */ 50) {
-                    @Override
-                    public void onSetVolumeTo(int volume) {
-                        setCurrentVolume(volume);
-                    }
-
-                    @Override
-                    public void onAdjustVolume(int direction) {
-                        setCurrentVolume(getCurrentVolume() + direction);
-                    }
-                };
-        session.setPlaybackToRemote(volumeProvider);
-        PlaybackState state =
-                new PlaybackState.Builder()
-                        .setState(
-                                PlaybackState.STATE_PLAYING,
-                                /* position= */ 0,
-                                /* playbackSpeed= */ 1.0f)
-                        .build();
-        session.setPlaybackState(state);
-        session.setCallback(new MediaSession.Callback() {}, new Handler(Looper.getMainLooper()));
-        session.setActive(true);
+        MediaSession session = createRemoteSession();
 
         // Verify callback receives event while registered
         session.getController().setVolumeTo(60, /* flags= */ 0);
-        MediaSession.Token receivedToken = volumeEvents.poll(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        MediaSession.Token receivedToken =
+                callback.volumeChangedEvents.poll(TIMEOUT_MS, TimeUnit.MILLISECONDS);
         assertThat(receivedToken).isEqualTo(session.getSessionToken());
 
         // Unregister callback
@@ -425,7 +464,7 @@ public class MediaSessionManagerTest {
 
         // Verify no further events arrive after unregistering
         session.getController().setVolumeTo(70, /* flags= */ 0);
-        assertThat(volumeEvents.poll(WAIT_MS, TimeUnit.MILLISECONDS)).isNull();
+        assertThat(callback.volumeChangedEvents.poll(WAIT_MS, TimeUnit.MILLISECONDS)).isNull();
     }
 
     @Test
@@ -461,22 +500,65 @@ public class MediaSessionManagerTest {
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
     @EnsureDoesNotHavePermission(Manifest.permission.STATUS_BAR_SERVICE)
     @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
-    @Ignore("b/542398156")
-    public void testRegisterRemoteSessionCallback_noPermission_throwsSecurityException() {
-        MediaSessionManager.RemoteSessionCallback callback =
-                new MediaSessionManager.RemoteSessionCallback() {
-                    @Override
-                    public void onVolumeChanged(@NonNull MediaSession.Token token, int flags) {}
-
-                    @Override
-                    public void onDefaultRemoteSessionChanged(@Nullable MediaSession.Token token) {}
-                };
+    public void testRegisterRemoteSessionCallback_securityExceptionAndRecovery() throws Exception {
+        Executor executor = createExecutorWithScheduledShutdown();
+        TestRemoteSessionCallback unauthorizedCallback = new TestRemoteSessionCallback();
         assertThrows(
                 "Expected security exception for call to registerRemoteSessionCallback",
                 SecurityException.class,
                 () ->
                         mSessionManager.registerRemoteSessionCallback(
-                                createExecutorWithScheduledShutdown(), callback));
+                                executor, unauthorizedCallback));
+
+        try (PermissionContext p =
+                permissions().withPermission(Manifest.permission.STATUS_BAR_SERVICE)) {
+            TestRemoteSessionCallback authorizedCallback = new TestRemoteSessionCallback();
+            try {
+                mSessionManager.registerRemoteSessionCallback(executor, authorizedCallback);
+                MediaSession session = createRemoteSession();
+                session.getController().setVolumeTo(60, /* flags= */ 0);
+                MediaSession.Token receivedToken =
+                        authorizedCallback.volumeChangedEvents.poll(
+                                TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                assertThat(receivedToken).isEqualTo(session.getSessionToken());
+                MediaSession.Token tokenFromUnauthorizedCallback =
+                        unauthorizedCallback.volumeChangedEvents.poll(
+                                WAIT_MS, TimeUnit.MILLISECONDS);
+                assertThat(tokenFromUnauthorizedCallback).isNull();
+            } finally {
+                // We can't use ResourceReleaser for this clean-up because we need the temporary
+                // permission from PermissionContext.
+                mSessionManager.unregisterRemoteSessionCallback(authorizedCallback);
+            }
+        }
+    }
+
+    private MediaSession createRemoteSession() {
+        MediaSession session = new MediaSession(getInstrumentation().getTargetContext(), TAG);
+        mResourceReleaser.add(session::release);
+        session.setPlaybackToRemote(
+                new VolumeProvider(VolumeProvider.VOLUME_CONTROL_ABSOLUTE, 100, 50) {
+                    @Override
+                    public void onSetVolumeTo(int volume) {
+                        setCurrentVolume(volume);
+                    }
+
+                    @Override
+                    public void onAdjustVolume(int direction) {
+                        setCurrentVolume(getCurrentVolume() + direction);
+                    }
+                });
+        PlaybackState state =
+                new PlaybackState.Builder()
+                        .setState(
+                                PlaybackState.STATE_PLAYING,
+                                /* position= */ 0,
+                                /* playbackSpeed= */ 1.0f)
+                        .build();
+        session.setPlaybackState(state);
+        session.setCallback(new MediaSession.Callback() {}, new Handler(Looper.getMainLooper()));
+        session.setActive(true);
+        return session;
     }
 
     private void assertKeyEventEquals(KeyEvent lhs, int keyCode, int action, int repeatCount) {
@@ -1276,6 +1358,25 @@ public class MediaSessionManagerTest {
             mSessionToken = sessionToken;
 
             mCountDownLatch.countDown();
+        }
+    }
+
+    private static final class TestRemoteSessionCallback
+            implements MediaSessionManager.RemoteSessionCallback {
+
+        private final LinkedBlockingQueue<MediaSession.Token> volumeChangedEvents =
+                new LinkedBlockingQueue<>();
+        private final LinkedBlockingQueue<Optional<MediaSession.Token>> defaultRemoteSessionEvents =
+                new LinkedBlockingQueue<>();
+
+        @Override
+        public void onVolumeChanged(@NonNull MediaSession.Token sessionToken, int flags) {
+            volumeChangedEvents.offer(sessionToken);
+        }
+
+        @Override
+        public void onDefaultRemoteSessionChanged(@Nullable MediaSession.Token sessionToken) {
+            defaultRemoteSessionEvents.offer(Optional.ofNullable(sessionToken));
         }
     }
 
