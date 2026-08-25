@@ -66,7 +66,7 @@ public class SmsOtpTestHelper {
     private final ActivityManager mActivityManager;
 
     public SmsOtpTestHelper() {
-        mContext = getInstrumentation().getContext();
+        mContext = getInstrumentation().getTargetContext();
         mContentResolver = mContext.getContentResolver();
         mActivityManager = mContext.getSystemService(ActivityManager.class);
     }

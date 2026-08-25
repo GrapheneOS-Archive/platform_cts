@@ -53,7 +53,7 @@ class SmsTestHelper {
     private static final String TAG = SmsTestHelper.class.getSimpleName();
 
     SmsTestHelper() {
-        mContentResolver = getInstrumentation().getContext().getContentResolver();
+        mContentResolver = getInstrumentation().getTargetContext().getContentResolver();
         mContentValues = new ContentValues();
     }
 

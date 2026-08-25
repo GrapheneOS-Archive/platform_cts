@@ -24,7 +24,6 @@ import static android.telephony.cts.util.DefaultSmsAppHelper.assumeTelephony;
 import static android.view.flags.Flags.FLAG_REDACT_OTP_APP_COMPAT_API;
 import static android.view.flags.Flags.FLAG_REDACT_WEB_OTP_SMS_API;
 
-import static androidx.test.InstrumentationRegistry.getContext;
 import static androidx.test.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
@@ -106,19 +105,20 @@ public class SmsTest {
 
     @BeforeClass
     public static void ensureDefaultSmsApp() {
-        SmsTestHelper.changeSmsAppComponentsState(getInstrumentation().getContext(), true);
+        SmsTestHelper.changeSmsAppComponentsState(getInstrumentation().getTargetContext(), true);
         DefaultSmsAppHelper.ensureDefaultSmsApp();
     }
 
     private static void stopBeingDefaultSmsApp() {
-        SmsTestHelper.changeSmsAppComponentsState(getInstrumentation().getContext(), false);
+        SmsTestHelper.changeSmsAppComponentsState(getInstrumentation().getTargetContext(), false);
         DefaultSmsAppHelper.stopBeingDefaultSmsApp();
     }
 
     @AfterClass
     // This cleanup method is invoked by other methods and also by the JUnit framework.
     public static void cleanup() {
-        ContentResolver contentResolver = getInstrumentation().getContext().getContentResolver();
+        ContentResolver contentResolver =
+                getInstrumentation().getTargetContext().getContentResolver();
         contentResolver.delete(Telephony.Sms.CONTENT_URI, null, null);
         contentResolver.delete(Telephony.Threads.CONTENT_URI, null, null);
     }
@@ -127,7 +127,7 @@ public class SmsTest {
     // This cleanup method is intended to be invoked only by the JUnit framework, not by other
     // methods.
     public static void restoreSmsAppConfiguration() {
-        SmsTestHelper.changeSmsAppComponentsState(getInstrumentation().getContext(), true);
+        SmsTestHelper.changeSmsAppComponentsState(getInstrumentation().getTargetContext(), true);
         DefaultSmsAppHelper.stopBeingDefaultSmsApp();
     }
 
@@ -136,7 +136,7 @@ public class SmsTest {
         assumeTelephony();
         assumeMessaging();
         cleanup();
-        mContext = getInstrumentation().getContext();
+        mContext = getInstrumentation().getTargetContext();
         mContentResolver = mContext.getContentResolver();
         mRoleManager = mContext.getSystemService(RoleManager.class);
         mSmsTestHelper = new SmsTestHelper();
@@ -852,7 +852,7 @@ public class SmsTest {
         try {
             stopBeingDefaultSmsApp();
             CarrierPrivilegeUtils.withCarrierPrivileges(
-                    getContext(),
+                    mContext,
                     SubscriptionManager.getDefaultSubscriptionId(),
                     () -> mSmsOtpTestHelper.assertSmsPresence(inserted, message, true));
         } finally {
@@ -1052,7 +1052,7 @@ public class SmsTest {
         // Hence a Web OTP message should not be visible to a standard app.
         try {
             // Deny this package from being a verified domain owner of TEST_DOMAIN.
-            runShellCommand("pm set-app-links --package " + getContext().getPackageName()
+            runShellCommand("pm set-app-links --package " + mContext.getPackageName()
                     + " 3 " + SmsOtpTestHelper.TEST_DOMAIN);
 
             final String message = mSmsOtpTestHelper.getWebOtpMessage();
@@ -1071,7 +1071,7 @@ public class SmsTest {
         } finally {
             ensureDefaultSmsApp();
             // Reset domain verification status of TEST_DOMAIN for this package.
-            runShellCommand("pm set-app-links --package " + getContext().getPackageName()
+            runShellCommand("pm set-app-links --package " + mContext.getPackageName()
                     + " 0 " + SmsOtpTestHelper.TEST_DOMAIN);
         }
     }
@@ -1084,7 +1084,7 @@ public class SmsTest {
     public void testWebOtpSms_verifiedDomainOwnerCanRead() {
         try {
             // Set this package to be a verified domain owner of TEST_DOMAIN.
-            runShellCommand("pm set-app-links --package " + getContext().getPackageName()
+            runShellCommand("pm set-app-links --package " + mContext.getPackageName()
                     + " 1 " + SmsOtpTestHelper.TEST_DOMAIN);
 
             final String message = mSmsOtpTestHelper.getWebOtpMessage();
@@ -1102,7 +1102,7 @@ public class SmsTest {
         } finally {
             ensureDefaultSmsApp();
             // Reset domain verification status of TEST_DOMAIN for this package.
-            runShellCommand("pm set-app-links --package " + getContext().getPackageName()
+            runShellCommand("pm set-app-links --package " + mContext.getPackageName()
                     + " 0 " + SmsOtpTestHelper.TEST_DOMAIN);
         }
     }
@@ -1136,7 +1136,7 @@ public class SmsTest {
         // This means, a standard app should not be able to view the generic OTP.
         try {
             runShellCommand("am compat enable --no-kill "
-                    + FILTER_GENERIC_OTP_CHANGE_ID + " " + getContext().getPackageName());
+                    + FILTER_GENERIC_OTP_CHANGE_ID + " " + mContext.getPackageName());
             final String message = mSmsOtpTestHelper.getGenericOtpMessage();
             Uri inserted =
                     mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
@@ -1153,7 +1153,35 @@ public class SmsTest {
         } finally {
             ensureDefaultSmsApp();
             runShellCommand("am compat reset --no-kill "
-                    + FILTER_GENERIC_OTP_CHANGE_ID + " " + getContext().getPackageName());
+                    + FILTER_GENERIC_OTP_CHANGE_ID + " " + mContext.getPackageName());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
+    public void testGenericOtpSms_filterGenericOtpDisabled_handlesAppCompatSuccessfully() {
+        // If a standard app does not target SDK 37 or above, the generic OTP protection is not
+        // enabled for that app to ensure app compatibility. Hence, the app should still be able
+        // to see the generic OTP message.
+        try {
+            runShellCommand("am compat disable --no-kill "
+                    + FILTER_GENERIC_OTP_CHANGE_ID + " " + mContext.getPackageName());
+            final String message = mSmsOtpTestHelper.getGenericOtpMessage();
+            Uri inserted =
+                    mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                            TEST_ADDRESS,
+                            message,
+                            System.currentTimeMillis(),
+                            SmsOtpTestHelper.CONTAINS_GENERIC_OTP,
+                            TEST_THREAD_ID_1);
+            stopBeingDefaultSmsApp();
+            mSmsOtpTestHelper.assertSmsPresence(inserted, message, /* canRead */ true);
+        } finally {
+            ensureDefaultSmsApp();
+            runShellCommand("am compat reset --no-kill "
+                    + FILTER_GENERIC_OTP_CHANGE_ID + " " + mContext.getPackageName());
         }
     }
 
@@ -1190,7 +1218,7 @@ public class SmsTest {
         String defaultSmsApp = "";
         try {
             defaultSmsApp = DefaultSmsAppHelper.getDefaultSmsApp(
-                    getInstrumentation().getContext());
+                    getInstrumentation().getTargetContext());
             logd("getDefaultSmsApp: defaultSmsApp=" + defaultSmsApp);
         } catch (Exception ex) {
             loge("Exception for DefaultSmsAppHelper.getDefaultSmsApp, ex=" + ex);
@@ -1203,12 +1231,12 @@ public class SmsTest {
             runShellCommand(
                     "cmd companiondevice associate %s %s --mac-address 00:00:00:00:00:AA",
                     android.os.Process.myUserHandle().getIdentifier(),
-                    getContext().getPackageName());
+                    mContext.getPackageName());
         } else {
             runShellCommand(
                     "cmd companiondevice associate %s %s 00:00:00:00:00:AA",
                     android.os.Process.myUserHandle().getIdentifier(),
-                    getContext().getPackageName());
+                    mContext.getPackageName());
         }
     }
 
@@ -1234,7 +1262,7 @@ public class SmsTest {
                                 packageName,
                                 RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
                                 android.os.Process.myUserHandle(),
-                                getContext().getMainExecutor(),
+                                mContext.getMainExecutor(),
                                 success -> {
                                     assertTrue(
                                             "Failed to set role " + roleName + " to " + packageName,
@@ -1254,7 +1282,7 @@ public class SmsTest {
                                 packageName,
                                 RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
                                 Process.myUserHandle(),
-                                getContext().getMainExecutor(),
+                                mContext.getMainExecutor(),
                                 success -> {
                                     assertTrue(
                                             "Failed to remove role holder "
