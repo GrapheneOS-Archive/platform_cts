@@ -575,7 +575,7 @@ class AImageDecoderTest {
         val list = ArrayList<Any>()
         for (image in opaqueImages) {
             for (scale in scales) {
-                list.add(arrayOf(image, scale))
+                list.add(arrayOf<Any>(image, scale))
             }
         }
         return list

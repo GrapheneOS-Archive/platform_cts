@@ -22,7 +22,7 @@ import android.os.Process
 class SandboxSdkAppOpUserImpl internal constructor(private val mContext: Context) :
     ISandboxSdkAppOpUser.Stub() {
     override fun noteProxyOpWithRootAsProxied(op: String, attributionTag: String?) {
-        mContext.getSystemService<AppOpsManager?>(AppOpsManager::class.java)
+        mContext.getSystemService(AppOpsManager::class.java)
             .noteProxyOp(op, "root", Process.ROOT_UID, attributionTag, null)
     }
 }
