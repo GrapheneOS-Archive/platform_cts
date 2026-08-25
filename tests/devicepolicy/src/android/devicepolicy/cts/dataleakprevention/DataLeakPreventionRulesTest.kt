@@ -172,6 +172,27 @@ class DataLeakPreventionRulesTest {
     )
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = [DataLeakPreventionRulesPolicy::class])
+    fun setDataLeakPreventionRules_printPolicy_setsRules() {
+        try {
+            sDeviceState.dpc().devicePolicyManager().setDataLeakPreventionRules(PRINT_POLICY)
+
+            assertThat(sDeviceState.dpc().devicePolicyManager().dataLeakPreventionRules)
+                .isEqualTo(PRINT_POLICY)
+        } finally {
+            sDeviceState.dpc().devicePolicyManager().setDataLeakPreventionRules(null)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setDataLeakPreventionRules",
+                "android.app.admin.DevicePolicyManager#getDataLeakPreventionRules",
+            ]
+    )
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = [DataLeakPreventionRulesPolicy::class])
     fun setDataLeakPreventionRules_clearsRules() {
         try {
             sDeviceState.dpc().devicePolicyManager().setDataLeakPreventionRules(COMPLEX_POLICY)
@@ -259,6 +280,33 @@ class DataLeakPreventionRulesTest {
         assertThat(rule.ruleId).isEqualTo("rule_portable_storage")
         assertThat(rule.sourceMatcher).isEqualTo(sourceMatcher)
         assertThat(rule.destinationMatcher).isEqualTo(destMatcher)
+        assertThat(rule.transferActionMatcher).isEqualTo(transferMatcher)
+        assertThat(rule.enforcementAction).isEqualTo(enforcement)
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.dataleakprevention.DataLeakPreventionRule.Builder#setTransferActionMatcher"
+            ]
+    )
+    @Postsubmit(reason = "new test")
+    fun buildDataLeakPreventionRule_withPrintTransferAction_buildsCorrectly() {
+        val sourceMatcher: SourceMatcher = AppSourceMatcher(AppMatcher(listOf("com.source")))
+        val transferMatcher =
+            TransferActionMatcher(listOf(TransferAction(TransferAction.ACTION_TYPE_PRINT)))
+        val enforcement =
+            EnforcementAction(EnforcementAction.VERDICT_BLOCKED, /* reportingEnabled= */ true)
+
+        val rule =
+            DataLeakPreventionRule.Builder("rule_print", enforcement)
+                .setSourceMatcher(sourceMatcher)
+                .setTransferActionMatcher(transferMatcher)
+                .build()
+
+        assertThat(rule.ruleId).isEqualTo("rule_print")
+        assertThat(rule.sourceMatcher).isEqualTo(sourceMatcher)
         assertThat(rule.transferActionMatcher).isEqualTo(transferMatcher)
         assertThat(rule.enforcementAction).isEqualTo(enforcement)
     }
@@ -373,6 +421,7 @@ class DataLeakPreventionRulesTest {
         private val EMPTY_POLICY = DataLeakPreventionRules(emptyList())
         private val SHARED_STORAGE_POLICY = createSharedStoragePolicy()
         private val PORTABLE_STORAGE_POLICY = createPortableStoragePolicy()
+        private val PRINT_POLICY = createPrintPolicy()
 
         /**
          * Creates an invalid {@link DataLeakPreventionRule}.
@@ -434,6 +483,21 @@ class DataLeakPreventionRulesTest {
                 DataLeakPreventionRule.Builder(ruleId, enforcement)
                     .setSourceMatcher(sourceMatcher)
                     .setDestinationMatcher(destMatcher)
+                    .setTransferActionMatcher(transferMatcher)
+                    .build()
+            return DataLeakPreventionRules(listOf(rule))
+        }
+
+        private fun createPrintPolicy(): DataLeakPreventionRules {
+            val ruleId = "rule_print"
+            val sourceMatcher: SourceMatcher = AppSourceMatcher(AppMatcher(listOf("com.source")))
+            val transferMatcher =
+                TransferActionMatcher(listOf(TransferAction(TransferAction.ACTION_TYPE_PRINT)))
+            val enforcement =
+                EnforcementAction(EnforcementAction.VERDICT_BLOCKED, /* reportingEnabled= */ true)
+            val rule =
+                DataLeakPreventionRule.Builder(ruleId, enforcement)
+                    .setSourceMatcher(sourceMatcher)
                     .setTransferActionMatcher(transferMatcher)
                     .build()
             return DataLeakPreventionRules(listOf(rule))
@@ -502,7 +566,25 @@ class DataLeakPreventionRulesTest {
                     )
                     .build()
 
-            return DataLeakPreventionRules(listOf(appRule, sharedStorageRule, portableStorageRule))
+            val printRule =
+                DataLeakPreventionRule.Builder(
+                        "rule_print",
+                        EnforcementAction(
+                            EnforcementAction.VERDICT_BLOCKED,
+                            /* reportingEnabled= */ true,
+                        ),
+                    )
+                    .setSourceMatcher(AppSourceMatcher(AppMatcher(listOf("com.source.print"))))
+                    .setTransferActionMatcher(
+                        TransferActionMatcher(
+                            listOf(TransferAction(TransferAction.ACTION_TYPE_PRINT))
+                        )
+                    )
+                    .build()
+
+            return DataLeakPreventionRules(
+                listOf(appRule, sharedStorageRule, portableStorageRule, printRule)
+            )
         }
     }
 }
