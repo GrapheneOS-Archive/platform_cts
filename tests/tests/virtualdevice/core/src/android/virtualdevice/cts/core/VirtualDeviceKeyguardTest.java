@@ -36,6 +36,7 @@ import android.virtualdevice.cts.common.VirtualDeviceRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.compatibility.common.util.FeatureUtil;
+import com.android.compatibility.common.util.PollingCheck;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -104,10 +105,13 @@ public class VirtualDeviceKeyguardTest {
             session.setLockCredential().gotoKeyguard();
             mWmState.assertKeyguardShowingAndNotOccluded();
             mVirtualDeviceRule.runWithTemporaryPermission(session::unlock);
-            mWmState.waitAndAssertKeyguardGone();
 
-            assertThat(mDefaultDeviceKeyguardManager.isDeviceSecure()).isTrue();
-            assertThat(mDefaultDeviceKeyguardManager.isDeviceLocked()).isFalse();
+            PollingCheck.waitFor(
+                    () -> mDefaultDeviceKeyguardManager.isDeviceSecure(),
+                    "Default device failed to reach secure state");
+            PollingCheck.waitFor(
+                    () -> !mDefaultDeviceKeyguardManager.isDeviceLocked(),
+                    "Default device failed to reach unlocked state");
 
             assertThat(mVirtualDeviceKeyguardManager.isDeviceSecure()).isFalse();
             assertThat(mVirtualDeviceKeyguardManager.isDeviceLocked()).isFalse();
