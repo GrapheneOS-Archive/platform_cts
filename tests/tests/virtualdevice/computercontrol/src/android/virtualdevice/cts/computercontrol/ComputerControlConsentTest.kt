@@ -25,7 +25,6 @@ import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import com.android.compatibility.common.util.FeatureUtil
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -33,7 +32,6 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.After
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,18 +54,6 @@ class ComputerControlConsentTest {
 
     @org.junit.Before
     fun setUp() {
-        assumeFalse(
-            "App Interaction UI is not supported on Automotive",
-            FeatureUtil.isAutomotive()
-        )
-        assumeFalse(
-            "App Interaction UI is not supported on TV",
-            FeatureUtil.isTV()
-        )
-        assumeFalse(
-            "App Interaction UI is not supported on Watch",
-            FeatureUtil.isWatch()
-        )
         computerControlRule.waitAndAssertActivityResumed(
             android.content.ComponentName(context, ComputerControlAgentActivity::class.java)
         )
