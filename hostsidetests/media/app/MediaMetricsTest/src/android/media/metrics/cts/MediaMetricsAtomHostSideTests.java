@@ -328,6 +328,7 @@ public class MediaMetricsAtomHostSideTests {
                         .setDrmSessionId(new byte[]{2, 3, 3, 10})
                         .setMetricsBundle(new Bundle())
                         .addExperimentId(123)
+                        .addExperimentId(456)
                         .build();
         s.reportPlaybackMetrics(e);
         resetProperties();

@@ -146,21 +146,6 @@ class AppFunctionManagerV2Test {
         assertThat(mManager).isNotNull()
     }
 
-    // TODO(b/532861163): Remove this once the compatibility grant is started
-    // running. The other execution test will cover the actual behaviour.
-    @Test
-    @RequiresFlagsEnabled(
-        android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
-    )
-    fun propertySupportAppFunctionUserControl_isTrueInManifest() {
-        val property =
-            context.packageManager.getProperty(
-                AppFunctionManager.PROPERTY_SUPPORT_APP_FUNCTION_USER_CONTROL,
-                context.packageName,
-            )
-        assertThat(property.getBoolean()).isTrue()
-    }
-
     @Test
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_failed_uncaughtClientException() = doBlocking {
@@ -311,12 +296,17 @@ class AppFunctionManagerV2Test {
     @Test
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    fun executeAppFunction_otherNonExistingTargetPackage_withPermission() = doBlocking {
+    fun executeAppFunction_otherNonExistingFunction_withPermission() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(TestAllowlistPackage("other.package")),
+            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
-            val request = ExecuteAppFunctionRequest.Builder("other.package", "add").build()
+            val request =
+                ExecuteAppFunctionRequest.Builder(
+                        HelperApp.PACKAGE_NAME,
+                        "non-existing"
+                    )
+                    .build()
 
             val response = mManager.executeAppFunction(request)
 

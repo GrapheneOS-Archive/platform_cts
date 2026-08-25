@@ -27,13 +27,12 @@ import android.app.appfunctions.AppFunctionException
 import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.ExecuteAppFunctionRequest
 import android.app.appfunctions.ExecuteAppFunctionResponse
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsUserControlApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.MultiServicesHelperApp
-import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
+import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
 import android.app.appfunctions.testutils.AppFunctionUtils.runWithInteractionAllowlisted
-import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackage
 import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appsearch.GenericDocument
 import android.content.Context
@@ -52,12 +51,14 @@ import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotTv
 import com.android.bedstead.harrier.annotations.RequireNotWatch
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.UiAutomatorUtils2
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlin.test.Ignore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -87,18 +88,54 @@ class AppInteractionSessionExecutionTest {
         manager = checkNotNull(context.getSystemService(AppFunctionManager::class.java))
         appInteractionManager =
             checkNotNull(context.getSystemService(AppInteractionManager::class.java))
-        appInteractionManager.setAppInteractionFlags(0, CtsApp.PACKAGE_NAME, HelperApp.PACKAGE_NAME)
         appInteractionManager.setAppInteractionFlags(
             0,
-            CtsApp.PACKAGE_NAME,
+            CtsUserControlApp.PACKAGE_NAME,
+            HelperApp.PACKAGE_NAME,
+        )
+        appInteractionManager.setAppInteractionFlags(
+            0,
+            CtsUserControlApp.PACKAGE_NAME,
             DynamicSchemaHelperApp.PACKAGE_NAME,
         )
         appInteractionManager.setAppInteractionFlags(
             0,
-            CtsApp.PACKAGE_NAME,
+            CtsUserControlApp.PACKAGE_NAME,
             MultiServicesHelperApp.PACKAGE_NAME,
         )
     }
+
+    @Test
+    @EnsureHasPermission(Manifest.permission.MANAGE_APP_INTERACTION_ACCESS)
+    @EnsureDoesNotHavePermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun executeSelfAppFunctionWithSession_noConsentAndAllowlistRequired() = doBlocking {
+        val parameters =
+            GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
+                .setPropertyLong("a", 1)
+                .setPropertyLong("b", 2)
+                .build()
+        val request =
+            ExecuteAppFunctionRequest.Builder(
+                    CtsUserControlApp.PACKAGE_NAME,
+                    CtsUserControlApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                )
+                .setParameters(parameters)
+                .build()
+
+        createSession(listOf(CtsUserControlApp.PACKAGE_NAME)).use { session ->
+            val response = manager.executeAppFunction(session, request)
+
+            assertThat(response.exceptionOrNull()).isNull()
+            assertThat(
+                    response
+                        .getOrNull()!!
+                        .resultDocument
+                        .getPropertyLong(ExecuteAppFunctionResponse.PROPERTY_RETURN_VALUE)
+                )
+                .isEqualTo(3)
+        }
+    }
+
 
     @Test
     @EnsureHasPermission(
@@ -107,12 +144,12 @@ class AppInteractionSessionExecutionTest {
     )
     fun executeAppFunction_allowlistedAndUserConsent_success() = doBlocking {
         runWithInteractionAllowlisted(
-            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+            agentPackage = CtsUserControlApp.TEST_ALLOWLIST_PACKAGE,
             appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             appInteractionManager.setAppInteractionFlags(
                 ACCESS_FLAG_USER_GRANTED,
-                CtsApp.PACKAGE_NAME,
+                CtsUserControlApp.PACKAGE_NAME,
                 HelperApp.PACKAGE_NAME,
             )
             try {
@@ -144,7 +181,7 @@ class AppInteractionSessionExecutionTest {
             } finally {
                 appInteractionManager.setAppInteractionFlags(
                     0,
-                    CtsApp.PACKAGE_NAME,
+                    CtsUserControlApp.PACKAGE_NAME,
                     HelperApp.PACKAGE_NAME,
                 )
             }
@@ -158,12 +195,12 @@ class AppInteractionSessionExecutionTest {
     )
     fun executeAppFunction_allowlistedUserOriginallyAllowedAndThenDenied_fail() = doBlocking {
         runWithInteractionAllowlisted(
-            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+            agentPackage = CtsUserControlApp.TEST_ALLOWLIST_PACKAGE,
             appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             appInteractionManager.setAppInteractionFlags(
                 ACCESS_FLAG_USER_GRANTED,
-                CtsApp.PACKAGE_NAME,
+                CtsUserControlApp.PACKAGE_NAME,
                 HelperApp.PACKAGE_NAME,
             )
             try {
@@ -172,7 +209,7 @@ class AppInteractionSessionExecutionTest {
                     // denied the access.
                     appInteractionManager.setAppInteractionFlags(
                         ACCESS_FLAG_UNREQUESTABLE,
-                        CtsApp.PACKAGE_NAME,
+                        CtsUserControlApp.PACKAGE_NAME,
                         HelperApp.PACKAGE_NAME,
                     )
                     val parameters =
@@ -197,7 +234,7 @@ class AppInteractionSessionExecutionTest {
             } finally {
                 appInteractionManager.setAppInteractionFlags(
                     0,
-                    CtsApp.PACKAGE_NAME,
+                    CtsUserControlApp.PACKAGE_NAME,
                     HelperApp.PACKAGE_NAME,
                 )
             }
@@ -214,7 +251,7 @@ class AppInteractionSessionExecutionTest {
     )
     fun executeAppFunction_allowThisTime_success() = doBlocking {
         runWithInteractionAllowlisted(
-            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+            agentPackage = CtsUserControlApp.TEST_ALLOWLIST_PACKAGE,
             appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             appInteractionManager
@@ -257,7 +294,7 @@ class AppInteractionSessionExecutionTest {
     )
     fun executeAppFunction_allowThisTimeOnlyApplyToCurrentSession() = doBlocking {
         runWithInteractionAllowlisted(
-            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+            agentPackage = CtsUserControlApp.TEST_ALLOWLIST_PACKAGE,
             appPackages =
                 listOf(
                     HelperApp.TEST_ALLOWLIST_PACKAGE,
@@ -307,7 +344,7 @@ class AppInteractionSessionExecutionTest {
     )
     fun executeAppFunction_updateSessionToAllowThisTime_success() = doBlocking {
         runWithInteractionAllowlisted(
-            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+            agentPackage = CtsUserControlApp.TEST_ALLOWLIST_PACKAGE,
             appPackages =
                 listOf(
                     HelperApp.TEST_ALLOWLIST_PACKAGE,
@@ -316,7 +353,7 @@ class AppInteractionSessionExecutionTest {
         ) {
             appInteractionManager.setAppInteractionFlags(
                 ACCESS_FLAG_USER_GRANTED,
-                CtsApp.PACKAGE_NAME,
+                CtsUserControlApp.PACKAGE_NAME,
                 DynamicSchemaHelperApp.PACKAGE_NAME,
             )
             try {
@@ -349,7 +386,7 @@ class AppInteractionSessionExecutionTest {
             } finally {
                 appInteractionManager.setAppInteractionFlags(
                     0,
-                    CtsApp.PACKAGE_NAME,
+                    CtsUserControlApp.PACKAGE_NAME,
                     MultiServicesHelperApp.PACKAGE_NAME,
                 )
             }
@@ -365,14 +402,8 @@ class AppInteractionSessionExecutionTest {
         Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
     )
     fun executeAppFunction_updateSessionToAllowThisTimeOnlyApplyToCurrentSession() = doBlocking {
-        installPackage(
-            MultiServicesHelperApp.APK_PATH,
-            MultiServicesHelperApp.PACKAGE_NAME,
-            context,
-            checkIndexation = true,
-        )
         runWithInteractionAllowlisted(
-            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+            agentPackage = CtsUserControlApp.TEST_ALLOWLIST_PACKAGE,
             appPackages =
                 listOf(
                     HelperApp.TEST_ALLOWLIST_PACKAGE,
@@ -382,7 +413,7 @@ class AppInteractionSessionExecutionTest {
         ) {
             appInteractionManager.setAppInteractionFlags(
                 ACCESS_FLAG_USER_GRANTED,
-                CtsApp.PACKAGE_NAME,
+                CtsUserControlApp.PACKAGE_NAME,
                 DynamicSchemaHelperApp.PACKAGE_NAME,
             )
             val helperAppSession = createSession(listOf(DynamicSchemaHelperApp.PACKAGE_NAME))
@@ -415,12 +446,11 @@ class AppInteractionSessionExecutionTest {
             } finally {
                 appInteractionManager.setAppInteractionFlags(
                     0,
-                    CtsApp.PACKAGE_NAME,
+                    CtsUserControlApp.PACKAGE_NAME,
                     DynamicSchemaHelperApp.PACKAGE_NAME,
                 )
                 helperAppSession.close()
                 multiServicesHelperAppSession.close()
-                uninstallPackage(MultiServicesHelperApp.PACKAGE_NAME, context, true)
             }
         }
     }

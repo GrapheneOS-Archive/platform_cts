@@ -136,6 +136,9 @@ public final class EnableUnderstanderRule implements TestRule {
                                                     SystemUtil.runShellCommand(
                                                             "cmd personal_context"
                                                                     + " set-enable-understander "
+                                                                    + "--user "
+                                                                    + context.getUserId()
+                                                                    + " "
                                                                     + mComponentName
                                                                             .flattenToString()
                                                                     + " "
@@ -154,7 +157,10 @@ public final class EnableUnderstanderRule implements TestRule {
                                                     } finally {
                                                         SystemUtil.runShellCommand(
                                                                 "cmd personal_context"
-                                                                    + " set-enable-understander "
+                                                                        + " set-enable-understander"
+                                                                        + " --user "
+                                                                        + context.getUserId()
+                                                                        + " "
                                                                         + mComponentName
                                                                                 .flattenToString()
                                                                         + " "

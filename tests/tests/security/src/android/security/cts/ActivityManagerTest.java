@@ -37,9 +37,6 @@ import android.os.Process;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.platform.test.annotations.AsbSecurityTest;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.view.SurfaceControl;
 import android.window.IRemoteTransitionFinishedCallback;
@@ -72,9 +69,6 @@ import java.util.concurrent.Callable;
 @RunWith(BedsteadJUnit4.class)
 public class ActivityManagerTest extends StsExtraBusinessLogicTestCase {
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private boolean canSupportSecondaryUsers() {
         String output = ShellUtils.runShellCommand(
@@ -401,7 +395,6 @@ public class ActivityManagerTest extends StsExtraBusinessLogicTestCase {
     }
 
     @AsbSecurityTest(cveBugId = 308138385)
-    @RequiresFlagsEnabled(com.android.server.am.Flags.FLAG_SERVICE_CHECK_CALLING_PKG)
     @Test
     public void testActivityManager_startService_rejectIfCallerUidNotEqualsPackageUid()
             throws Exception {
@@ -455,7 +448,6 @@ public class ActivityManagerTest extends StsExtraBusinessLogicTestCase {
     }
 
     @AsbSecurityTest(cveBugId = 308138385)
-    @RequiresFlagsEnabled(com.android.server.am.Flags.FLAG_SERVICE_CHECK_CALLING_PKG)
     @Test
     public void testActivityManager_bindService_rejectIfCallerUidNotEqualsPackageUid()
             throws Exception {
@@ -511,7 +503,6 @@ public class ActivityManagerTest extends StsExtraBusinessLogicTestCase {
     }
 
     @AsbSecurityTest(cveBugId = 308138385)
-    @RequiresFlagsEnabled(com.android.server.am.Flags.FLAG_SERVICE_CHECK_CALLING_PKG)
     @Test
     public void testActivityManager_peekService_rejectIfCallerUidNotEqualsPackageUid()
             throws Exception {

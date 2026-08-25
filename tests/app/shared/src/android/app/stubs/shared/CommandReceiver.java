@@ -587,21 +587,9 @@ public class CommandReceiver extends BroadcastReceiver {
                             null,
                             android.os.Process.myUserHandle().getIdentifier());
         } catch (SecurityException e) {
-            if (!com.android.server.am.Flags.serviceCheckCallingPkg()) {
-                // This is not expected when the flag is disabled
-                throw e;
-            }
             Log.d(TAG, "startForegroundService gets a SecurityException", e);
         } catch (ForegroundServiceStartNotAllowedException e) {
-            if (com.android.server.am.Flags.serviceCheckCallingPkg()) {
-                // This is not expected when the flag is enabled
-                throw e;
-            }
-            Log.d(
-                    TAG,
-                    "startForegroundService gets an "
-                            + " ForegroundServiceStartNotAllowedException",
-                    e);
+            throw e;
         } catch (LinkageError e) {
             // IActivityManager.startService() is a hidden API, access hidden API could get
             // LinkageError, consider the test as pass if we get LinkageError.

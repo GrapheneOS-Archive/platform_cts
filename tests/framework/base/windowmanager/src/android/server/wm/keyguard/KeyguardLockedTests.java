@@ -211,6 +211,9 @@ public class KeyguardLockedTests extends KeyguardTestBase {
         mKeyguardManager.addDeviceLockedStateListener(mContext.getMainExecutor(), listener);
         try {
             mLockScreenSession.setLockCredential().gotoKeyguard();
+            PollingCheck.waitFor(
+                    () -> mKeyguardManager.isKeyguardLocked() && mKeyguardManager.isDeviceLocked(),
+                    "keyguard and device locked states must be true after gotoKeyguard");
             assertTrue(mKeyguardManager.isKeyguardLocked());
             assertTrue(mKeyguardManager.isDeviceLocked());
             assertTrue(mKeyguardManager.isDeviceSecure());
@@ -222,8 +225,10 @@ public class KeyguardLockedTests extends KeyguardTestBase {
 
             mWmState.waitAndAssertKeyguardGone();
             PollingCheck.waitFor(
-                    () -> !mKeyguardManager.isKeyguardLocked(),
-                    "keyguard locked state must pass to listener");
+                    () ->
+                            !mKeyguardManager.isKeyguardLocked()
+                                    && !mKeyguardManager.isDeviceLocked(),
+                    "keyguard and device locked states must pass to listener");
             assertFalse(mKeyguardManager.isDeviceLocked());
             verify(listener, times(1)).onDeviceLockedStateChanged(false);
         } finally {

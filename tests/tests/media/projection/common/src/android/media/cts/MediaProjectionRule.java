@@ -188,7 +188,9 @@ public class MediaProjectionRule implements TestRule {
 
     private ActivityScenario<android.media.cts.MediaProjectionActivity> launchConsentActivity(
             Intent intent) {
-        return ActivityScenario.launch(intent);
+        ActivityOptions options = ActivityOptions.makeBasic();
+        options.setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+        return ActivityScenario.launch(intent, options.toBundle());
     }
 
     /** Start a MediaProjection session. */

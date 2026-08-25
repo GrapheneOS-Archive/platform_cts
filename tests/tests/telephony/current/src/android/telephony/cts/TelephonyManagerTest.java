@@ -67,6 +67,7 @@ import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.DropBoxManager;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.OutcomeReceiver;
@@ -76,6 +77,7 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserManager;
+import android.platform.test.annotations.AsbSecurityTest;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -189,6 +191,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -8214,5 +8217,179 @@ public class TelephonyManagerTest {
                     spoofedTelephonyManager.getCarrierRestrictionStatus(
                             getContext().getMainExecutor(), Value -> {});
                 });
+    }
+
+    private static final String CALL_FORWARDING_ACTIVATION_USSD = "*21*1234567890#";
+    private static final String CALL_FORWARDING_INTERROGATION_USSD = "*#21#";
+
+    private static class TestUssdCallback extends TelephonyManager.UssdResponseCallback {
+        private final CompletableFuture<String> mResponseFuture = new CompletableFuture<>();
+        private final CompletableFuture<Integer> mFailureCodeFuture = new CompletableFuture<>();
+
+        @Override
+        public void onReceiveUssdResponse(
+                TelephonyManager tm, String request, CharSequence response) {
+            mResponseFuture.complete(response != null ? response.toString() : "");
+        }
+
+        @Override
+        public void onReceiveUssdResponseFailed(
+                TelephonyManager tm, String request, int failureCode) {
+            mFailureCodeFuture.complete(failureCode);
+        }
+
+        /**
+         * Asserts that the USSD request was blocked by the platform security check with
+         * {@link TelephonyManager#USSD_ERROR_NOT_ALLOWED}.
+         *
+         * <p>Using {@link CompletableFuture#anyOf} ensures that if a response is unexpectedly
+         * received, the test fails immediately without waiting for a 5-second timeout.
+         */
+        void assertNotAllowed() throws Exception {
+            CompletableFuture.anyOf(mResponseFuture, mFailureCodeFuture)
+                    .get(TIMEOUT, TimeUnit.MILLISECONDS);
+            assertTrue(
+                    "Expected USSD request to be restricted, but received response: "
+                            + mResponseFuture.getNow(null),
+                    mFailureCodeFuture.isDone());
+            assertEquals(TelephonyManager.USSD_ERROR_NOT_ALLOWED, (int) mFailureCodeFuture.get());
+        }
+
+        /**
+         * Asserts that the USSD request bypassed the platform security check.
+         *
+         * <p>If the request were restricted by the framework, {@link #mFailureCodeFuture} would
+         * complete almost immediately (< 100ms) with {@link TelephonyManager#USSD_ERROR_NOT_ALLOWED}.
+         *
+         * <p>When unrestricted, the request is passed down to the radio/modem layer. In test
+         * environments (e.g. without a live carrier network, or where over-the-air supplementary
+         * services take longer than {@link #TIMEOUT}), the callback may complete with a valid
+         * response, fail downstream with a non-security failure like {@link
+         * TelephonyManager#USSD_ERROR_SERVICE_UNAVAIL}, or time out. All of these non-restriction
+         * outcomes represent a pass.
+         */
+        void assertNotRestricted() throws Exception {
+            try {
+                CompletableFuture.anyOf(mResponseFuture, mFailureCodeFuture)
+                        .get(TIMEOUT, TimeUnit.MILLISECONDS);
+                if (mFailureCodeFuture.isDone()) {
+                    assertNotEquals(
+                            "USSD request should bypass the restriction",
+                            TelephonyManager.USSD_ERROR_NOT_ALLOWED,
+                            (int) mFailureCodeFuture.get());
+                }
+            } catch (TimeoutException ignored) {
+                // Request successfully bypassed framework restriction and was handed off to radio.
+            }
+        }
+    }
+
+    private TestUssdCallback sendUssdRequestAsync(String request) {
+        TestUssdCallback callback = new TestUssdCallback();
+        mTelephonyManager.sendUssdRequest(request, callback, new Handler(Looper.getMainLooper()));
+        return callback;
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 511197409L)
+    @ApiTest(apis = "android.telephony.TelephonyManager#sendUssdRequest")
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_SEND_USSD_REQUEST)
+    public void sendUssdRequest_callForwarding_unprivileged_shouldBeRestricted() throws Exception {
+        sendUssdRequestAsync(CALL_FORWARDING_ACTIVATION_USSD).assertNotAllowed();
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 511197409L)
+    @ApiTest(apis = "android.telephony.TelephonyManager#sendUssdRequest")
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_SEND_USSD_REQUEST)
+    public void sendUssdRequest_callForwarding_interrogation_unprivileged_shouldNotBeRestricted()
+            throws Exception {
+        sendUssdRequestAsync(CALL_FORWARDING_INTERROGATION_USSD).assertNotRestricted();
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 511197409L)
+    @ApiTest(apis = "android.telephony.TelephonyManager#sendUssdRequest")
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_SEND_USSD_REQUEST)
+    public void sendUssdRequest_callForwarding_withCarrierPrivileges_shouldNotBeRestricted()
+            throws Exception {
+        CarrierPrivilegeUtils.withCarrierPrivileges(
+                getContext(),
+                mTelephonyManager.getSubscriptionId(),
+                () -> sendUssdRequestAsync(CALL_FORWARDING_ACTIVATION_USSD).assertNotRestricted());
+    }
+
+    private void setBypassingRoleQualification(boolean bypass) {
+        RoleManager roleManager = getContext().getSystemService(RoleManager.class);
+        runWithShellPermissionIdentity(
+                () -> roleManager.setBypassingRoleQualification(bypass),
+                Manifest.permission.BYPASS_ROLE_QUALIFICATION);
+    }
+
+    private void addRoleHolder(String roleName, String packageName) throws Exception {
+        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        RoleManager roleManager = getContext().getSystemService(RoleManager.class);
+        runWithShellPermissionIdentity(
+                () -> roleManager.addRoleHolderAsUser(
+                        roleName,
+                        packageName,
+                        RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
+                        Process.myUserHandle(),
+                        getContext().getMainExecutor(),
+                        future::complete),
+                Manifest.permission.MANAGE_ROLE_HOLDERS);
+        assertTrue("Failed to add role holder: " + roleName,
+                future.get(TIMEOUT, TimeUnit.MILLISECONDS));
+    }
+
+    private void removeRoleHolder(String roleName, String packageName) throws Exception {
+        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        RoleManager roleManager = getContext().getSystemService(RoleManager.class);
+        runWithShellPermissionIdentity(
+                () -> roleManager.removeRoleHolderAsUser(
+                        roleName,
+                        packageName,
+                        RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
+                        Process.myUserHandle(),
+                        getContext().getMainExecutor(),
+                        future::complete),
+                Manifest.permission.MANAGE_ROLE_HOLDERS);
+        assertTrue("Failed to remove role holder: " + roleName,
+                future.get(TIMEOUT, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 511197409L)
+    @ApiTest(apis = "android.telephony.TelephonyManager#sendUssdRequest")
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_SEND_USSD_REQUEST)
+    public void sendUssdRequest_callForwarding_withCallScreeningRole_shouldNotBeRestricted()
+            throws Exception {
+        String packageName = getContext().getPackageName();
+        try {
+            addRoleHolder(RoleManager.ROLE_CALL_SCREENING, packageName);
+            sendUssdRequestAsync(CALL_FORWARDING_ACTIVATION_USSD).assertNotRestricted();
+        } finally {
+            removeRoleHolder(RoleManager.ROLE_CALL_SCREENING, packageName);
+        }
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 511197409L)
+    @ApiTest(apis = "android.telephony.TelephonyManager#sendUssdRequest")
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_SEND_USSD_REQUEST)
+    public void sendUssdRequest_callForwarding_withDevicePolicyManagementRole_shouldNotBeRestricted()
+            throws Exception {
+        String packageName = getContext().getPackageName();
+        try {
+            setBypassingRoleQualification(true);
+            try {
+                addRoleHolder(RoleManager.ROLE_DEVICE_POLICY_MANAGEMENT, packageName);
+                sendUssdRequestAsync(CALL_FORWARDING_ACTIVATION_USSD).assertNotRestricted();
+            } finally {
+                removeRoleHolder(RoleManager.ROLE_DEVICE_POLICY_MANAGEMENT, packageName);
+            }
+        } finally {
+            setBypassingRoleQualification(false);
+        }
     }
 }
