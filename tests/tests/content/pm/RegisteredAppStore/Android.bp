@@ -39,6 +39,7 @@ android_test {
     ],
     srcs: ["src/**/*.java"],
     data: [
+        ":CtsArchiveTestApp",
         ":CtsInstallerCujTestRegisteredAppStoreApp",
         ":CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp",
         ":CtsInstallerCujTestRegisteredAppStoreLowTargetSdkApp",

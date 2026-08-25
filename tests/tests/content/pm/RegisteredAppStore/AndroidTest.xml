@@ -36,6 +36,7 @@
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">
+        <option name="push-file" key="CtsArchiveTestApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsArchiveTestApp.apk" />
         <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreApp.apk" />
         <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk" />
         <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreLowTargetSdkApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreLowTargetSdkApp.apk" />
