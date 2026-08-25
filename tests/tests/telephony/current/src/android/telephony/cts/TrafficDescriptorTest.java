@@ -23,18 +23,12 @@ import static org.junit.Assert.assertThrows;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Parcel;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.data.TrafficDescriptor;
 import android.telephony.data.TrafficDescriptor.OsAppId;
 
 import androidx.test.InstrumentationRegistry;
 
-import com.android.internal.telephony.flags.Flags;
-
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 
 public class TrafficDescriptorTest {
@@ -66,9 +60,6 @@ public class TrafficDescriptorTest {
         73, 67, 65, 84, 73, 79, 78, 83
     };
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     private PackageManager mPackageManager;
 
     @Before
@@ -97,7 +88,6 @@ public class TrafficDescriptorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     public void testBuilderAndGetters_flagEnabled() {
         TrafficDescriptor td =
                 new TrafficDescriptor.Builder()
@@ -267,7 +257,6 @@ public class TrafficDescriptorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     public void testConnectionCapability_flagEnabled() {
         TrafficDescriptor td =
                 new TrafficDescriptor.Builder()
@@ -278,7 +267,6 @@ public class TrafficDescriptorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     public void testParcel_withConnectionCapability_flagEnabled() {
         TrafficDescriptor td =
                 new TrafficDescriptor.Builder()
@@ -295,7 +283,6 @@ public class TrafficDescriptorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     public void testEquals_withConnectionCapability_flagEnabled() {
         TrafficDescriptor td1 =
                 new TrafficDescriptor.Builder()
@@ -316,7 +303,6 @@ public class TrafficDescriptorTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     public void testBuilder_throwsExceptionWhenEmpty_flagEnabled() {
         assertThrows(IllegalArgumentException.class, () -> new TrafficDescriptor.Builder().build());
     }
