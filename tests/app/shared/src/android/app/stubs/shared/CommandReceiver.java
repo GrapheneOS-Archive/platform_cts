@@ -587,6 +587,12 @@ public class CommandReceiver extends BroadcastReceiver {
                             null,
                             android.os.Process.myUserHandle().getIdentifier());
         } catch (SecurityException e) {
+            if (e.getMessage() == null || !e.getMessage().contains("does not belong to uid")) {
+                // Ensure the SecurityException was thrown specifically because the system
+                // detected the spoofed package name. Rethrow any unrelated SecurityExceptions
+                // to prevent the test from passing as a false positive.
+                throw e;
+            }
             Log.d(TAG, "startForegroundService gets a SecurityException", e);
         } catch (ForegroundServiceStartNotAllowedException e) {
             throw e;
