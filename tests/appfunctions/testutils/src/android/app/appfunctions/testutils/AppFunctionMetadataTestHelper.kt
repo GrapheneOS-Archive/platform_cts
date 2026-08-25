@@ -548,6 +548,16 @@ class AppFunctionMetadataTestHelper {
         }
     }
 
+    object CtsUserControlApp {
+        const val PACKAGE_NAME = "android.app.appfunctions.cts.usercontrol"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
+
+        object FunctionNames {
+            val ADD_ASYNC = AppFunctionName(PACKAGE_NAME, "addAsync")
+        }
+    }
+
     object UpdatableHelperApp {
         const val PACKAGE_NAME: String = "com.android.cts.appsearch.indexertestapp.a"
         const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
