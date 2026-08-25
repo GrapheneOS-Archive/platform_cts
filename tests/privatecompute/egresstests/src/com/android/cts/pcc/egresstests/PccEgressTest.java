@@ -22,6 +22,7 @@ import static android.app.privatecompute.PccEgressException.ERROR_UNKNOWN;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
@@ -48,6 +49,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.PersonalContextManager;
 
+import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -59,12 +61,15 @@ import com.android.cts.pcc.egresstests.app.IEgressTriggerService;
 import com.android.cts.pcc.egresstests.shared.EgressTestConstants;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -124,6 +129,8 @@ public class PccEgressTest {
         SystemUtil.runShellCommand(
                 "settings put secure personal_context_enabled_understander_components "
                         + MOCK_UNDERSTANDER_COMPONENT.flattenToString());
+        SystemUtil.runShellCommand(
+                "settings put secure --user " + userId + " personal_context_enabled 1");
         PersonalContextManager pcm = mContext.getSystemService(PersonalContextManager.class);
         if (pcm != null) {
             SystemUtil.runWithShellPermissionIdentity(
@@ -150,6 +157,9 @@ public class PccEgressTest {
     @After
     public void tearDown() throws Exception {
         try {
+            int userId = mContext.getUserId();
+            SystemUtil.runShellCommand(
+                    "settings delete secure --user " + userId + " personal_context_enabled");
             SystemUtil.runShellCommand("cmd on_device_intelligence set-temporary-services");
             // Clean up whitelists
             SystemUtil.runShellCommand(
@@ -907,7 +917,7 @@ public class PccEgressTest {
         setAssistantRoleHolder(HELPER_APP_PACKAGE);
 
         final ServiceConnection[] connection = new ServiceConnection[1];
-        String sessionId = null;
+        List<String> sessionIds = null;
         try {
             final IEgressTriggerService triggerService = bindToHelperService(connection);
 
@@ -915,9 +925,12 @@ public class PccEgressTest {
             final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
             int rateLimitHitCount = 0;
+            sessionIds = setupMultipleEgressValidationSessions(120);
+            assertNotNull("Failed to set up sessions: sessionIds is null", sessionIds);
+            assertEquals("Expected 120 session IDs", 120, sessionIds.size());
             // Send 120 requests (Limit: 100, with a reliability buffer of 20)
             for (int i = 0; i < 120; i++) {
-                sessionId = setupEgressValidationSession();
+                String sessionId = sessionIds.get(i);
                 triggerEgressFlowSync(
                         triggerService,
                         "query_" + i,
@@ -925,9 +938,6 @@ public class PccEgressTest {
                         sessionId,
                         responseRef,
                         errorRef);
-
-                endEgressValidationSession(sessionId);
-                sessionId = null;
 
                 if (errorRef.get() != null) {
                     int statusCode = errorRef.get().getStatusCode();
@@ -953,7 +963,7 @@ public class PccEgressTest {
                     "Rate limit was not hit. Target limit: 100, hits logged: " + rateLimitHitCount,
                     rateLimitHitCount > 0);
         } finally {
-            cleanupEgressValidationSession(sessionId);
+            cleanupMultipleEgressValidationSessions(sessionIds);
             if (connection[0] != null) {
                 mContext.unbindService(connection[0]);
             }
@@ -1356,6 +1366,131 @@ public class PccEgressTest {
                 });
     }
 
+    @Test
+    public void testEgressReminderNotificationIsRendered() throws Exception {
+        Assume.assumeNotNull(
+                "PersonalContextManager is required for reminder tests",
+                mContext.getSystemService(PersonalContextManager.class));
+        int userId = mContext.getUserId();
+        SystemUtil.runShellCommand(
+                "cmd pcc_sandbox trigger-egress-reminder \""
+                        + EgressTestConstants.FEATURE_PROACTIVE_ASSISTANCE
+                        + "\" "
+                        + userId);
+
+        assertEgressReminderNotificationRendered();
+    }
+
+    @Test
+    public void testEgressReminder_updatesDatabaseAndEvaluates() throws Exception {
+        Assume.assumeNotNull(
+                "PersonalContextManager is required for reminder tests",
+                mContext.getSystemService(PersonalContextManager.class));
+        int userId = mContext.getUserId();
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+
+        SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-reminder-state " + userId);
+        assertNull("Reminder state should be null after clear", getEgressReminderState(userId));
+
+        triggerAssistantEgress();
+
+        EgressTestReminderState state = getEgressReminderState(userId);
+        assertNotNull("Reminder state should not be null after egress", state);
+        assertEquals(userId, state.mUserId);
+        assertTrue(state.mEnabled);
+        assertFalse(state.mPending);
+        long nowDiff = System.currentTimeMillis() - state.mLastEgress;
+        assertTrue(
+                "Egress timestamp should be recent. Diff: " + nowDiff + " ms",
+                Math.abs(nowDiff) < 30000);
+
+        simulateExpiredReminderAndEvaluate(userId);
+        waitUntilReminderPending(userId);
+
+        SystemUtil.runShellCommand(
+                "am broadcast -a android.intent.action.USER_PRESENT -f 0x10000000 --user "
+                        + userId);
+
+        assertEgressReminderNotificationRendered();
+    }
+
+    private void triggerAssistantEgress() throws Exception {
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        String sessionId = null;
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "test_query_CTS_db_1";
+            final String queryString = "what is the time";
+            sessionId = setupEgressValidationSession();
+
+            final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>();
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>();
+            triggerEgressFlowSync(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef);
+            assertNotNull("Egress flow response should not be null", responseRef.get());
+            assertNull("Egress flow should not encounter error", errorRef.get());
+        } finally {
+            cleanupEgressValidationSession(sessionId);
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    private void simulateExpiredReminderAndEvaluate(int userId) {
+        long now = System.currentTimeMillis();
+        long sixMonthsAgo = now - TimeUnit.DAYS.toMillis(185);
+        String forgeCmd =
+                "cmd pcc_sandbox set-egress-reminder-timestamps \""
+                        + EgressTestConstants.FEATURE_PROACTIVE_ASSISTANCE
+                        + "\" "
+                        + sixMonthsAgo
+                        + " "
+                        + now
+                        + " "
+                        + userId;
+        SystemUtil.runShellCommand(forgeCmd);
+        SystemUtil.runShellCommand("cmd pcc_sandbox run-reminder-evaluation");
+    }
+
+    private void waitUntilReminderPending(int userId) {
+        PollingCheck.waitFor(
+                10000L * getHwTimeoutMultiplier(),
+                () -> {
+                    EgressTestReminderState s = getEgressReminderState(userId);
+                    return s != null && s.mUserId == userId && s.mPending;
+                });
+    }
+
+    @Nullable
+    private EgressTestReminderState getEgressReminderState(int userId) {
+        String stateOutput =
+                SystemUtil.runShellCommand(
+                                "cmd pcc_sandbox get-egress-reminder-state \""
+                                        + EgressTestConstants.FEATURE_PROACTIVE_ASSISTANCE
+                                        + "\" "
+                                        + userId)
+                        .trim();
+        return EgressTestReminderState.parse(stateOutput);
+    }
+
+    private void assertEgressReminderNotificationRendered() {
+        assertEgressReminderNotificationRendered(EgressTestConstants.FEATURE_PROACTIVE_ASSISTANCE);
+    }
+
+    private void assertEgressReminderNotificationRendered(String featureName) {
+        long timeoutMs = 20000L * getHwTimeoutMultiplier();
+        int expectedId = EgressTestConstants.getNotificationId(featureName);
+        PollingCheck.waitFor(
+                timeoutMs,
+                () -> {
+                    String dumpsysOutput = SystemUtil.runShellCommand("dumpsys notification");
+                    return dumpsysOutput.contains(
+                                    "tag=" + EgressTestConstants.EGRESS_REMINDER_NOTIFICATION_TAG)
+                            && dumpsysOutput.contains("id=" + expectedId);
+                });
+    }
+
     private String setupEgressValidationSession() throws Exception {
         final int userId = mContext.getUserId();
         String output =
@@ -1382,6 +1517,70 @@ public class PccEgressTest {
             } catch (Exception ignored) {
                 // Suppress exceptions during cleanup to avoid masking original test failures.
             }
+        }
+    }
+
+    private List<String> setupMultipleEgressValidationSessions(int count) throws Exception {
+        final int userId = mContext.getUserId();
+        String output =
+                SystemUtil.runShellCommand(
+                                "cmd pcc_sandbox setup-egress-validation-session "
+                                        + userId
+                                        + " "
+                                        + count)
+                        .trim();
+        if (output.isEmpty()) {
+            throw new IllegalStateException("Failed to create test sessions");
+        }
+        return Arrays.asList(output.split("\n"));
+    }
+
+    private void endMultipleEgressValidationSessions(List<String> sessionIds) throws Exception {
+        final int userId = mContext.getUserId();
+        String joinedIds = String.join(",", sessionIds);
+        SystemUtil.runShellCommand(
+                "cmd pcc_sandbox end-egress-validation-session " + joinedIds + " " + userId);
+    }
+
+    @SuppressWarnings("EmptyCatch")
+    private void cleanupMultipleEgressValidationSessions(List<String> sessionIds) {
+        if (sessionIds != null && !sessionIds.isEmpty()) {
+            try {
+                endMultipleEgressValidationSessions(sessionIds);
+            } catch (Exception ignored) {
+                // Suppress exceptions during cleanup to avoid masking original test failures.
+            }
+        }
+    }
+
+    private static class EgressTestReminderState {
+        int mUserId;
+        boolean mEnabled;
+        boolean mPending;
+        long mLastEgress;
+
+        static EgressTestReminderState parse(String output) {
+            if (output == null
+                    || output.trim().equals("ReminderState: null")
+                    || !output.contains("ReminderState:")) {
+                return null;
+            }
+            EgressTestReminderState state = new EgressTestReminderState();
+            String data = output.replace("ReminderState:", "").trim();
+            String[] parts = data.split(", ");
+            for (String part : parts) {
+                String[] kv = part.split("=");
+                if (kv.length != 2) continue;
+                String key = kv[0].trim();
+                String val = kv[1].trim();
+                switch (key) {
+                    case "userId" -> state.mUserId = Integer.parseInt(val);
+                    case "enabled" -> state.mEnabled = Boolean.parseBoolean(val);
+                    case "pending" -> state.mPending = Boolean.parseBoolean(val);
+                    case "lastEgress" -> state.mLastEgress = Long.parseLong(val);
+                }
+            }
+            return state;
         }
     }
 }
