@@ -97,9 +97,11 @@ public class DisplayLutsTest extends StsExtraBusinessLogicTestCase {
 
     @After
     public void tearDown() throws Exception {
-        mInstrumentation
-                .getUiAutomation()
-                .executeShellCommand("settings delete global hidden_api_policy");
+        if (mInstrumentation != null) {
+            mInstrumentation
+                    .getUiAutomation()
+                    .executeShellCommand("settings delete global hidden_api_policy");
+        }
         if (mActivity != null) {
             mActivity.finish();
         }
