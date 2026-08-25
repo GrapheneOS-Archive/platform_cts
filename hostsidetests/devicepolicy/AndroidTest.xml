@@ -37,6 +37,12 @@
         <option name="push" value="current.api.gz->/data/local/tmp/device-policy-test/current.api.gz" />
     </target_preparer>
 
+    <!-- Clean up RemoteDPC to prevent test state leakage (b/542625740) -->
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="teardown-command" value="dpm remove-active-admin com.android.cts.RemoteDPC/com.android.bedstead.testapp.BaseTestAppDeviceAdminReceiver" />
+        <option name="teardown-command" value="pm uninstall com.android.cts.RemoteDPC" />
+    </target_preparer>
+
     <target_preparer class="com.android.cts.devicepolicy.user.DevicePolicyUsersPreparer" />
 
     <test class="com.android.compatibility.common.tradefed.testtype.JarHostTest" >

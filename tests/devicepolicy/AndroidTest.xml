@@ -63,4 +63,10 @@
         <option name="delay-after-commands" value="2000" />
         <option name="teardown-command" value="cmd stats logging-control 1" />
     </target_preparer>
+
+    <!-- Clean up RemoteDPC to prevent test state leakage (b/542625740) -->
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="teardown-command" value="dpm remove-active-admin com.android.cts.RemoteDPC/com.android.bedstead.testapp.BaseTestAppDeviceAdminReceiver" />
+        <option name="teardown-command" value="pm uninstall com.android.cts.RemoteDPC" />
+    </target_preparer>
 </configuration>

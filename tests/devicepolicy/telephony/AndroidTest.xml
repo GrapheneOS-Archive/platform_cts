@@ -28,6 +28,12 @@
         <option name="install-arg" value="-t" />
         <option name="test-file-name" value="CtsDevicePolicySimTestCases.apk" />
     </target_preparer>
+
+    <!-- Clean up RemoteDPC to prevent test state leakage (b/542625740) -->
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="teardown-command" value="dpm remove-active-admin com.android.cts.RemoteDPC/com.android.bedstead.testapp.BaseTestAppDeviceAdminReceiver" />
+        <option name="teardown-command" value="pm uninstall com.android.cts.RemoteDPC" />
+    </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest">
         <option name="package" value="android.devicepolicy.cts.telephony" />
         <option name="exclude-annotation"
