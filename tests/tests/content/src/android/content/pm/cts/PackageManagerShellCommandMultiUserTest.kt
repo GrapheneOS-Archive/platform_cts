@@ -922,7 +922,7 @@ class PackageManagerShellCommandMultiUserTest {
     @RequiresFlagsDisabled(
         android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER
     )
-    fun testDeleteSystemAppMultiuserWithRoot_legacySystemAppHandling() {
+    fun testDeleteSystemAppMultiuserWithRoot_systemAppReturnedEvenIfNotInstalledForUser_flagDisabled() {
         assertShellCommandRootPermission()
 
         val ctsShimPackageInfo = getPackageInfo(
@@ -932,6 +932,12 @@ class PackageManagerShellCommandMultiUserTest {
         )
         // Skip the test if CtsShim cannot be found
         assumeTrue(ctsShimPackageInfo != null)
+
+        installExistingPackageAsUser(context.packageName, primaryUser)
+        installExistingPackageAsUser(context.packageName, secondaryUser)
+        installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, primaryUser)
+        installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, secondaryUser)
+
         try {
             runWithShellPermissionIdentity(
                 uiAutomation,
@@ -1021,7 +1027,11 @@ class PackageManagerShellCommandMultiUserTest {
     @RequiresFlagsEnabled(
         android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER
     )
-    fun testDeleteSystemAppMultiuserWithRoot_systemAppOnlyReturnedIfInstalledForUser() {
+    fun testDeleteSystemAppMultiuserWithRoot_systemAppOnlyReturnedIfInstalledForUser_flagEnabled() {
+        // The API behavior change to return only system apps installed in user
+        // is enabled for callers with targetSdk higher than CINNAMON_BUN.
+        assumeTrue(
+            context.applicationInfo.targetSdkVersion > Build.VERSION_CODES.CINNAMON_BUN)
         assertShellCommandRootPermission()
 
         val ctsShimPackageInfo = getPackageInfo(
@@ -1031,6 +1041,12 @@ class PackageManagerShellCommandMultiUserTest {
         )
         // Skip the test if CtsShim cannot be found
         assumeTrue(ctsShimPackageInfo != null)
+
+        installExistingPackageAsUser(context.packageName, primaryUser)
+        installExistingPackageAsUser(context.packageName, secondaryUser)
+        installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, primaryUser)
+        installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, secondaryUser)
+
         try {
             runWithShellPermissionIdentity(
                 uiAutomation,
@@ -1554,13 +1570,17 @@ class PackageManagerShellCommandMultiUserTest {
     @RequiresFlagsEnabled(
         android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER
     )
-    fun testSystemAppNotReturnedIfNotInstalledForUser() {
+    fun testSystemAppNotReturnedIfNotInstalledForUser_flagEnabled() {
+        // The API behavior change to return only system apps installed in user
+        // is enabled for callers with targetSdk higher than CINNAMON_BUN.
+        assumeTrue(
+            context.applicationInfo.targetSdkVersion > Build.VERSION_CODES.CINNAMON_BUN)
         assertShellCommandRootPermission()
 
-        // Only run test if there are two non-system users. This is to avoid
-        // the test failing on HSUM and auto. See b/525259424
+        // Only run test if there are two or more non-system users. This is to
+        // avoid the test failing on HSUM and auto. See b/525259424
         val users = returnTwoNonSystemUserReferences()
-        assertTwoNonSystemUsersExist(users)
+        assumeTwoNonSystemUsersExist(users)
         val user1 = users.get(0)
         val user2 = users.get(1)
 
@@ -1761,13 +1781,13 @@ class PackageManagerShellCommandMultiUserTest {
     @RequiresFlagsDisabled(
         android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER
     )
-    fun testSystemAppReturnedEvenIfNotInstalledForUser() {
+    fun testSystemAppReturnedEvenIfNotInstalledForUser_flagDisabled() {
         assertShellCommandRootPermission()
 
-        // Only run test if there are two non-system users. This is to avoid
-        // the test failing on HSUM and auto. See b/525259424
+        // Only run test if there are two or more non-system users. This is to
+        // avoid the test failing on HSUM and auto. See b/525259424
         val users = returnTwoNonSystemUserReferences()
-        assertTwoNonSystemUsersExist(users)
+        assumeTwoNonSystemUsersExist(users)
         val user1 = users.get(0)
         val user2 = users.get(1)
 
@@ -1930,7 +1950,7 @@ class PackageManagerShellCommandMultiUserTest {
             ShellCommandUtils.isRootAvailable())
     }
 
-    private fun assertTwoNonSystemUsersExist(users: List<UserReference>) {
+    private fun assumeTwoNonSystemUsersExist(users: List<UserReference>) {
         return assumeTrue("More than two non-system users are required for this test",
             users.size == 2)
     }
