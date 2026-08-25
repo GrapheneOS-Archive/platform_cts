@@ -40,7 +40,9 @@ import static com.android.queryable.queries.IntentFilterQuery.intentFilter;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -57,6 +59,12 @@ import android.content.IntentFilter;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.platform.test.annotations.AsbSecurityTest;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.CallLog;
 import android.provider.Settings;
 import android.provider.Telephony;
@@ -70,6 +78,8 @@ import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 
 import com.android.activitycontext.ActivityContext;
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
+import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile;
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile;
 import com.android.bedstead.harrier.BedsteadJUnit4;
@@ -88,12 +98,15 @@ import com.android.bedstead.nene.users.UserReference;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.permissions.CommonPermissions;
 import com.android.bedstead.permissions.PermissionContext;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppActivityReference;
 import com.android.bedstead.testapp.TestAppInstance;
 import com.android.bedstead.testapp.TestInCallService;
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.eventlib.events.CustomEvent;
+import com.android.internal.telephony.flags.Flags;
 
 import org.junit.ClassRule;
 import org.junit.Ignore;
@@ -103,7 +116,9 @@ import org.junit.runner.RunWith;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 @RequireFeature(FEATURE_TELEPHONY)
@@ -112,6 +127,9 @@ public final class WorkProfileTelephonyTest {
 
     @ClassRule @Rule
     public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final TestApp sSmsApp =
             testApps(sDeviceState).query().whereActivities().contains(
@@ -640,6 +658,139 @@ public final class WorkProfileTelephonyTest {
                 MODIFY_PHONE_STATE)) {
             TestApis.context().instrumentedContext().getSystemService(TelecomManager.class)
                     .setUserSelectedOutgoingPhoneAccount(null);
+        }
+    }
+
+    private static final String CALL_FORWARDING_ACTIVATION_USSD = "*21*1234567890#";
+    private static final long TIMEOUT_MS = TimeUnit.SECONDS.toMillis(5);
+
+    private static class TestUssdCallback extends TelephonyManager.UssdResponseCallback {
+        private final CompletableFuture<String> mResponseFuture = new CompletableFuture<>();
+        private final CompletableFuture<Integer> mFailureCodeFuture = new CompletableFuture<>();
+
+        @Override
+        public void onReceiveUssdResponse(
+                TelephonyManager tm, String request, CharSequence response) {
+            mResponseFuture.complete(response != null ? response.toString() : "");
+        }
+
+        @Override
+        public void onReceiveUssdResponseFailed(
+                TelephonyManager tm, String request, int failureCode) {
+            mFailureCodeFuture.complete(failureCode);
+        }
+
+        /**
+         * Asserts that the USSD request was blocked by the platform security check with
+         * {@link TelephonyManager#USSD_ERROR_NOT_ALLOWED}.
+         *
+         * <p>Using {@link CompletableFuture#anyOf} ensures that if a response is unexpectedly
+         * received, the test fails immediately without waiting for a 5-second timeout.
+         */
+        void assertNotAllowed() throws Exception {
+            CompletableFuture.anyOf(mResponseFuture, mFailureCodeFuture)
+                    .get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            assertTrue(
+                    "Expected USSD request to be restricted, but received response: "
+                            + mResponseFuture.getNow(null),
+                    mFailureCodeFuture.isDone());
+            assertEquals(TelephonyManager.USSD_ERROR_NOT_ALLOWED, (int) mFailureCodeFuture.get());
+        }
+
+        /**
+         * Asserts that the USSD request bypassed the platform security check.
+         *
+         * <p>If the request were restricted by the framework, {@link #mFailureCodeFuture} would
+         * complete almost immediately (< 100ms) with {@link TelephonyManager#USSD_ERROR_NOT_ALLOWED}.
+         *
+         * <p>When unrestricted, the request is passed down to the radio/modem layer. In test
+         * environments (e.g. without a live carrier network, or where over-the-air supplementary
+         * services take longer than {@link #TIMEOUT_MS}), the callback may complete with a valid
+         * response, fail downstream with a non-security failure like {@link
+         * TelephonyManager#USSD_ERROR_SERVICE_UNAVAIL}, or time out. All of these non-restriction
+         * outcomes represent a pass.
+         */
+        void assertNotRestricted() throws Exception {
+            try {
+                CompletableFuture.anyOf(mResponseFuture, mFailureCodeFuture)
+                        .get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                if (mFailureCodeFuture.isDone()) {
+                    assertNotEquals(
+                            "USSD request should bypass the restriction",
+                            TelephonyManager.USSD_ERROR_NOT_ALLOWED,
+                            (int) mFailureCodeFuture.get());
+                }
+            } catch (TimeoutException ignored) {
+                // Request successfully bypassed framework restriction and was handed off to radio.
+            }
+        }
+    }
+
+    private TestUssdCallback sendUssdRequestAsync(String request) {
+        TestUssdCallback callback = new TestUssdCallback();
+        sTelephonyManager.sendUssdRequest(request, callback, new Handler(Looper.getMainLooper()));
+        return callback;
+    }
+
+    /**
+     * Fully Managed (DO) single-user devices bypass the restriction for call forwarding USSD
+     * requests.
+     */
+    @Test
+    @AsbSecurityTest(cveBugId = 511197409L)
+    @ApiTest(apis = "android.telephony.TelephonyManager#sendUssdRequest")
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_SEND_USSD_REQUEST)
+    @EnsureHasNoWorkProfile
+    @EnsureHasDeviceOwner
+    @EnsureHasPermission(CALL_PHONE)
+    public void sendUssdRequest_callForwarding_onFullyManagedDevice_shouldNotBeRestricted()
+            throws Exception {
+        sendUssdRequestAsync(CALL_FORWARDING_ACTIVATION_USSD).assertNotRestricted();
+    }
+
+    /**
+     * COPE devices DO NOT bypass the restriction for apps running in the personal profile.
+     */
+    @Test
+    @AsbSecurityTest(cveBugId = 511197409L)
+    @ApiTest(apis = "android.telephony.TelephonyManager#sendUssdRequest")
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_SEND_USSD_REQUEST)
+    @EnsureHasWorkProfile(isOrganizationOwned = true)
+    @RequireRunOnInitialUser
+    @EnsureHasPermission(CALL_PHONE)
+    public void sendUssdRequest_callForwarding_onCopeDevice_personalProfile_shouldBeRestricted()
+            throws Exception {
+        sendUssdRequestAsync(CALL_FORWARDING_ACTIVATION_USSD).assertNotAllowed();
+    }
+
+    /**
+     * COPE devices DO NOT bypass the restriction even for apps running inside the work profile.
+     */
+    @EnsureGlobalSettingSet(key =
+            Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS, value = "1")
+    @Test
+    @AsbSecurityTest(cveBugId = 511197409L)
+    @ApiTest(apis = "android.telephony.TelephonyManager#sendUssdRequest")
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_SEND_USSD_REQUEST)
+    @RequireRunOnWorkProfile(isOrganizationOwned = true)
+    @EnsureHasPermission(CALL_PHONE)
+    public void sendUssdRequest_callForwarding_onCopeDevice_workProfile_shouldBeRestricted()
+            throws Exception {
+        // By default, subscriptions are associated with the personal profile. To allow apps
+        // in the work profile to access the SIM without throwing a subscription association
+        // SecurityException and reach the USSD restriction check, we temporarily assign
+        // all subscriptions to the managed work profile.
+        profileOwner(sDeviceState, WORK_PROFILE)
+                .devicePolicyManager()
+                .setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
+                        ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
+        try {
+            sendUssdRequestAsync(CALL_FORWARDING_ACTIVATION_USSD).assertNotAllowed();
+        } finally {
+            profileOwner(sDeviceState, WORK_PROFILE)
+                    .devicePolicyManager()
+                    .setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
+                            ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
         }
     }
 }

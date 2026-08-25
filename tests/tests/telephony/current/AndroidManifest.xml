@@ -146,6 +146,14 @@
                  android:value="true"/>
         </service>
 
+        <service android:name=".MockCallScreeningService"
+             android:permission="android.permission.BIND_SCREENING_SERVICE"
+             android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService"/>
+            </intent-filter>
+        </service>
+
         <service android:name=".MockVisualVoicemailService"
              android:permission="android.permission.BIND_VISUAL_VOICEMAIL_SERVICE"
              android:exported="true">
