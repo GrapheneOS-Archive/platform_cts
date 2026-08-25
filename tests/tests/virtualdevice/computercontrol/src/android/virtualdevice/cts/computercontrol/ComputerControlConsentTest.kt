@@ -21,7 +21,6 @@ import android.content.IntentSender
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import androidx.test.uiautomator.UiDevice
 import com.android.extensions.computercontrol.ComputerControlSession
@@ -30,11 +29,14 @@ import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import junitparams.JUnitParamsRunner
+import junitparams.Parameters
+import junitparams.naming.TestCaseName
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(JUnitParamsRunner::class)
 @RequiresFlagsEnabled(
     android.companion.virtualdevice.flags.Flags.FLAG_COMPUTER_CONTROL_CONSENT_MIGRATION,
     android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED,
@@ -57,11 +59,78 @@ class ComputerControlConsentTest {
         )
     }
 
+    data class ConsentTestData(
+        val testName: String,
+        val flags: Int,
+        val expectedBehavior: ExpectedBehavior,
+    ) {
+        override fun toString(): String = testName
+    }
+
+    enum class ExpectedBehavior {
+        STARTS_WITHOUT_DIALOG,
+        PROMPTS_DIALOG,
+        FAILS_WITHOUT_DIALOG,
+    }
+
+    private fun getRequestSessionTestData(): Array<ConsentTestData> = arrayOf(
+        ConsentTestData(
+            testName = "user_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+            expectedBehavior = ExpectedBehavior.STARTS_WITHOUT_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "other_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_OTHER_GRANTED,
+            expectedBehavior = ExpectedBehavior.STARTS_WITHOUT_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "upgrade_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_UPGRADE_GRANTED,
+            expectedBehavior = ExpectedBehavior.STARTS_WITHOUT_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "compat_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_COMPAT_GRANTED,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "user_revoked",
+            flags = AppInteractionManager.ACCESS_FLAG_USER_REVOKED,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "other_revoked_overrides_user_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_OTHER_REVOKED or
+                AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "user_revoked_unrequestable",
+            flags = AppInteractionManager.ACCESS_FLAG_USER_REVOKED or
+                AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE,
+            expectedBehavior = ExpectedBehavior.FAILS_WITHOUT_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "other_revoked_unrequestable",
+            flags = AppInteractionManager.ACCESS_FLAG_OTHER_REVOKED or
+                AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE,
+            expectedBehavior = ExpectedBehavior.FAILS_WITHOUT_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "no_flags_default",
+            flags = 0,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+    )
+
     @Test
-    fun testSession_alreadyAllowed_startsSessionWithoutConsentDialog() {
+    @Parameters(method = "getRequestSessionTestData")
+    @TestCaseName("{method}_{0}")
+    fun testSession_requestsConsent(testData: ConsentTestData) {
         computerControlRule.setConsent(
             listOf(TEST_APP_PACKAGE_NAME),
-            AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+            testData.flags,
         )
         uiDevice.waitForIdle()
 
@@ -75,15 +144,37 @@ class ComputerControlConsentTest {
         computerControlRule.extension.requestSession(
             params,
             Executors.newSingleThreadExecutor(),
-            callback
+            callback,
         )
 
-        val session = callback.awaitSession()
-        try {
-            assertThat(session).isNotNull()
-            assertThat(callback.onSessionPendingCalled).isFalse()
-        } finally {
-            closeAndAwaitSession(session)
+        when (testData.expectedBehavior) {
+            ExpectedBehavior.STARTS_WITHOUT_DIALOG -> {
+                val session = callback.awaitSession()
+                try {
+                    assertThat(session).isNotNull()
+                    assertThat(callback.onSessionPendingCalled).isFalse()
+                } finally {
+                    closeAndAwaitSession(session)
+                }
+            }
+            ExpectedBehavior.PROMPTS_DIALOG -> {
+                val intentSender = callback.awaitPendingIntentSender()
+                assertThat(intentSender).isNotNull()
+                assertThat(callback.onSessionPendingCalled).isTrue()
+
+                computerControlRule.acceptConsentPrompt(intentSender)
+                val session = callback.awaitSession()
+                try {
+                    assertThat(session).isNotNull()
+                } finally {
+                    closeAndAwaitSession(session)
+                }
+            }
+            ExpectedBehavior.FAILS_WITHOUT_DIALOG -> {
+                val errorCode = callback.awaitSessionCreationError()
+                assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_PERMISSION_DENIED)
+                assertThat(callback.onSessionPendingCalled).isFalse()
+            }
         }
     }
 
@@ -216,48 +307,68 @@ class ComputerControlConsentTest {
         assertThat(errorCode).isNotNull()
     }
 
+    private fun getMidSessionTestData(): Array<ConsentTestData> = arrayOf(
+        ConsentTestData(
+            testName = "user_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "other_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_OTHER_GRANTED,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "upgrade_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_UPGRADE_GRANTED,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "compat_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_COMPAT_GRANTED,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "user_revoked",
+            flags = AppInteractionManager.ACCESS_FLAG_USER_REVOKED,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "other_revoked_overrides_user_granted",
+            flags = AppInteractionManager.ACCESS_FLAG_OTHER_REVOKED or
+                    AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "user_revoked_unrequestable",
+            flags = AppInteractionManager.ACCESS_FLAG_USER_REVOKED or
+                    AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE,
+            expectedBehavior = ExpectedBehavior.FAILS_WITHOUT_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "other_revoked_unrequestable",
+            flags = AppInteractionManager.ACCESS_FLAG_OTHER_REVOKED or
+                    AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE,
+            expectedBehavior = ExpectedBehavior.FAILS_WITHOUT_DIALOG,
+        ),
+        ConsentTestData(
+            testName = "no_flags_default",
+            flags = 0,
+            expectedBehavior = ExpectedBehavior.PROMPTS_DIALOG,
+        ),
+    )
+
     @Test
-    fun testConsentDialog_addPackagesForAutomation_alreadyAllowed_showsConsentDialog() {
-        computerControlRule.setConsent(
-            listOf(TEST_APP_PACKAGE_NAME, TEST_APP_2_PACKAGE_NAME),
-            AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
-        )
-        uiDevice.waitForIdle()
-
-        val params =
-            computerControlRule
-                .createParamsBuilder(context)
-                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
-                .build()
-
-        computerControlRule.requestSession(params) { session ->
-            val callback = ComputerControlRule.TargetPackagesAdditionCallbackHelper(
-                timeoutSeconds = SESSION_TIMEOUT_SECONDS,
-            )
-            computerControlRule.addPackagesForAutomation(
-                session,
-                listOf(TEST_APP_2_PACKAGE_NAME),
-                callback = callback,
-            )
-
-            val intentSender = callback.awaitPendingIntentSender()
-            assertThat(intentSender).isNotNull()
-
-            computerControlRule.acceptConsentPrompt(intentSender)
-            callback.awaitSuccess()
-        }
-    }
-
-    @Test
-    fun testConsentDialog_addPackagesForAutomation_denied_failsWithoutDialog() {
+    @Parameters(method = "getMidSessionTestData")
+    @TestCaseName("{method}_{0}")
+    fun testAddPackagesForAutomation_requestsConsent(testData: ConsentTestData) {
         computerControlRule.setConsent(
             listOf(TEST_APP_PACKAGE_NAME),
             AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
         )
         computerControlRule.setConsent(
             listOf(TEST_APP_2_PACKAGE_NAME),
-            AppInteractionManager.ACCESS_FLAG_USER_REVOKED or
-                AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE,
+            testData.flags,
         )
         uiDevice.waitForIdle()
 
@@ -277,41 +388,22 @@ class ComputerControlConsentTest {
                 callback = callback,
             )
 
-            val errorCode = callback.awaitError()
-            assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_PERMISSION_DENIED)
-        }
-    }
+            when (testData.expectedBehavior) {
+                ExpectedBehavior.PROMPTS_DIALOG -> {
+                    val intentSender = callback.awaitPendingIntentSender()
+                    assertThat(intentSender).isNotNull()
 
-    @Test
-    fun testConsentDialog_addPackagesForAutomation_default_showsConsentDialog() {
-        computerControlRule.setConsent(
-            listOf(TEST_APP_PACKAGE_NAME),
-            AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
-        )
-        computerControlRule.resetConsent(listOf(TEST_APP_2_PACKAGE_NAME))
-        uiDevice.waitForIdle()
-
-        val params =
-            computerControlRule
-                .createParamsBuilder(context)
-                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
-                .build()
-
-        computerControlRule.requestSession(params) { session ->
-            val callback = ComputerControlRule.TargetPackagesAdditionCallbackHelper(
-                timeoutSeconds = SESSION_TIMEOUT_SECONDS,
-            )
-            computerControlRule.addPackagesForAutomation(
-                session,
-                listOf(TEST_APP_2_PACKAGE_NAME),
-                callback = callback,
-            )
-
-            val intentSender = callback.awaitPendingIntentSender()
-            assertThat(intentSender).isNotNull()
-
-            computerControlRule.acceptConsentPrompt(intentSender)
-            callback.awaitSuccess()
+                    computerControlRule.acceptConsentPrompt(intentSender)
+                    callback.awaitSuccess()
+                }
+                ExpectedBehavior.FAILS_WITHOUT_DIALOG -> {
+                    val errorCode = callback.awaitError()
+                    assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_PERMISSION_DENIED)
+                }
+                ExpectedBehavior.STARTS_WITHOUT_DIALOG -> {
+                    callback.awaitSuccess()
+                }
+            }
         }
     }
 
@@ -374,7 +466,6 @@ class ComputerControlConsentTest {
     companion object {
         private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
         private const val TEST_APP_2_PACKAGE_NAME = "android.computercontrol.testapp2"
-        private const val UI_TIMEOUT_MS = 10000L
         private const val SESSION_TIMEOUT_SECONDS = 20L
     }
 }
