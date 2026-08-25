@@ -651,8 +651,7 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         assertThat(result.getNetworkBytesRead()).isEqualTo(102400);
         assertThat(result.getLocalBytesRead()).isEqualTo(2000);
         assertThat(result.getNetworkTransferDurationMillis()).isEqualTo(6000);
-        // TODO: fix missing experiment ID impl
-        assertThat(result.getExperimentIds()).isNotEqualTo(null);
+        assertThat(result.getExperimentIds().getExperimentsList()).containsExactly(123L, 456L).inOrder();
         // TODO: needs Base64 decoders to verify the data
         assertThat(result.getDrmSessionId()).isNotEqualTo(null);
     }
