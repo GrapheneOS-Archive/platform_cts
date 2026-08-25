@@ -64,6 +64,11 @@
             "name": "CtsScopedStoragePublicVolumeHostTest"
         }
     ],
+    "kernel-presubmit": [
+        {
+            "name": "CtsScopedStorageGeneralTest"
+        }
+    ],
     "postsubmit": [
         {
           "name": "CtsAppCloningMediaProviderHostTest_postsubmit-methods"
