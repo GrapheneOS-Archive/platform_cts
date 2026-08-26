@@ -34,9 +34,6 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Telephony;
 import android.provider.Telephony.Mms.Draft;
 import android.provider.Telephony.Mms.Inbox;
@@ -62,9 +59,6 @@ import javax.annotation.Nullable;
 @SmallTest
 public class MmsTest {
     private static final String TAG = "MmsTest";
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String[] MMS_ADDRESSES = new String[]{"+1223", "+43234234"};
     private static final String MMS_SUBJECT_ONE = "MMS Subject CTS One";
@@ -124,7 +118,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void testMmsInsert_withRestrictedBitSetToTrue_verifyRestrictedBitIsSet() {
         Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
 
@@ -137,7 +130,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void testMmsInsert_withRestrictedBitSetToTrue_mixedCaseKeys_verifyRestrictedBitIsSet() {
         ContentValues values = new ContentValues();
         values.put("RestricteD", true);
@@ -155,7 +147,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void testMmsInsert_withRestrictedBitSetToFalse_verifyRestrictedBitIsNotSet() {
         Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
 
@@ -168,7 +159,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void testMmsInsert_withRestictionBitNotSet_verifyRestrictedBitIsNotSet() {
         Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT);
 
@@ -181,7 +171,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void queryMms_withRestictionBitNotSet_readRestritionColumnIsHidden() {
         Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT);
 
@@ -194,7 +183,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void updateUnRestrictedMms_toRestricted_failsWithUnsupportedOperation() {
         Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
         ContentValues values = new ContentValues();
@@ -205,7 +193,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void updateRestrictedMms_toUnRestricted_updatesTheRestrictedBit() {
         Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
 
@@ -221,7 +208,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void updateRestrictedMms_toUnRestricted_moreThanOneRowAtOnce_throwsException() {
         insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
         insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
@@ -234,7 +220,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void updateRestrictedMms_toUnRestricted_moreThanOneRowAtOnce_mixedCaseKeys_throwsException() {
         insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
         insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
@@ -247,7 +232,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void insertMms_withReadRestriction_throwsException() {
         final ContentValues mmsValues = new ContentValues();
         mmsValues.put(Telephony.Mms.TEXT_ONLY, 1);
@@ -260,7 +244,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void queryMms_byRestrictedColumn_returnsMatchingResults() throws Exception {
         // Grant the AppOp to the test app so it can query restricted messages
         // even if it is not the default SMS app.
@@ -305,7 +288,6 @@ public class MmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void selectionWithReadRestriction_throwsException() {
         Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
 
