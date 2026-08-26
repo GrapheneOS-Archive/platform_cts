@@ -33,9 +33,12 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-class TestUtils {
+public class TestUtils {
     public static final String TAG = "DeviceTest-444443479";
     public static final String IGNORED_COMPONENTS_FILE_KEY = "ignoredComponentsFile";
+
+    public static final String PERSONAL_SEND_TARGET_LABEL = "Fail Bug-444443479 Personal";
+    public static final String PERSONAL_CALL_TARGET_LABEL = "OK Bug-444443479 Personal";
 
     public static Intent createSendIntent() {
         Intent target = new Intent(Intent.ACTION_SEND);
