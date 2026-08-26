@@ -801,7 +801,11 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         // Verify IME became invisible when the Dialog is shown.
                         // Note: the IME is partially visible behind dimmed layer and it won't match
                         // the screenshot.
-                        expectImeInvisible(NOT_EXPECT_TIMEOUT);
+                        // TODO(b/552520812): Follow up with the long term decision on handling
+                        // this test under multi-window environment.
+                        if (getWindowingMode(editorRef.get()) == WINDOWING_MODE_FULLSCREEN) {
+                            expectImeInvisible(NOT_EXPECT_TIMEOUT);
+                        }
                     }
                     // Verify IME became visible when the Dialog has dismissed.
                     expectImeVisible(DEFAULT_TIMEOUT);
@@ -1745,20 +1749,29 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                                 .setInputViewHeight(calculateNewKeyboardHeight(testActivity)))) {
             final ImeEventStream stream = imeSession.openEventStream();
             // Show IME.
-            runOnMainSync(() -> editorRef.get().getContext().getSystemService(
-                    InputMethodManager.class).showSoftInput(editorRef.get(), 0));
+            runOnMainSync(
+                    () ->
+                            editorRef
+                                    .get()
+                                    .getContext()
+                                    .getSystemService(InputMethodManager.class)
+                                    .showSoftInput(editorRef.get(), 0));
 
             expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
             expectImeVisible(DEFAULT_TIMEOUT);
 
             // Create then show a Dialog.
             try (AutoCloseableWrapper<Dialog> dialogWrapper =
-                         createDialogWrapper(editorRef.get())) {
+                    createDialogWrapper(editorRef.get())) {
                 instrumentation.waitForIdleSync();
                 // Verify IME became invisible when the Dialog is shown.
                 // Note: the IME is partially visible behind dimmed layer and it won't match
                 // the screenshot.
-                expectImeInvisible(NOT_EXPECT_TIMEOUT);
+                // TODO(b/552520812): Follow up with the long term decision on handling
+                // this test under multi-window environment.
+                if (getWindowingMode(editorRef.get()) == WINDOWING_MODE_FULLSCREEN) {
+                    expectImeInvisible(NOT_EXPECT_TIMEOUT);
+                }
                 notExpectEvent(stream, eventMatcher("onFinishInputView"), NOT_EXPECT_TIMEOUT);
 
                 runOnMainSync(() -> dialogWrapper.get().dismiss());
@@ -3388,6 +3401,15 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                             return dialog;
                         }),
                 dialog -> TestUtils.runOnMainSync(dialog::dismiss));
+    }
+
+    /** Returns the windowing mode for the given view. */
+    private static int getWindowingMode(@NonNull View view) {
+        return view.getContext()
+                .getResources()
+                .getConfiguration()
+                .windowConfiguration
+                .getWindowingMode();
     }
 
     /**
