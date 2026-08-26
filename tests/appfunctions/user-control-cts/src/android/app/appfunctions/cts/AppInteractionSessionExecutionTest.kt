@@ -33,6 +33,7 @@ import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperAp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.MultiServicesHelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
 import android.app.appfunctions.testutils.AppFunctionUtils.runWithInteractionAllowlisted
+import android.app.appfunctions.testutils.CtsTestUtil
 import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appsearch.GenericDocument
 import android.content.Context
@@ -58,7 +59,6 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
-import kotlin.test.Ignore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -66,6 +66,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
 import org.junit.Rule
@@ -136,7 +137,43 @@ class AppInteractionSessionExecutionTest {
         }
     }
 
+    @Test
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
+    )
+    fun executeAppFunction_onUnsupportedFormFactory_shouldIgnoreUserConsentControl() = doBlocking {
+        assumeTrue(CtsTestUtil.isUnsupportedFormFactorForConsentUi(context))
+        createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
+            val parameters =
+                GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
+                    .setPropertyLong("a", 1)
+                    .setPropertyLong("b", 2)
+                    .build()
+            val request =
+                ExecuteAppFunctionRequest.Builder(
+                        HelperApp.PACKAGE_NAME,
+                        HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                    )
+                    .setParameters(parameters)
+                    .build()
 
+            val response = manager.executeAppFunction(session, request)
+
+            assertThat(response.exceptionOrNull()).isNull()
+            assertThat(
+                    response
+                        .getOrNull()!!
+                        .resultDocument
+                        .getPropertyLong(ExecuteAppFunctionResponse.PROPERTY_RETURN_VALUE)
+                )
+                .isEqualTo(3)
+        }
+    }
+
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -188,6 +225,9 @@ class AppInteractionSessionExecutionTest {
         }
     }
 
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
