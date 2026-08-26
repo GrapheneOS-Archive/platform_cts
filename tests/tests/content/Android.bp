@@ -131,7 +131,6 @@ android_test {
         "flag-junit",
         "NeneInternal",
         "TestParameterInjector",
-        "platform-compat-test-rules",
     ],
     srcs: [
         "src/android/content/cts/**/*.java",
