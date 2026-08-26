@@ -29,8 +29,8 @@ import androidx.test.filters.SmallTest;
 import com.android.compatibility.common.util.CddTest;
 
 import org.junit.Assume;
-import org.junit.Before;
-import org.junit.ClassRule;
+import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -54,10 +54,6 @@ public class DecoderSmpte209450Test extends HDRDecoderTestBase {
     private static final String LOG_TAG = DecoderSmpte209450Test.class.getSimpleName();
     private static final String MEDIA_DIR = WorkDir.getMediaDirString();
 
-    @ClassRule
-    public static final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
-
     public static final HashMap<Long, String> HDR_ST2094_50_INFO_24FPS = new HashMap<>();
     public static final HashMap<Long, String> HDR_ST2094_50_INFO_30FPS = new HashMap<>();
 
@@ -73,8 +69,21 @@ public class DecoderSmpte209450Test extends HDRDecoderTestBase {
         HDR_ST2094_50_INFO_30FPS.put(1500000L, HDR_ST2094_50_INFO_SCENE_D);
     }
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private final Map<Long, String> mHDRDynamicInfoContainer;
     private final String mHDRDynamicInfoKey;
+
+    @BeforeClass
+    public static void setUpClass() {
+        // Build.VERSION.SDK_INT_FULL is only available on SDK 36+.
+        boolean isAtLeastCinnamonBun2 = Build.VERSION.SDK_INT >= 36
+                && (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2);
+        Assume.assumeTrue(
+                "Skipping: Test requires Android 17 minor release 2", isAtLeastCinnamonBun2);
+    }
 
     public DecoderSmpte209450Test(
             String codecName,
@@ -86,13 +95,6 @@ public class DecoderSmpte209450Test extends HDRDecoderTestBase {
         super(codecName, mediaType, MEDIA_DIR + testFile, allTestParams);
         mHDRDynamicInfoContainer = hdrDynamicInfoContainer;
         mHDRDynamicInfoKey = hdrDynamicInfoKey;
-    }
-
-    @Before
-    public void setUp() {
-        Assume.assumeTrue(
-                "Test requires release after 26Q3.", // ag/40467612 released in 26Q4
-                Build.VERSION.SDK_INT_FULL > Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
     }
 
     @Parameterized.Parameters(name = "{index}_{0}_{1}_{4}")
