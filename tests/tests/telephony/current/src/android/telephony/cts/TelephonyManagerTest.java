@@ -91,6 +91,7 @@ import android.telephony.CallAttributes;
 import android.telephony.CallForwardingInfo;
 import android.telephony.CallQuality;
 import android.telephony.CarrierConfigManager;
+import android.telephony.CarrierPrivilegeAccessRule;
 import android.telephony.CellBroadcastIdRange;
 import android.telephony.CellIdentity;
 import android.telephony.CellIdentityGsm;
@@ -844,6 +845,159 @@ public class TelephonyManagerTest {
             changeCarrierPrivileges(false, carrierConfig);
             // verify we no longer have privilege after removing certificate
             assertFalse(mTelephonyManager.hasCarrierPrivileges());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(com.android.internal.telephony.flags.Flags.FLAG_CARRIER_PRIVILEGE_SEGMENTATION)
+    public void testHasCarrierPrivilegesWithSegment() throws Exception {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        PersistableBundle carrierConfig = new PersistableBundle();
+        try {
+            carrierConfig.putStringArray(
+                    CarrierConfigManager.KEY_CARRIER_CERTIFICATE_STRING_ARRAY, new String[]{});
+            changeCarrierPrivileges(false, carrierConfig);
+            assertFalse(
+                    "Incorrectly has carrier privileges for segment",
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(
+                            CarrierPrivilegeAccessRule.SEGMENT_CARRIER_SERVICE));
+
+            carrierConfig.putStringArray(
+                    CarrierConfigManager.KEY_CARRIER_CERTIFICATE_STRING_ARRAY,
+                    new String[]{mSelfCertHash});
+
+            changeCarrierPrivileges(true, carrierConfig);
+            assertTrue(
+                    "Does not have carrier privileges for segment",
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(
+                            CarrierPrivilegeAccessRule.SEGMENT_CARRIER_SERVICE));
+            assertFalse(
+                    "Should not have carrier privileges for invalid segment -1",
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(-1));
+            assertFalse(
+                    "Should not have carrier privileges for out of bound segment 9999",
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(9999));
+
+            carrierConfig.putStringArray(
+                    CarrierConfigManager.KEY_CARRIER_CERTIFICATE_STRING_ARRAY, new String[]{});
+            changeCarrierPrivileges(false, carrierConfig);
+            assertFalse(
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(
+                            CarrierPrivilegeAccessRule.SEGMENT_CARRIER_SERVICE));
+        } finally {
+            carrierConfig.putStringArray(
+                    CarrierConfigManager.KEY_CARRIER_CERTIFICATE_STRING_ARRAY, new String[]{});
+            changeCarrierPrivileges(false, carrierConfig);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            com.android.internal.telephony.flags.Flags.FLAG_CARRIER_PRIVILEGE_SEGMENTATION)
+    @ApiTest(apis = {
+            "android.telephony.TelephonyManager#hasCarrierPrivilegesForSegment",
+            "android.telephony.TelephonyManager#checkCarrierPrivilegesForPackage"
+    })
+    public void testHasCarrierPrivilegesForSegment_isolatedGranularAccess() throws Exception {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+
+        int slotId = SubscriptionManager.getSlotIndex(mTestSub);
+        try {
+            // 1. Grant ONLY SEGMENT_READ_DEVICE_IDENTIFIERS (Segment 1) via shell command
+            TelephonyUtils.executeShellCommand(
+                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
+                    "cmd phone set-carrier-privilege-segments-override -s "
+                            + slotId
+                            + " "
+                            + mSelfPackageName
+                            + " "
+                            + CarrierPrivilegeAccessRule.SEGMENT_READ_DEVICE_IDENTIFIERS);
+
+            // 2. Monolithic privilege remains false (app does not have full carrier privilege)
+            assertFalse(
+                    "App must not have unsegmented carrier privileges",
+                    mTelephonyManager.hasCarrierPrivileges());
+
+            // 3. Positive: the granted segment returns true
+            assertTrue(
+                    "App must have privilege for the granted segment",
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(
+                            CarrierPrivilegeAccessRule.SEGMENT_READ_DEVICE_IDENTIFIERS));
+
+            // 4. Negative / Isolation: non-granted segments return false
+            assertFalse(
+                    "App must not have privilege for ungranted IMS state segment",
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(
+                            CarrierPrivilegeAccessRule.SEGMENT_READ_IMS_STATE));
+
+            // 5. Verify checkCarrierPrivilegesForPackage reflects segment isolation
+            try (PermissionContext p = TestApis.permissions().withPermission(
+                    android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE)) {
+                assertEquals(
+                        TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS,
+                        mTelephonyManager.checkCarrierPrivilegesForPackage(
+                                mSelfPackageName,
+                                CarrierPrivilegeAccessRule.SEGMENT_READ_DEVICE_IDENTIFIERS));
+
+                assertEquals(
+                        TelephonyManager.CARRIER_PRIVILEGE_STATUS_NO_ACCESS,
+                        mTelephonyManager.checkCarrierPrivilegesForPackage(
+                                mSelfPackageName,
+                                CarrierPrivilegeAccessRule.SEGMENT_READ_IMS_STATE));
+            }
+        } finally {
+            TelephonyUtils.executeShellCommand(
+                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
+                    "cmd phone clear-carrier-privilege-segments-override -s " + slotId);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            com.android.internal.telephony.flags.Flags.FLAG_CARRIER_PRIVILEGE_SEGMENTATION)
+    @ApiTest(apis = {
+            "android.telephony.TelephonyManager#hasCarrierPrivilegesForSegment",
+            "android.telephony.TelephonyManager#checkCarrierPrivilegesForPackage"
+    })
+    public void testHasCarrierPrivilegesForSegment_multipleSegmentsAccess() throws Exception {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+
+        int slotId = SubscriptionManager.getSlotIndex(mTestSub);
+        try {
+            // Grant both SEGMENT_READ_DEVICE_IDENTIFIERS and SEGMENT_READ_IMS_STATE
+            TelephonyUtils.executeShellCommand(
+                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
+                    "cmd phone set-carrier-privilege-segments-override -s "
+                            + slotId
+                            + " "
+                            + mSelfPackageName
+                            + " "
+                            + CarrierPrivilegeAccessRule.SEGMENT_READ_DEVICE_IDENTIFIERS
+                            + ","
+                            + CarrierPrivilegeAccessRule.SEGMENT_READ_IMS_STATE);
+
+            // Both granted segments return true
+            assertTrue(
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(
+                            CarrierPrivilegeAccessRule.SEGMENT_READ_DEVICE_IDENTIFIERS));
+            assertTrue(
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(
+                            CarrierPrivilegeAccessRule.SEGMENT_READ_IMS_STATE));
+
+            // Ungranted segment returns false
+            assertFalse(
+                    mTelephonyManager.hasCarrierPrivilegesForSegment(
+                            CarrierPrivilegeAccessRule.SEGMENT_MANAGE_SUBSCRIPTION_PLANS));
+        } finally {
+            TelephonyUtils.executeShellCommand(
+                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
+                    "cmd phone clear-carrier-privilege-segments-override -s " + slotId);
         }
     }
 
@@ -5897,6 +6051,40 @@ public class TelephonyManagerTest {
                     + "with READ_PRIVILEGED_PHONE_STATE");
         } catch (SecurityException e) {
             // expected
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CARRIER_PRIVILEGE_SEGMENTATION)
+    @ApiTest(apis = {"android.telephony.TelephonyManager#checkCarrierPrivilegesForPackage"})
+    public void testCheckCarrierPrivilegesForPackageWithSegmentEnforcesReadPrivilege() {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+
+        try (PermissionContext p = TestApis.permissions().withPermission(
+                android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE)) {
+            int result = mTelephonyManager.checkCarrierPrivilegesForPackage(
+                    mSelfPackageName, CarrierPrivilegeAccessRule.SEGMENT_READ_DEVICE_IDENTIFIERS);
+            assertEquals(TelephonyManager.CARRIER_PRIVILEGE_STATUS_NO_ACCESS, result);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CARRIER_PRIVILEGE_SEGMENTATION)
+    @ApiTest(apis = {"android.telephony.TelephonyManager#checkCarrierPrivilegesForPackage"})
+    public void
+            testCheckCarrierPrivilegesForPackageWithSegmentThrowsExceptionWithoutReadPrivilege() {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+
+        try (PermissionContext p = TestApis.permissions().withoutPermission(
+                android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE)) {
+            assertThrows(SecurityException.class, () ->
+                    mTelephonyManager.checkCarrierPrivilegesForPackage(
+                            mSelfPackageName,
+                            CarrierPrivilegeAccessRule.SEGMENT_READ_DEVICE_IDENTIFIERS));
         }
     }
 
