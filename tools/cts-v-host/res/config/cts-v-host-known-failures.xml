@@ -19,4 +19,7 @@
     <option name="compatibility:exclude-filter" value="CtsNfcHceMultiDeviceTestCases CtsNfcHceMultiDeviceTestCases#test_polling_frame_type" />
     <option name="compatibility:exclude-filter" value="CtsNfcHceMultiDeviceTestCases CtsNfcHceMultiDeviceTestCases#test_polling_frame_vendor_specific_gain" />
     <option name="compatibility:exclude-filter" value="CtsNfcHceMultiDeviceTestCases CtsNfcHceMultiDeviceTestCases#test_single_payment_service_after_reboot" />
+
+    <!-- TODO(b/548488538): For pilot only, excluded from cts-v-host -->
+    <option name="compatibility:exclude-filter" value="CtsBluetoothMultiDevicePreviewTests" />
 </configuration>
