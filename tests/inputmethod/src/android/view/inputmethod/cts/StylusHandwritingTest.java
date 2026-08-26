@@ -171,6 +171,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
     private int mHwInitialState;
     private boolean mShouldRestoreInitialHwState;
     private String mDefaultLauncherToRestore;
+    private boolean mNeedsResetStylusWindowIdleTimeout = false;
 
     private static final GestureNavSwitchHelper sGestureNavRule = new GestureNavSwitchHelper();
 
@@ -183,6 +184,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
 
     @Before
     public void setup() {
+        mNeedsResetStylusWindowIdleTimeout = false;
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assumeFalse(mContext.getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_LEANBACK_ONLY));
@@ -203,7 +205,8 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
     @After
     public void tearDown() {
         // mContext may not be initialized if an early setup method skipped the test.
-        if (mContext != null) {
+        if (mNeedsResetStylusWindowIdleTimeout && mContext != null) {
+            mNeedsResetStylusWindowIdleTimeout = false;
             final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
             SystemUtil.runWithShellPermissionIdentity(
                     () -> imm.setStylusWindowIdleTimeoutForTest(0));
@@ -791,8 +794,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
 
             addVirtualStylusIdForTestSession();
-            SystemUtil.runWithShellPermissionIdentity(
-                    () -> imm.setStylusWindowIdleTimeoutForTest(TIMEOUT * 10));
+            setStylusWindowIdleTimeoutForTest(imm, TIMEOUT * 10);
 
             // Initiate handwriting
             injectStylusEventToEditorAndVerify(
@@ -2560,8 +2562,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
 
             addVirtualStylusIdForTestSession();
             // update handwriting window timeout to a small value so that it is removed immediately.
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(100));
+            setStylusWindowIdleTimeoutForTest(imm, 100);
 
             final int touchSlop = getTouchSlop();
             final int startX = editText.getWidth() / 2;
@@ -2633,8 +2634,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             final int number = 5;
 
             // Set a larger timeout and verify handwriting window exists after unbind.
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(TIMEOUT));
+            setStylusWindowIdleTimeoutForTest(imm, TIMEOUT);
 
             TestUtils.injectStylusDownEvent(editText, startX, startY);
             TestUtils.injectStylusMoveEvents(editText, startX, startY,
@@ -2925,8 +2925,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                     editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
 
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(TIMEOUT));
+            setStylusWindowIdleTimeoutForTest(imm, TIMEOUT);
 
             injectStylusEventToEditorAndVerify(editText, stream, imeSession,
                     marker, true /* verifyHandwritingStart */,
@@ -2983,8 +2982,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                     editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
 
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(TIMEOUT));
+            setStylusWindowIdleTimeoutForTest(imm, TIMEOUT);
 
             injectStylusEventToEditorAndVerify(editText, stream, imeSession,
                     marker, true /* verifyHandwritingStart */,
@@ -3174,8 +3172,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             addVirtualStylusIdForTestSession();
             // update handwriting window timeout to a larger so that it doesn't timeout
             // in-between injections.
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(TIMEOUT * 2));
+            setStylusWindowIdleTimeoutForTest(imm, TIMEOUT * 2);
 
             final int touchSlop = getTouchSlop();
             int startX = editText.getWidth() / 2;
@@ -3582,6 +3579,14 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             mContext.getSystemService(InputMethodManager.class)
                     .addVirtualStylusIdForTestSession();
         }, Manifest.permission.TEST_INPUT_METHOD);
+    }
+
+    private void setStylusWindowIdleTimeoutForTest(InputMethodManager imm, long timeout) {
+        if (timeout != 0) {
+            mNeedsResetStylusWindowIdleTimeout = true;
+        }
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> imm.setStylusWindowIdleTimeoutForTest(timeout));
     }
 
     private String getDefaultLauncher() throws Exception {

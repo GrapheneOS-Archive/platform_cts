@@ -93,8 +93,8 @@ public final class Utils {
         return Arrays.stream(getContext().getSystemService(DisplayManager.class).getDisplays())
                 .map(Display::getSupportedModes)
                 .flatMap(Stream::of)
-                .max(Comparator.comparing(Display.Mode::getPhysicalHeight))
-                .orElseThrow(() -> new RuntimeException("Failed to determine max height"))
+                .max(Comparator.comparing(Display.Mode::getPhysicalWidth))
+                .orElseThrow(() -> new RuntimeException("Failed to determine max width"))
                 .getPhysicalWidth();
     }
 
@@ -134,6 +134,49 @@ public final class Utils {
         return Math.max(
                 (int) (maxDiagonalPixels / diagonalInch),
                 ctxt.getResources().getConfiguration().densityDpi);
+    }
+
+    public static int getMaxDisplayDim(Display display) {
+        return Math.max(getDisplayMaxWidth(display), getDisplayMaxHeight(display));
+    }
+
+    public static int getMinDisplayDim(Display display) {
+        return Math.min(getDisplayMaxWidth(display), getDisplayMaxHeight(display));
+    }
+
+    public static int getDisplayMaxWidth(Display display) {
+        return Arrays.stream(display.getSupportedModes())
+                .max(Comparator.comparing(Display.Mode::getPhysicalWidth))
+                .orElseThrow(() -> new RuntimeException("Failed to determine max width"))
+                .getPhysicalWidth();
+    }
+
+    public static int getDisplayMaxHeight(Display display) {
+        return Arrays.stream(display.getSupportedModes())
+                .max(Comparator.comparing(Display.Mode::getPhysicalHeight))
+                .orElseThrow(() -> new RuntimeException("Failed to determine max height"))
+                .getPhysicalHeight();
+    }
+
+    public static int getDisplayDpi(Display display) {
+        Context displayContext = getContext().createDisplayContext(display);
+        int widthPixels = display.getMode().getPhysicalWidth();
+        int heightPixels = display.getMode().getPhysicalHeight();
+        DisplayMetrics metrics = displayContext.getResources().getDisplayMetrics();
+        final double widthInch = (double) widthPixels / (double) metrics.xdpi;
+        final double heightInch = (double) heightPixels / (double) metrics.ydpi;
+        final double diagonalInch = Math.sqrt(widthInch * widthInch + heightInch * heightInch);
+        final double maxDiagonalPixels =
+                Arrays.stream(display.getSupportedModes())
+                        .mapToDouble(m
+                        -> Math.sqrt(Math.pow(m.getPhysicalWidth(), 2)
+                                + Math.pow(m.getPhysicalHeight(), 2)))
+                        .max()
+                        .orElse(0.0);
+        // Use max of computed dpi and advertised dpi as these values differ in some devices.
+        return Math.max(
+                (int) (maxDiagonalPixels / diagonalInch),
+                displayContext.getResources().getConfiguration().densityDpi);
     }
 
     /** Get {@link ActivityManager.MemoryInfo#totalMem} in Mb. */

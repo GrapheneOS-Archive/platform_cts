@@ -108,7 +108,6 @@ class AgentTaskInteractiveTest {
 
     @Test
     @Interactive
-    // TODO(b/525112978) @CddTest(requirement = "Exposes a user setting")
     @ApiTest(apis = ["android.app.StatusBarManager#canSetTaskAgent"])
     fun testUserSetting_togglesUnderlyingSetting() {
         Step.execute(GoToSettingsAndToggleOffStep::class.java)

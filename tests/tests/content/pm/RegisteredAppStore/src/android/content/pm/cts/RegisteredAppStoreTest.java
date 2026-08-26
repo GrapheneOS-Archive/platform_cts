@@ -115,17 +115,27 @@ public class RegisteredAppStoreTest {
     private static final String TEST_EMPTY_APK_PATH = TEST_APK_DIR + "CtsEmptyTestApp.apk";
     private static final String TEST_EMPTY_APK_V2_PATH = TEST_APK_DIR + "CtsEmptyTestAppV2.apk";
 
+    private static final String ARCHIVE_TEST_APP_PACKAGE_NAME =
+            "android.packageinstaller.archive.cts.archiveapp";
+    private static final String TEST_ARCHIVE_APK_PATH = TEST_APK_DIR + "CtsArchiveTestApp.apk";
+
     private static final String ACTION_INSTALL_PACKAGE =
             "android.packageinstaller.cts.cuj.registeredappstore.action.INSTALL_PACKAGE";
     private static final String ACTION_INSTALL_RESULT =
             "android.content.pm.cts.registeredappstore.INSTALL_RESULT";
     private static final String ACTION_SESSION_COMMIT_STATUS =
             "android.content.pm.cts.SESSION_COMMIT_STATUS";
-    private static final String EXTRA_APK_PATH = "extra_apk_path";
+    private static final String ACTION_REQUEST_UNARCHIVE =
+            "android.packageinstaller.cts.cuj.registeredappstore.action.REQUEST_UNARCHIVE";
+    private static final String ACTION_UNARCHIVE_RECEIVED =
+            "android.packageinstaller.cts.cuj.registeredappstore.action.UNARCHIVE_RECEIVED";
     private static final String EXTRA_PACKAGE_NAME = "extra_package_name";
     private static final String EXTRA_REQUEST_UPDATE_OWNERSHIP = "extra_request_update_ownership";
-    private static final String EXTRA_APK_BYTES = "extra_apk_bytes";
     private static final String EXTRA_CALLBACK_ACTION = "extra_callback_action";
+    private static final String EXTRA_UNARCHIVE_ID = "extra_unarchive_id";
+    private static final String EXTRA_UNARCHIVE_PACKAGE_NAME = "extra_unarchive_package_name";
+    private static final String PERMISSION_INSTALL_PACKAGES_AS_REGISTERED_APP_STORE =
+            "android.permission.INSTALL_PACKAGES_AS_REGISTERED_APP_STORE";
 
     private static final String ALLOWLIST_DEVELOPER_NAME = "CTS_Developer";
     private static final String ALLOWLIST_STORE_URL = "https://example.com/store";
@@ -167,6 +177,7 @@ public class RegisteredAppStoreTest {
     public void tearDown() throws Exception {
         removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
         uninstallPackage(EMPTY_TEST_APP_PACKAGE_NAME);
+        uninstallPackage(ARCHIVE_TEST_APP_PACKAGE_NAME);
         uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
         runShellCommand("cmd appops reset " + REGISTERED_APP_STORE_PACKAGE_NAME);
     }
@@ -362,7 +373,8 @@ public class RegisteredAppStoreTest {
     public void testInstallRegisteredAppStore_withoutAllowlist_roleNotGranted() {
         installPackage(TEST_APK_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -372,7 +384,8 @@ public class RegisteredAppStoreTest {
 
         installPackage(TEST_APK_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
     }
 
     @Test
@@ -380,7 +393,8 @@ public class RegisteredAppStoreTest {
         allowlistPackageWithMetadata(
                 REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
         installPackage(TEST_APK_PATH);
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
 
         File apkFile = new File(TEST_APK_PATH);
         try (ParcelFileDescriptor pfd =
@@ -410,7 +424,8 @@ public class RegisteredAppStoreTest {
 
         installPackage(TEST_APK_MISSING_PERMISSION_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -420,7 +435,8 @@ public class RegisteredAppStoreTest {
 
         installPackage(TEST_APK_LOW_TARGET_SDK_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -430,7 +446,8 @@ public class RegisteredAppStoreTest {
 
         installPackage(TEST_APK_MISSING_RECEIVER_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -440,7 +457,8 @@ public class RegisteredAppStoreTest {
 
         installPackage(TEST_APK_MISSING_LAUNCHER_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -450,7 +468,8 @@ public class RegisteredAppStoreTest {
 
         installPackage(TEST_APK_MISSING_SHOW_APP_INFO_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -461,7 +480,8 @@ public class RegisteredAppStoreTest {
 
         installPackage(TEST_APK_MISSING_SESSION_DETAILS_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -472,7 +492,8 @@ public class RegisteredAppStoreTest {
 
         installPackage(TEST_APK_MISSING_POST_NOTIFICATIONS_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -483,7 +504,8 @@ public class RegisteredAppStoreTest {
 
         installPackage(TEST_APK_MISSING_INSTALL_PERMISSIONS_PATH);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -497,7 +519,8 @@ public class RegisteredAppStoreTest {
         installPackage(TEST_APK_PATH);
 
         // 3. Verify it holds the role
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
 
         // 4. Setup a listener for role changes while holding OBSERVE_ROLE_HOLDERS
         runWithShellPermissionIdentity(
@@ -528,7 +551,8 @@ public class RegisteredAppStoreTest {
                 },
                 android.Manifest.permission.OBSERVE_ROLE_HOLDERS);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
     }
 
     @Test
@@ -538,7 +562,8 @@ public class RegisteredAppStoreTest {
         installPackage(TEST_APK_PATH);
 
         // 2. Verify it does not hold the role
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
 
         // 3. Setup a listener for role changes while holding OBSERVE_ROLE_HOLDERS
         runWithShellPermissionIdentity(
@@ -572,7 +597,8 @@ public class RegisteredAppStoreTest {
                 },
                 android.Manifest.permission.OBSERVE_ROLE_HOLDERS);
 
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
     }
 
     @Test
@@ -582,7 +608,8 @@ public class RegisteredAppStoreTest {
         allowlistPackageWithMetadata(
                 REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
         executeAndWaitForRoleHolderStatus(() -> installPackage(TEST_APK_PATH), true);
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
 
         int uid = mContext.getPackageManager().getPackageUid(REGISTERED_APP_STORE_PACKAGE_NAME, 0);
         int initialMode =
@@ -606,7 +633,7 @@ public class RegisteredAppStoreTest {
         executeAndWaitForRoleHolderStatus(
                 () -> removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME), false);
         assertWithMessage("Registered app store role should be revoked after disallowlisting")
-                .that(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .that(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
                 .isFalse();
 
         // 4. Verify that OP_REQUEST_INSTALL_PACKAGES was granted
@@ -638,14 +665,16 @@ public class RegisteredAppStoreTest {
         allowlistPackageWithMetadata(
                 REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
         executeAndWaitForRoleHolderStatus(() -> installPackage(TEST_APK_PATH), true);
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
 
         int uid = mContext.getPackageManager().getPackageUid(REGISTERED_APP_STORE_PACKAGE_NAME, 0);
 
         // 2. Disallowlist without installing any target apps, waiting for role revocation
         executeAndWaitForRoleHolderStatus(
                 () -> removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME), false);
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isFalse();
 
         // 3. Verify that OP_REQUEST_INSTALL_PACKAGES was NOT granted
         int finalMode =
@@ -694,13 +723,14 @@ public class RegisteredAppStoreTest {
                                 ALLOWLIST_DEVELOPER_NAME,
                                 ALLOWLIST_STORE_URL),
                 true);
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
 
         // 4. Disallowlist without active installs, waiting for role revocation
         executeAndWaitForRoleHolderStatus(
                 () -> removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME), false);
         assertWithMessage("Registered app store role should be revoked after disallowlisting")
-                .that(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .that(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
                 .isFalse();
 
         // 5. Verify that OP_REQUEST_INSTALL_PACKAGES remains MODE_ALLOWED
@@ -725,7 +755,8 @@ public class RegisteredAppStoreTest {
                 (roleName, user) -> {
                     if (ROLE_REGISTERED_APP_STORE.equals(roleName)) {
                         boolean isHolder =
-                                hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME);
+                                hasRegisteredAppStoreRoleAndPermission(
+                                        REGISTERED_APP_STORE_PACKAGE_NAME);
                         if (isHolder == expectedHolder) {
                             latch.countDown();
                         }
@@ -777,7 +808,11 @@ public class RegisteredAppStoreTest {
                         + devUrl;
         runShellCommand(cmd);
         runShellCommand("pm wait-for-handler --timeout 2000");
-        runShellCommand("pm list registered-app-stores --force-fetch");
+        PollingCheck.waitFor(
+                10000,
+                () ->
+                        runShellCommand("pm list registered-app-stores --force-fetch")
+                                .contains("package:" + packageName));
     }
 
     private void removeAllowlistPackage(String packageName) {
@@ -790,13 +825,21 @@ public class RegisteredAppStoreTest {
         runShellCommand("pm wait-for-handler --timeout 2000");
     }
 
-    private boolean hasRegisteredAppStoreRole(String packageName) {
+    private boolean hasRegisteredAppStoreRoleAndPermission(String packageName) {
         return runWithShellPermissionIdentity(
                 () -> {
                     List<String> holders =
                             mRoleManager.getRoleHoldersAsUser(
                                     ROLE_REGISTERED_APP_STORE, Process.myUserHandle());
-                    return holders != null && holders.contains(packageName);
+                    boolean hasRole = holders != null && holders.contains(packageName);
+                    if (!hasRole) {
+                        return false;
+                    }
+                    return mContext.getPackageManager()
+                                    .checkPermission(
+                                            PERMISSION_INSTALL_PACKAGES_AS_REGISTERED_APP_STORE,
+                                            packageName)
+                            == PackageManager.PERMISSION_GRANTED;
                 },
                 android.Manifest.permission.MANAGE_ROLE_HOLDERS);
     }
@@ -809,14 +852,15 @@ public class RegisteredAppStoreTest {
                                 + " -t "
                                 + apkPath);
         assertThat(installResult).contains("Success");
+        runShellCommand("pm wait-for-handler --timeout 2000");
     }
 
     private void uninstallPackage(String packageName) {
-        runShellCommand(
-                "pm uninstall --user "
-                        + Process.myUserHandle().getIdentifier()
-                        + " "
-                        + packageName);
+        // Do not specify --user here: we must fully uninstall the package across all users in the
+        // system so that any leftover archived stubs or package settings are completely purged,
+        // preventing subsequent tests from treating new installations as updates.
+        runShellCommand("pm uninstall " + packageName);
+        runShellCommand("pm wait-for-handler --timeout 2000");
     }
 
     @Test
@@ -825,7 +869,8 @@ public class RegisteredAppStoreTest {
         allowlistPackageWithMetadata(
                 REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
         installPackage(TEST_APK_PATH);
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
 
         // 2. Initial installation of EmptyTestApp by Registered App Store with update ownership
         installAppViaRegisteredAppStore(
@@ -852,7 +897,8 @@ public class RegisteredAppStoreTest {
 
         // 4. Reinstall the Registered App Store
         installPackage(TEST_APK_PATH);
-        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
 
         // 5. Update EmptyTestApp to V2 requesting update ownership
         installAppViaRegisteredAppStore(
@@ -870,6 +916,215 @@ public class RegisteredAppStoreTest {
                 .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
         assertThat(installSourceInfo.getUpdateOwnerPackageName())
                 .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+    }
+
+    @Test
+    public void testReinstalledRegisteredAppStore_withoutUpdateOwnership_updatesSuccessfully()
+            throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 2. Initial installation of EmptyTestApp by Registered App Store without update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+
+        // Verify that EmptyTestApp is installed without update owner
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+
+        // 3. Uninstall the Registered App Store
+        uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // Verify that installing package is cleared
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+        assertThat(installSourceInfo.getInstallingPackageName()).isNull();
+
+        // 4. Reinstall the Registered App Store
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 5. Update EmptyTestApp to V2 without requesting update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_V2_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+        PackageInfo packageInfo =
+                mContext.getPackageManager().getPackageInfo(EMPTY_TEST_APP_PACKAGE_NAME, 0);
+        assertThat(packageInfo.getLongVersionCode()).isEqualTo(2);
+
+        // 6. Verify that Registered App Store is the installing package and update owner is still
+        // null
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+    }
+
+    @Test
+    public void testRegisteredAppStore_withoutUpdateOwnership_updatesSuccessfully()
+            throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 2. Initial installation of EmptyTestApp by Registered App Store without update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+
+        // Verify that EmptyTestApp is installed with Registered App Store as installer of record
+        // and no update owner
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+
+        // 3. Update EmptyTestApp to V2 without requesting update ownership (same installer of
+        // record)
+        runShellCommand("am force-stop " + REGISTERED_APP_STORE_PACKAGE_NAME);
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_V2_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+        PackageInfo packageInfo =
+                mContext.getPackageManager().getPackageInfo(EMPTY_TEST_APP_PACKAGE_NAME, 0);
+        assertThat(packageInfo.getLongVersionCode()).isEqualTo(2);
+
+        // 4. Verify that Registered App Store is still the installing package and update owner is
+        // still null
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+    }
+
+    @Test
+    public void testReinstalledRegisteredAppStore_initialWithoutOwnership_updatesWithOwnership()
+            throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 2. Initial installation of EmptyTestApp by Registered App Store without update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+
+        // Verify that EmptyTestApp is installed without update owner
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+
+        // 3. Uninstall the Registered App Store
+        uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // Verify that installing package is cleared
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+        assertThat(installSourceInfo.getInstallingPackageName()).isNull();
+
+        // 4. Reinstall the Registered App Store
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 5. Update EmptyTestApp to V2 requesting update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_V2_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ true);
+        PackageInfo packageInfo =
+                mContext.getPackageManager().getPackageInfo(EMPTY_TEST_APP_PACKAGE_NAME, 0);
+        assertThat(packageInfo.getLongVersionCode()).isEqualTo(2);
+
+        // 6. Verify that silent update succeeded and update owner is still null (cannot gain
+        // ownership on update if not originally claimed)
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+    }
+
+    @Test
+    public void testReinstalledRegisteredAppStore_initialWithOwnership_updatesWithoutOwnership()
+            throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 2. Initial installation of EmptyTestApp by Registered App Store with update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ true);
+
+        // Verify that EmptyTestApp is installed and Registered App Store is the update owner
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // 3. Uninstall the Registered App Store
+        uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // Verify that update owner and installing package are cleared
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+        assertThat(installSourceInfo.getInstallingPackageName()).isNull();
+
+        // 4. Reinstall the Registered App Store
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        // 5. Update EmptyTestApp to V2 without requesting update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_V2_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+        PackageInfo packageInfo =
+                mContext.getPackageManager().getPackageInfo(EMPTY_TEST_APP_PACKAGE_NAME, 0);
+        assertThat(packageInfo.getLongVersionCode()).isEqualTo(2);
+
+        // 6. Verify that silent update succeeded and update owner is null (relinquished ownership)
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
     }
 
     private void installAppViaRegisteredAppStore(
@@ -905,26 +1160,161 @@ public class RegisteredAppStoreTest {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             TestApis.activities().startActivity(launchIntent);
 
-            byte[] apkBytes = Files.readAllBytes(new File(apkPath).toPath());
-            Intent intent = new Intent(ACTION_INSTALL_PACKAGE);
+            Uri apkUri = Uri.parse("content://" + TestFileProvider.AUTHORITY + apkPath);
+            mContext.grantUriPermission(
+                    REGISTERED_APP_STORE_PACKAGE_NAME,
+                    apkUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                Intent intent = new Intent(ACTION_INSTALL_PACKAGE);
+                intent.setComponent(
+                        new ComponentName(
+                                REGISTERED_APP_STORE_PACKAGE_NAME,
+                                "android.packageinstaller.cts.cuj.app.InstallReceiver"));
+                intent.setData(apkUri);
+                intent.putExtra(EXTRA_PACKAGE_NAME, packageName);
+                intent.putExtra(EXTRA_REQUEST_UPDATE_OWNERSHIP, requestUpdateOwnership);
+                intent.putExtra(EXTRA_CALLBACK_ACTION, ACTION_INSTALL_RESULT);
+                intent.addFlags(
+                        Intent.FLAG_RECEIVER_FOREGROUND
+                                | Intent.FLAG_INCLUDE_STOPPED_PACKAGES
+                                | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                mContext.sendBroadcast(intent);
+
+                boolean finished = latch.await(30, TimeUnit.SECONDS);
+                assertWithMessage("Install finished within timeout").that(finished).isTrue();
+                assertWithMessage("Install status: " + resultMessage[0])
+                        .that(resultStatus[0])
+                        .isEqualTo(PackageInstaller.STATUS_SUCCESS);
+            } finally {
+                mContext.revokeUriPermission(apkUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+        } finally {
+            mContext.unregisterReceiver(receiver);
+        }
+    }
+
+    @Test
+    public void testRegisteredAppStore_requestUnarchive_bypassesConfirmation() throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+
+        // 2. Install test app via Registered App Store with update ownership
+        installAppViaRegisteredAppStore(
+                TEST_ARCHIVE_APK_PATH,
+                ARCHIVE_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ true);
+
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(ARCHIVE_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // 3. Archive test app
+        archiveApp(ARCHIVE_TEST_APP_PACKAGE_NAME);
+        PackageInfo packageInfo =
+                mContext.getPackageManager()
+                        .getPackageInfo(
+                                ARCHIVE_TEST_APP_PACKAGE_NAME,
+                                PackageManager.PackageInfoFlags.of(
+                                        PackageManager.MATCH_ARCHIVED_PACKAGES));
+        assertThat(packageInfo.applicationInfo.isArchived).isTrue();
+
+        // 4. Request unarchive via Registered App Store and verify unarchive broadcast is received
+        // directly without confirmation
+        requestUnarchiveViaRegisteredAppStore(ARCHIVE_TEST_APP_PACKAGE_NAME);
+    }
+
+    @Test
+    public void
+            testRegisteredAppStore_requestUnarchive_withoutUpdateOwnership_bypassesConfirmation()
+                    throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+
+        // 2. Install test app via Registered App Store without update ownership
+        installAppViaRegisteredAppStore(
+                TEST_ARCHIVE_APK_PATH,
+                ARCHIVE_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ false);
+
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(ARCHIVE_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+
+        // 3. Archive test app
+        archiveApp(ARCHIVE_TEST_APP_PACKAGE_NAME);
+        PackageInfo packageInfo =
+                mContext.getPackageManager()
+                        .getPackageInfo(
+                                ARCHIVE_TEST_APP_PACKAGE_NAME,
+                                PackageManager.PackageInfoFlags.of(
+                                        PackageManager.MATCH_ARCHIVED_PACKAGES));
+        assertThat(packageInfo.applicationInfo.isArchived).isTrue();
+
+        // 4. Request unarchive via Registered App Store and verify unarchive broadcast is received
+        // directly without confirmation
+        requestUnarchiveViaRegisteredAppStore(ARCHIVE_TEST_APP_PACKAGE_NAME);
+    }
+
+    private void archiveApp(String packageName) throws Exception {
+        runShellCommand(
+                "pm archive --user " + Process.myUserHandle().getIdentifier() + " " + packageName);
+        runShellCommand("pm wait-for-handler --timeout 2000");
+        PackageInfo packageInfo =
+                mContext.getPackageManager()
+                        .getPackageInfo(
+                                packageName,
+                                PackageManager.PackageInfoFlags.of(
+                                        PackageManager.MATCH_ARCHIVED_PACKAGES));
+        assertThat(packageInfo.applicationInfo.isArchived).isTrue();
+    }
+
+    private void requestUnarchiveViaRegisteredAppStore(String packageName) throws Exception {
+        final CountDownLatch unarchiveLatch = new CountDownLatch(1);
+        final int[] receivedUnarchiveId = new int[] {-1};
+        final String[] receivedPackageName = new String[1];
+
+        BroadcastReceiver unarchiveReceiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        receivedUnarchiveId[0] = intent.getIntExtra(EXTRA_UNARCHIVE_ID, -1);
+                        receivedPackageName[0] =
+                                intent.getStringExtra(EXTRA_UNARCHIVE_PACKAGE_NAME);
+                        unarchiveLatch.countDown();
+                    }
+                };
+
+        mContext.registerReceiver(
+                unarchiveReceiver,
+                new IntentFilter(ACTION_UNARCHIVE_RECEIVED),
+                Context.RECEIVER_EXPORTED);
+
+        try {
+            Intent intent = new Intent(ACTION_REQUEST_UNARCHIVE);
             intent.setComponent(
                     new ComponentName(
                             REGISTERED_APP_STORE_PACKAGE_NAME,
                             "android.packageinstaller.cts.cuj.app.InstallReceiver"));
-            intent.putExtra(EXTRA_APK_BYTES, apkBytes);
             intent.putExtra(EXTRA_PACKAGE_NAME, packageName);
-            intent.putExtra(EXTRA_REQUEST_UPDATE_OWNERSHIP, requestUpdateOwnership);
-            intent.putExtra(EXTRA_CALLBACK_ACTION, ACTION_INSTALL_RESULT);
             intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
             mContext.sendBroadcast(intent);
 
-            boolean finished = latch.await(30, TimeUnit.SECONDS);
-            assertWithMessage("Install finished within timeout").that(finished).isTrue();
-            assertWithMessage("Install status: " + resultMessage[0])
-                    .that(resultStatus[0])
-                    .isEqualTo(PackageInstaller.STATUS_SUCCESS);
+            boolean finished = unarchiveLatch.await(30, TimeUnit.SECONDS);
+            assertWithMessage("Unarchive broadcast received within timeout")
+                    .that(finished)
+                    .isTrue();
+            assertThat(receivedUnarchiveId[0]).isGreaterThan(0);
+            assertThat(receivedPackageName[0]).isEqualTo(packageName);
         } finally {
-            mContext.unregisterReceiver(receiver);
+            mContext.unregisterReceiver(unarchiveReceiver);
         }
     }
 }

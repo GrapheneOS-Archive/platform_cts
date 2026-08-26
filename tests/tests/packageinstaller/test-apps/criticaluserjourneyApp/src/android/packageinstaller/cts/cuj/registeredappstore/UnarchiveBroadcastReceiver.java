@@ -19,10 +19,26 @@ package android.packageinstaller.cts.cuj.registeredappstore;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInstaller;
 
 public class UnarchiveBroadcastReceiver extends BroadcastReceiver {
+    public static final String ACTION_UNARCHIVE_RECEIVED =
+            "android.packageinstaller.cts.cuj.registeredappstore.action.UNARCHIVE_RECEIVED";
+    public static final String EXTRA_UNARCHIVE_ID = "extra_unarchive_id";
+    public static final String EXTRA_UNARCHIVE_PACKAGE_NAME = "extra_unarchive_package_name";
+
     @Override
     public void onReceive(Context context, Intent intent) {
-        // No-op for testing
+        if (Intent.ACTION_UNARCHIVE_PACKAGE.equals(intent.getAction())) {
+            int unarchiveId = intent.getIntExtra(PackageInstaller.EXTRA_UNARCHIVE_ID, -1);
+            String unarchivePackageName =
+                    intent.getStringExtra(PackageInstaller.EXTRA_UNARCHIVE_PACKAGE_NAME);
+            Intent resultIntent = new Intent(ACTION_UNARCHIVE_RECEIVED);
+            resultIntent.putExtra(EXTRA_UNARCHIVE_ID, unarchiveId);
+            resultIntent.putExtra(EXTRA_UNARCHIVE_PACKAGE_NAME, unarchivePackageName);
+            resultIntent.addFlags(
+                    Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+            context.sendBroadcast(resultIntent);
+        }
     }
 }

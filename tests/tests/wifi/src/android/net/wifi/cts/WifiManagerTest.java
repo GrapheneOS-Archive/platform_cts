@@ -2497,6 +2497,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         }
     }
 
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     @Test
     public void testStartLocalOnlyHotspotWithBssidFailsWithoutPermission() throws Exception {
         if (!sWifiManager.isPortableHotspotSupported()) {

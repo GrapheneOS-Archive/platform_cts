@@ -100,11 +100,11 @@ public class KinematicScrollerSystemTest {
     }
 
     @Test
-    public void advanceTo_advancesState() {
+    public void advanceTo_Millis_advancesState() {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
 
         long currentTime = INITIAL_TIME_MILLIS + 100L;
-        mUnderTest.advanceTo(currentTime);
+        mUnderTest.advanceToMillis(currentTime);
 
         assertTrue(
                 "The position must advance",
@@ -122,7 +122,7 @@ public class KinematicScrollerSystemTest {
     public void accumulateVelocityOrRestart_velocityIsAccumulated() {
         // Reference run (no accumulation)
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
-        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
+        mUnderTest.advanceToMillis(INITIAL_TIME_MILLIS + 100L);
         float referenceVelocity = mUnderTest.getCurrentVelocity();
 
         // Reset and start a new session for accumulation test
@@ -138,7 +138,7 @@ public class KinematicScrollerSystemTest {
                 "Accumulation request above the threshold must accumulate velocity",
                 mUnderTest.isAccumulatingVelocity());
 
-        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
+        mUnderTest.advanceToMillis(INITIAL_TIME_MILLIS + 100L);
         float acceleratedVelocity = mUnderTest.getCurrentVelocity();
 
         assertTrue(
@@ -162,7 +162,7 @@ public class KinematicScrollerSystemTest {
                 mUnderTest.getCurrentVelocity(),
                 0.0f);
 
-        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
+        mUnderTest.advanceToMillis(INITIAL_TIME_MILLIS + 100L);
         assertTrue(
                 "The new velocity should decelerate (i.e., its magnitude decreases) relative to the"
                         + " previous velocity",
@@ -306,7 +306,7 @@ public class KinematicScrollerSystemTest {
         KinematicScrollerSystem copy = createScroller();
         copy.copyFrom(mUnderTest);
 
-        copy.advanceTo(INITIAL_TIME_MILLIS + 100L);
+        copy.advanceToMillis(INITIAL_TIME_MILLIS + 100L);
 
         assertEquals(
                 "The original position must not change",
@@ -327,14 +327,14 @@ public class KinematicScrollerSystemTest {
     @Test
     public void setDragMultiplier_higherMultiplier_travelsLessAndDeceleratesFaster() {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
-        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
+        mUnderTest.advanceToMillis(INITIAL_TIME_MILLIS + 100L);
         float defaultPosition = mUnderTest.getCurrentPosition();
         float defaultVelocity = mUnderTest.getCurrentVelocity();
 
         mUnderTest.reset();
         mUnderTest.setDragMultiplier(2.0f);
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
-        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
+        mUnderTest.advanceToMillis(INITIAL_TIME_MILLIS + 100L);
         float highDragPosition = mUnderTest.getCurrentPosition();
         float highDragVelocity = mUnderTest.getCurrentVelocity();
 
@@ -369,11 +369,11 @@ public class KinematicScrollerSystemTest {
 
         KinematicScrollerSystem slowFlingScroller = createScroller();
         slowFlingScroller.setInitialState(INITIAL_POSITION, slowVelocity, INITIAL_TIME_MILLIS);
-        slowFlingScroller.advanceTo(targetTime);
+        slowFlingScroller.advanceToMillis(targetTime);
 
         KinematicScrollerSystem fastFlingScroller = createScroller();
         fastFlingScroller.setInitialState(INITIAL_POSITION, fastVelocity, INITIAL_TIME_MILLIS);
-        fastFlingScroller.advanceTo(targetTime);
+        fastFlingScroller.advanceToMillis(targetTime);
 
         float slowRelativeDistance =
                 (slowFlingScroller.getCurrentPosition() - INITIAL_POSITION) / slowVelocity;

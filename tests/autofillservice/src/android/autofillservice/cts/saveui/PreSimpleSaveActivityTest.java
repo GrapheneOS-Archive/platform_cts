@@ -312,6 +312,7 @@ public class PreSimpleSaveActivityTest
         // Go back and make sure it's showing the right activity.
         // first BACK cancels save dialog
         mUiBot.pressBack();
+        mUiBot.assertShownByRelativeId(WelcomeActivity.ID_WELCOME);
         // second BACK cancel WelcomeActivity
         mUiBot.pressBack();
         assertActivityShownInBackground(SimpleSaveActivity.class);

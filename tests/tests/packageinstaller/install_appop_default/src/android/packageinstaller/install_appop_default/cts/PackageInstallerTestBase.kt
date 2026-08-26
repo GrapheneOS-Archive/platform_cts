@@ -17,6 +17,7 @@
 package android.packageinstaller.install_appop_default.cts
 
 import android.app.PendingIntent
+import android.app.PendingIntent.FLAG_MUTABLE
 import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -148,7 +149,7 @@ open class PackageInstallerTestBase {
             val pendingIntent = PendingIntent.getBroadcast(context, 0,
                     Intent(INSTALL_ACTION_CB).setPackage(context.packageName)
                             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
-                    FLAG_UPDATE_CURRENT)
+                    FLAG_UPDATE_CURRENT or FLAG_MUTABLE)
             session.commit(pendingIntent.intentSender)
         }
 

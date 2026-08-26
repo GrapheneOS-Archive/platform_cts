@@ -21,7 +21,6 @@ import static android.server.wm.CtsWindowInfoUtils.waitForStableWindowGeometry;
 import static android.view.Surface.ROTATION_270;
 import static android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateScaledMirroredActivitySize;
 import static android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateTaskMirroredActivitySize;
-import static android.virtualdevice.cts.common.MirroringHierarchyValidator.getContainerSizeFromActivity;
 import static android.virtualdevice.cts.common.MirroringHierarchyValidator.supportsRotation;
 import static android.virtualdevice.cts.common.MirroringHierarchyValidator.validateMirroredHierarchy;
 

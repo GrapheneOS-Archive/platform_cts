@@ -109,7 +109,6 @@ public class MediaMetricsAtomHostSideTests {
         resetProperties();
     }
 
-
     @Test
     public void testPlaybackStateEvent() throws Exception {
         turnOnForTesting();
@@ -727,28 +726,46 @@ public class MediaMetricsAtomHostSideTests {
     }
 
     /**
-     * Open aaudio low latency output stream and then close
+     * Open AAudio low latency output stream and then close.
      */
     @Test
     public native void testAAudioLowLatencyOutputStream();
 
     /**
-     * Open aaudio low latency input stream and then close
+     * Open AAudio low latency input stream and then close.
      */
     @Test
     public native void testAAudioLowLatencyInputStream();
 
     /**
-     * Open aaudio legacy output stream and then close
+     * Open AAudio legacy output stream and then close.
      */
     @Test
     public native void testAAudioLegacyOutputStream();
 
     /**
-     * Open aaudio legacy input stream and then close
+     * Open AAudio legacy input stream and then close.
      */
     @Test
     public native void testAAudioLegacyInputStream();
+
+    /**
+     * Open AAudio power saving output stream and then close.
+     */
+    @Test
+    public native void testAAudioPowerSavingOutputStream();
+
+    /**
+     * Open AAudio power saving input stream and then close.
+     */
+    @Test
+    public native void testAAudioPowerSavingInputStream();
+
+    /**
+     * Open AAudio power saving offloaded output stream and then close.
+     */
+    @Test
+    public native void testAAudioPowerSavingOffloadedOutputStream();
 
     @Test
     public void testMidiMetrics() throws Exception {
@@ -775,10 +792,12 @@ public class MediaMetricsAtomHostSideTests {
             b.putString("mediaprocessingevent-processor-name", "test.processor");
             b.putInt("mediaprocessingevent-event", 1); // EVENT_INITIALIZE
             b.putInt("mediaprocessingevent-status", 1); // STATUS_SUCCEEDED
-            b.putIntArray("mediaprocessingevent-components", new int[] {1}); // COMPONENT_AUDIO_SPEED_ADJUSTMENT
+            // COMPONENT_AUDIO_SPEED_ADJUSTMENT
+            b.putIntArray("mediaprocessingevent-components", new int[] {1});
             b.putIntArray("mediaprocessingevent-component-scopes", new int[] {0});
             b.putLong("mediaprocessingevent-flags", 123L);
-            b.putIntArray("mediaprocessingevent-metrics", new int[] {1}); // METRIC_AUDIO_SPEED_ADJUSTMENT_FACTOR
+            // METRIC_AUDIO_SPEED_ADJUSTMENT_FACTOR
+            b.putIntArray("mediaprocessingevent-metrics", new int[] {1});
             b.putLongArray("mediaprocessingevent-metric-values", new long[] {15000L}); // 1.5x speed
             s.reportBundleMetrics(b);
             writeSessionIdToFile(s.getSessionId().getStringId());
@@ -823,7 +842,9 @@ public class MediaMetricsAtomHostSideTests {
             b.putIntArray("mediaprocessingevent-component-scopes", new int[] {0});
             b.putLong("mediaprocessingevent-flags", 123L);
             b.putIntArray("mediaprocessingevent-metrics", new int[] {1});
-            b.putLongArray("mediaprocessingevent-metric-values", new long[] {15000L, 99L}); // Mismatch
+            b.putLongArray(
+                    "mediaprocessingevent-metric-values",
+                    new long[] {15000L, 99L}); // Mismatch
             s.reportBundleMetrics(b);
             writeSessionIdToFile(s.getSessionId().getStringId());
         }

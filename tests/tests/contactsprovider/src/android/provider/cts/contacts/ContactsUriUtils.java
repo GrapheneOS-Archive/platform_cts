@@ -46,7 +46,7 @@ public class ContactsUriUtils {
     }
 
     // "-" : Query not supported.
-    // "!" : Can't query because it requires the cross-user permission.
+    // "!" : Can't query because it requires additional permissions (e.g. cross-user or MANAGE_CONTACTS_PICKER_SESSION).
     // "d" : supports delete.
     // "u" : supports update.
     // "i" : supports insert.
@@ -68,6 +68,8 @@ public class ContactsUriUtils {
         {"content://com.android.contacts/contacts_corp/1/display_photo", "-r"},
         {"content://com.android.contacts/contacts/filter", "s"},
         {"content://com.android.contacts/contacts/filter/XXX", "s"},
+        {"content://com.android.contacts/contacts/mimes", "!"},
+        {"content://com.android.contacts/contacts/mimes/filter/XXX", "!"},
         {"content://com.android.contacts/contacts/lookup/nlookup", "sud"},
         {"content://com.android.contacts/contacts/lookup/nlookup/data", "t"},
         {"content://com.android.contacts/contacts/lookup/nlookup/photo", "tr"},

@@ -22,6 +22,7 @@ import android.computercontrol.testapp.common.TestAppFocusRequester
 import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.content.ComponentName
 import android.content.Intent
+import android.server.wm.LockScreenSession
 import android.util.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
@@ -557,6 +558,43 @@ class ComputerControlInteractionTest {
             assertText("", "")
             assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
                 .isEqualTo(textFieldId)
+        }
+
+    @Test
+    fun insertText_deviceLocked_succeeds() =
+        launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
+            LockScreenSession(getInstrumentation(), computerControlRule.windowManagerStateHelper)
+                .use { lockSession ->
+                    lockSession.setLockCredential().gotoKeyguard()
+
+                    // Insert text1 to text field 1.
+                    val text1 = "Hello World"
+                    val text2 = "Goodbye World"
+                    focusRequester.requestFocus(Constants.TEXT_FIELD_1)
+                    testAppAgent.insertText(text1)
+                    var insertText1 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
+                    assertThat(insertText1.textFieldId).isEqualTo(Constants.TEXT_FIELD_1)
+                    assertThat(insertText1.text).isEqualTo(text1)
+                    assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                        .isEqualTo(Constants.TEXT_FIELD_1)
+
+                    // Insert text2 to text field 1 again.
+                    testAppAgent.insertText(text2)
+                    insertText1 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
+                    assertThat(insertText1.textFieldId).isEqualTo(Constants.TEXT_FIELD_1)
+                    assertThat(insertText1.text).isEqualTo(text2)
+                    assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                        .isEqualTo(Constants.TEXT_FIELD_1)
+
+                    // Insert text2 to text field 2.
+                    focusRequester.requestFocus(Constants.TEXT_FIELD_2)
+                    testAppAgent.insertText(text2)
+                    val insertText2 = testAppInteractions.nextAction<Action.TextFieldValueChange>()
+                    assertThat(insertText2.textFieldId).isEqualTo(Constants.TEXT_FIELD_2)
+                    assertThat(insertText2.text).isEqualTo(text2)
+                    assertThat(testAppInteractions.nextAction<Action.TextFieldCommit>().textFieldId)
+                        .isEqualTo(Constants.TEXT_FIELD_2)
+                }
         }
 
     @Test

@@ -16,8 +16,8 @@
 package com.android.bedstead.nene.notifications
 
 import java.time.Duration
-import java.util.ArrayDeque
 import java.util.Deque
+import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.TimeUnit
 
 /**
@@ -30,7 +30,7 @@ class NotificationListener internal constructor(private val notifications: Notif
         NeneNotificationListenerService.run {
             connectedLatch.await(60, TimeUnit.SECONDS)
             instance.get()?.let { instance ->
-                ArrayDeque(instance.activeNotifications.map { Notification(it) })
+                ConcurrentLinkedDeque(instance.activeNotifications.map { Notification(it) })
             } ?: throw IllegalStateException("NeneNotificationListenerService instance not " +
                     "established due to onListenerConnected callback not invoked")
         }

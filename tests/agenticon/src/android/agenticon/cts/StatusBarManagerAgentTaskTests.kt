@@ -181,8 +181,8 @@ class StatusBarManagerAgentTaskTests {
         }
     }
 
-    // @CddTest(requirement= "AgentTask is required if ACE is supported") // Need correct CDD number
     @Test
+    @ApiTest(apis = ["android.app.StatusBarManager#isAgentTaskFeatureSupported"])
     fun testAgentTaskSupportedIfPCMExists() {
         if (context.getSystemService(PersonalContextManager::class.java) != null) {
             assertThat(statusBarManager.isAgentTaskFeatureSupported()).isTrue()

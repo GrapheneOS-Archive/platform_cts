@@ -24,9 +24,6 @@ import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.util.Log;
 
-import java.io.ByteArrayInputStream;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
@@ -37,28 +34,61 @@ public class InstallReceiver extends BroadcastReceiver {
             "android.packageinstaller.cts.cuj.registeredappstore.action.INSTALL_PACKAGE";
     public static final String ACTION_INSTALL_RESULT =
             "android.packageinstaller.cts.cuj.registeredappstore.action.INSTALL_RESULT";
+    public static final String ACTION_REQUEST_UNARCHIVE =
+            "android.packageinstaller.cts.cuj.registeredappstore.action.REQUEST_UNARCHIVE";
 
-    public static final String EXTRA_APK_BYTES = "extra_apk_bytes";
-    public static final String EXTRA_APK_PATH = "extra_apk_path";
-    public static final String EXTRA_APK_URI = "extra_apk_uri";
     public static final String EXTRA_PACKAGE_NAME = "extra_package_name";
     public static final String EXTRA_REQUEST_UPDATE_OWNERSHIP = "extra_request_update_ownership";
     public static final String EXTRA_CALLBACK_ACTION = "extra_callback_action";
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (ACTION_REQUEST_UNARCHIVE.equals(intent.getAction())) {
+            final String packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME);
+            final String callbackAction = intent.getStringExtra(EXTRA_CALLBACK_ACTION);
+            try {
+                PackageInstaller packageInstaller =
+                        context.getPackageManager().getPackageInstaller();
+                Intent statusIntent = new Intent(context, InstallStatusReceiver.class);
+                if (callbackAction != null) {
+                    statusIntent.putExtra(EXTRA_CALLBACK_ACTION, callbackAction);
+                }
+                PendingIntent pendingIntent =
+                        PendingIntent.getBroadcast(
+                                context,
+                                0,
+                                statusIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                packageInstaller.requestUnarchive(packageName, pendingIntent.getIntentSender());
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to request unarchive", e);
+                if (callbackAction != null) {
+                    Intent errorIntent = new Intent(callbackAction);
+                    errorIntent.putExtra(
+                            PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_INVALID);
+                    errorIntent.putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, e.getMessage());
+                    errorIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+                    context.sendBroadcast(errorIntent);
+                }
+            }
+            return;
+        }
+
         if (!ACTION_INSTALL_PACKAGE.equals(intent.getAction())) {
             return;
         }
 
-        final byte[] apkBytes = intent.getByteArrayExtra(EXTRA_APK_BYTES);
-        final String apkPath = intent.getStringExtra(EXTRA_APK_PATH);
-        final String apkUriString = intent.getStringExtra(EXTRA_APK_URI);
+        final Uri apkUri = intent.getData();
+        if (apkUri == null) {
+            Log.e(TAG, "No APK URI provided");
+            return;
+        }
         final String packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME);
         final boolean requestUpdateOwnership =
                 intent.getBooleanExtra(EXTRA_REQUEST_UPDATE_OWNERSHIP, false);
         final String callbackAction = intent.getStringExtra(EXTRA_CALLBACK_ACTION);
 
+        final PendingResult pendingResult = goAsync();
         new Thread(
                         () -> {
                             try {
@@ -78,8 +108,8 @@ public class InstallReceiver extends BroadcastReceiver {
                                         packageInstaller.openSession(sessionId);
 
                                 try (InputStream is =
-                                                getInputStream(
-                                                        context, apkBytes, apkPath, apkUriString);
+                                                context.getContentResolver()
+                                                        .openInputStream(apkUri);
                                         OutputStream os = session.openWrite("base.apk", 0, -1)) {
                                     byte[] buffer = new byte[65536];
                                     int len;
@@ -116,21 +146,10 @@ public class InstallReceiver extends BroadcastReceiver {
                                     errorIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
                                     context.sendBroadcast(errorIntent);
                                 }
+                            } finally {
+                                pendingResult.finish();
                             }
                         })
                 .start();
-    }
-
-    private InputStream getInputStream(
-            Context context, byte[] apkBytes, String apkPath, String apkUriString)
-            throws Exception {
-        if (apkBytes != null) {
-            return new ByteArrayInputStream(apkBytes);
-        } else if (apkUriString != null) {
-            return context.getContentResolver().openInputStream(Uri.parse(apkUriString));
-        } else if (apkPath != null) {
-            return new FileInputStream(new File(apkPath));
-        }
-        throw new IllegalArgumentException("No valid APK source provided");
     }
 }

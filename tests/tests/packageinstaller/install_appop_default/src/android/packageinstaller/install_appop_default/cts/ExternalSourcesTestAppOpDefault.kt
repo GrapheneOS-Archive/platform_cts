@@ -27,11 +27,11 @@ import androidx.test.uiautomator.Until
 import com.android.compatibility.common.util.AppOpsUtils
 import com.google.common.truth.Truth.assertThat
 import java.util.regex.Pattern
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -52,18 +52,20 @@ class ExternalSourcesTest : PackageInstallerTestBase() {
     }
 
     private fun assertInstallBlocked(errorMessage: String) {
-        if (Flags.useThreeButtonSideloadingAppScreen()) {
-            assertUiObject(errorMessage, By.res(Pattern.compile(".*:id/button_always_allow")))
-        } else {
-            assertUiObject(errorMessage, By.res(ALERT_DIALOG_TITLE_ID))
-        }
+        assertUiObject(errorMessage, By.res(Pattern.compile(".*:id/(alertTitle|button_always_allow)")))
         uiDevice.pressBack()
     }
 
     @Before
     fun verifyAppOpDefault() {
+        AppOpsUtils.setOpMode(packageName, APP_OP_STR, MODE_DEFAULT)
         assertThat(AppOpsUtils.getOpMode(packageName, APP_OP_STR))
                 .isEqualTo(MODE_DEFAULT)
+    }
+
+    @After
+    fun resetAppOpDefault() {
+        AppOpsUtils.setOpMode(packageName, APP_OP_STR, MODE_DEFAULT)
     }
 
     private fun defaultSourceTest(startInstallation: () -> Unit) {
@@ -79,13 +81,11 @@ class ExternalSourcesTest : PackageInstallerTestBase() {
     }
 
     @Test
-    @Ignore // TODO(b/150819885) this crashes because we restart the app when they request install perm
     fun defaultSourceTestViaIntent() {
         defaultSourceTest { startInstallationViaIntent() }
     }
 
     @Test
-    @Ignore // TODO(b/150819885) this crashes because we restart the app when they request install perm
     fun defaultSourceTestViaSession() {
         defaultSourceTest { startInstallationViaSession() }
     }

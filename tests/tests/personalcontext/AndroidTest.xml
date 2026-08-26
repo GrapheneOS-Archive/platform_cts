@@ -26,6 +26,16 @@
     <option name="exclude-annotation" value="com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile" />
     <option name="exclude-annotation" value="com.android.bedstead.multiuser.annotations.RequireRunOnSecondaryUser" />
 
+    <!-- Skip entire module if it is a watch -->
+    <object type="module_controller" class="com.android.tradefed.testtype.suite.module.DeviceFeatureModuleController">
+        <option name="forbidden-feature" value="android.hardware.type.watch" />
+    </object>
+
+    <!-- Skip entire module if it is an automotive device -->
+    <object type="module_controller" class="com.android.tradefed.testtype.suite.module.DeviceFeatureModuleController">
+        <option name="forbidden-feature" value="android.hardware.type.automotive" />
+    </object>
+
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="cmd personal_context set-test-mode enabled" />
         <option name="teardown-command" value="cmd personal_context set-test-mode disabled" />

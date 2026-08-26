@@ -63,7 +63,6 @@ import android.view.WindowManager
 import android.view.cts.surfacevalidator.BitmapPixelChecker
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateScaledMirroredActivitySize
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateTaskMirroredActivitySize
-import android.virtualdevice.cts.common.MirroringHierarchyValidator.getContainerSizeFromActivity
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.supportsRotation
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.validateMirroredHierarchy
 import android.virtualdevice.cts.common.VirtualDeviceRule
@@ -131,7 +130,7 @@ class VirtualDeviceMirroringTest {
     fun recordingOverlay_captureLayersBelow_overlayNotCaptured() {
         assumeFalse(
             "Mirroring secondary displays is not supported for visible background users",
-            userHelper.isVisibleBackgroundUser
+            userHelper.isVisibleBackgroundUser,
         )
         val testActivityIntent =
             Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
@@ -195,7 +194,7 @@ class VirtualDeviceMirroringTest {
     fun recordingOverlay_captureLayersBelow_multipleOverlays_onlyTopOverlayNotCaptured() {
         assumeFalse(
             "Mirroring secondary displays is not supported for visible background users",
-            userHelper.isVisibleBackgroundUser
+            userHelper.isVisibleBackgroundUser,
         )
         val testActivityIntent =
             Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
@@ -285,7 +284,7 @@ class VirtualDeviceMirroringTest {
     fun recordingOverlay_captureLayersBelow_multipleOverlays_neitherCaptured() {
         assumeFalse(
             "Mirroring secondary displays is not supported for visible background users",
-            userHelper.isVisibleBackgroundUser
+            userHelper.isVisibleBackgroundUser,
         )
         val testActivityIntent =
             Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
@@ -379,7 +378,7 @@ class VirtualDeviceMirroringTest {
     fun recordingOverlay_captureLayersBelow_overlayRemoved_secondOverlayCaptured() {
         assumeFalse(
             "Mirroring secondary displays is not supported for visible background users",
-            userHelper.isVisibleBackgroundUser
+            userHelper.isVisibleBackgroundUser,
         )
         val testActivityIntent =
             Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
@@ -553,7 +552,7 @@ class VirtualDeviceMirroringTest {
     ) {
         assumeFalse(
             "Mirroring secondary displays is not supported for visible background users",
-            userHelper.isVisibleBackgroundUser
+            userHelper.isVisibleBackgroundUser,
         )
         // Step 1: Create intent for launching the test Activity on the default display.
         val testActivityIntent = Intent(context, Activity::class.java)
@@ -685,7 +684,7 @@ class VirtualDeviceMirroringTest {
     fun fullDisplayMirror_recordsEntireScreen() {
         assumeFalse(
             "Mirroring secondary displays is not supported for visible background users",
-            userHelper.isVisibleBackgroundUser
+            userHelper.isVisibleBackgroundUser,
         )
         val testActivityIntent = Intent(context, Activity::class.java)
         ActivityScenario.launch<Activity>(testActivityIntent).use { scenario ->
@@ -704,10 +703,11 @@ class VirtualDeviceMirroringTest {
             scenario.onActivity { activity ->
                 val activityRect = Rect()
                 activity.window.decorView.getGlobalVisibleRect(activityRect)
-                val containerBounds = getContainerSizeFromActivity(activity)
+                val bounds = activity.windowManager.maximumWindowMetrics.bounds
+                val displaySize = Point(bounds.width(), bounds.height())
                 val mirroredSize =
                     calculateScaledMirroredActivitySize(
-                        containerBounds,
+                        displaySize,
                         virtualDisplay,
                         Point(activityRect.width(), activityRect.height()),
                     )
@@ -725,7 +725,7 @@ class VirtualDeviceMirroringTest {
     fun fullDisplayMirror_withRotation_recordsEntireScreen() {
         assumeFalse(
             "Mirroring secondary displays is not supported for visible background users",
-            userHelper.isVisibleBackgroundUser
+            userHelper.isVisibleBackgroundUser,
         )
         assumeTrue("Skipping test: no rotation support", supportsRotation(context, wmState))
         val virtualDisplay =

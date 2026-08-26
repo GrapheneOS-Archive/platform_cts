@@ -194,6 +194,45 @@ public final class AtomTestUtils {
     }
 
     /**
+     * Removes all elements from data prior to the first occurrence of an element in state that is
+     * sustained for at least minDurationMs (or until the end of the list). If no occurrence meets
+     * the duration threshold, falls back to {@link #popUntilFind}.
+     *
+     * @param getStateFromAtom expression that takes in an Atom and returns the state it contains
+     */
+    public static void popUntilFindSustained(
+            List<StatsLog.EventMetricData> data,
+            Set<Integer> state,
+            long minDurationMs,
+            Function<AtomsProto.Atom, Integer> getStateFromAtom) {
+        int targetIdx = -1;
+        for (int i = 0; i < data.size(); i++) {
+            AtomsProto.Atom atom = data.get(i).getAtom();
+            if (state.contains(getStateFromAtom.apply(atom))) {
+                if (i + 1 < data.size()) {
+                    long durationMs =
+                            (data.get(i + 1).getElapsedTimestampNanos()
+                                            - data.get(i).getElapsedTimestampNanos())
+                                    / 1_000_000;
+                    if (durationMs >= minDurationMs) {
+                        targetIdx = i;
+                        break;
+                    }
+                } else {
+                    targetIdx = i;
+                    break;
+                }
+            }
+        }
+        if (targetIdx > 0) {
+            data.subList(0, targetIdx).clear();
+        } else if (targetIdx == -1) {
+            // Fallback to #popUntilFind if minDurationMs not found.
+            popUntilFind(data, state, getStateFromAtom);
+        }
+    }
+
+    /**
      * Removes all elements from data prior to the first occurrence of an element of state. After
      * this method is called, the first element of data (if non-empty) is guaranteed to be an
      * element in state.

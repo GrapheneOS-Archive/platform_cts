@@ -124,6 +124,7 @@ public class VirtualAudioPermissionTest {
     private final Context mContext = getInstrumentation().getTargetContext();
     private final PermissionManager mPermissionManager = mContext.getSystemService(
             PermissionManager.class);
+    private final AudioManager mAudioManager = mContext.getSystemService(AudioManager.class);
     private VirtualDevice mVirtualDevice;
     private VirtualDisplay mVirtualDisplay;
     private int mVirtualDeviceId;
@@ -137,20 +138,23 @@ public class VirtualAudioPermissionTest {
     public void setUp() throws Exception {
         MockitoAnnotations.initMocks(this);
 
-        assumeNotNull(mContext.getSystemService(AudioManager.class));
+        assumeNotNull(mAudioManager);
         assumeTrue(
                 mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
 
         // reset permission on the default local device before the test
         mPermissionManager.revokeRuntimePermission(STREAMED_APP_PACKAGE, RECORD_AUDIO,
                 PERSISTENT_DEVICE_ID_DEFAULT, null);
+        mAudioManager.permissionUpdateBarrier();
     }
 
     @After
     public void tearDown() throws Exception {
         mIsRecording = false;
         if (mAudioPolicy != null) {
-            mContext.getSystemService(AudioManager.class).unregisterAudioPolicy(mAudioPolicy);
+            if (mAudioManager != null) {
+                mAudioManager.unregisterAudioPolicy(mAudioPolicy);
+            }
         }
         if (mAudioInjector != null) {
             mAudioInjector.close();
@@ -352,6 +356,8 @@ public class VirtualAudioPermissionTest {
             assertThat(mPermissionManager.checkPermission(RECORD_AUDIO, STREAMED_APP_PACKAGE,
                     mPersistentDeviceId)).isEqualTo(PermissionManager.PERMISSION_GRANTED);
         }
+
+        mAudioManager.permissionUpdateBarrier();
     }
 
     private void setupVirtualDevice(int audioPolicy) {
@@ -367,6 +373,7 @@ public class VirtualAudioPermissionTest {
     }
 
     private void setupVirtualAudioDevice() throws InterruptedException, TimeoutException {
+        assumeNotNull(mAudioManager);
         CountDownLatch audioDeviceInitializedLatch = new CountDownLatch(1);
         AudioDeviceCallback audioDeviceCallback = new AudioDeviceCallback() {
             @Override
@@ -381,8 +388,7 @@ public class VirtualAudioPermissionTest {
             }
         };
 
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        audioManager.registerAudioDeviceCallback(audioDeviceCallback, null);
+        mAudioManager.registerAudioDeviceCallback(audioDeviceCallback, null);
 
         VirtualAudioDevice virtualAudioDevice = mVirtualDevice.createVirtualAudioDevice(
                 mVirtualDisplay, Runnable::run, mAudioConfigurationChangeCallback);
@@ -391,7 +397,7 @@ public class VirtualAudioPermissionTest {
 
         boolean success = audioDeviceInitializedLatch.await(
                 AUDIO_DEVICES_INITIALIZED_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
-        audioManager.unregisterAudioDeviceCallback(audioDeviceCallback);
+        mAudioManager.unregisterAudioDeviceCallback(audioDeviceCallback);
         if (!success) {
             throw new TimeoutException("Timeout while waiting for audio injection initialization");
         }
@@ -433,6 +439,7 @@ public class VirtualAudioPermissionTest {
         Context deviceContext = mContext.createDeviceContext(deviceId);
         deviceContext.getPackageManager().grantRuntimePermission("android.virtualdevice.cts.audio",
                 RECORD_AUDIO, UserHandle.of(deviceContext.getUserId()));
+        mAudioManager.permissionUpdateBarrier();
     }
 
     private PermissionActivity launchPermissionActivity(int displayId) {

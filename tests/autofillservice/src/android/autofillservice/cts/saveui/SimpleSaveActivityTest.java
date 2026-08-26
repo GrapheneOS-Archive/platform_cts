@@ -306,12 +306,15 @@ public class SimpleSaveActivityTest extends CustomDescriptionWithLinkTestCase<Si
         mUiBot.selectDataset("YO");
 
         // ...and assert autofilled values.
-        final UiObject2 input = mUiBot.assertShownByRelativeId(ID_INPUT);
-        final UiObject2 password = mUiBot.assertShownByRelativeId(ID_PASSWORD);
+        final UiObject2 input = mUiBot.waitForObject(
+                /* parent= */ null, By.res(Helper.MY_PACKAGE, ID_INPUT).text("id"), Timeouts.UI_TIMEOUT);
+        final UiObject2 password = mUiBot.waitForObject(
+                /* parent= */ null, By.res(Helper.MY_PACKAGE, ID_PASSWORD), Timeouts.UI_TIMEOUT);
 
         assertWithMessage("wrong value for 'input'").that(input.getText()).isEqualTo("id");
         // TODO: password field is shown as **** ; ideally we should assert it's a password
         // field, but UiAutomator does not exposes that info.
+        mUiBot.waitForIdle();
         final String visiblePassword = password.getText();
         assertWithMessage("'password' should not be visible").that(visiblePassword)
             .isNotEqualTo("pass");
@@ -1278,6 +1281,7 @@ public class SimpleSaveActivityTest extends CustomDescriptionWithLinkTestCase<Si
 
         // Dismiss Save Dialog
         mUiBot.pressBack();
+        mUiBot.assertShownByRelativeId(WelcomeActivity.ID_WELCOME);
         // Go back and make sure it's showing the right activity.
         mUiBot.pressBack();
         assertActivityShownInBackground(SimpleSaveActivity.class);

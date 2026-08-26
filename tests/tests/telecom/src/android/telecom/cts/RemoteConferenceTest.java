@@ -113,6 +113,8 @@ public class RemoteConferenceTest extends BaseRemoteTelecomTest {
         int telemetryId = mRemoteConferenceObject.getTelemetryId();
         assertTrue("Telemetry ID should be in range 0-2047: " + telemetryId,
                 telemetryId >= 0 && telemetryId < 2048);
+        assertFalse(mRemoteConferenceObject.getExtras() != null
+                && mRemoteConferenceObject.getExtras().containsKey("android.telecom.extra.TELEMETRY_ID"));
     }
 
     public void testRemoteConferenceSplit() {
