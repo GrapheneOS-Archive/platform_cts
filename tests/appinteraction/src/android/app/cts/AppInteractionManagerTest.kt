@@ -17,6 +17,7 @@
 package android.app.cts
 
 import android.Manifest
+import android.app.AppInteractionContract
 import android.app.AppInteractionDeniedException
 import android.app.AppInteractionException
 import android.app.AppInteractionManager
@@ -27,7 +28,6 @@ import android.app.AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE
 import android.app.AppInteractionManager.ACCESS_FLAG_USER_GRANTED
 import android.app.AppInteractionSession
 import android.app.OnAppInteractionAccessChangedListener
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.AgentHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.AgentHelperAppTargetSdk37NoUserControl
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.AgentHelperAppTargetSdk37OmittedUserControlProperty
@@ -54,7 +54,6 @@ import com.android.bedstead.enterprise.workProfile
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.bedstead.harrier.annotations.RequireAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotTv
 import com.android.bedstead.harrier.annotations.RequireNotWatch
@@ -312,6 +311,36 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#updateAccessFlags"])
     @Test
+    fun updateAccessFlags_deviceAssistanceTarget_sharesStateWithAndroid() {
+        val target = getAvailableDeviceAssistanceTarget()
+        assumeNotNull(target)
+        setAppFunctionInteractionAllowlist(
+            AgentHelperApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(
+                TestAllowlistPackage(target!!)
+            )
+        )
+
+        updateFlags(
+            ACCESS_FLAG_MASK_USER,
+            ACCESS_FLAG_USER_GRANTED,
+            APP_FUNCTION_INTERACTOR_PKG_NAME,
+            target,
+        )
+
+        val flags = getAppInteractionFlags(
+            APP_FUNCTION_INTERACTOR_PKG_NAME,
+            target
+        )
+        assertWithMessage(
+            "Expected 'android' app flags to be updated when target is device assistance pkg"
+        )
+            .that(flags)
+            .isEqualTo(ACCESS_FLAG_USER_GRANTED)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#updateAccessFlags"])
+    @Test
     fun updateAccessFlags_requiresPermission() {
         assertFailsWith<SecurityException>(
             "Expected updateAccessFlags to throw a security exception without permission"
@@ -537,6 +566,43 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorAccessFlags"])
     @Test
+    fun getInteractorAccessFlags_deviceAssistanceTarget_maintainsOriginalTargetKey() {
+        val target = getAvailableDeviceAssistanceTarget()
+        assumeNotNull(target)
+        setAppFunctionInteractionAllowlist(
+            AgentHelperApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(
+                TestAllowlistPackage(target!!)
+            )
+        )
+
+        setAppInteractionFlags(
+            ACCESS_FLAG_USER_GRANTED,
+            APP_FUNCTION_INTERACTOR_PKG_NAME,
+            target
+        )
+
+        val interactorFlagsMap = callWithShellPermissionIdentity {
+            appInteractionManager.getInteractorAccessFlags(
+                APP_FUNCTION_INTERACTOR_PKG_NAME
+            )
+        }
+
+        assertWithMessage(
+            "Expected original target key in interactor map"
+        )
+            .that(interactorFlagsMap)
+            .containsKey(target)
+
+        assertWithMessage(
+            "Expected 'android' key not to be present in interactor map"
+        )
+            .that(interactorFlagsMap)
+            .doesNotContainKey(DEVICE_ASSISTANCE_PACKAGE_NAME)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorAccessFlags"])
+    @Test
     fun getInteractorAccessFlags_invalidInteractorApp() {
         val interactorAccessFlags = callWithShellPermissionIdentity {
             appInteractionManager.getInteractorAccessFlags(INVALID_PKG_NAME)
@@ -625,6 +691,35 @@ class AppInteractionManagerTest {
         )
             .that(targetAccessFlags.keys)
             .contains(ComputerControlInteractorApp.PACKAGE_NAME)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
+    @Test
+    fun getTargetAccessFlags_deviceAssistanceTarget_sharesStateWithAndroid() {
+        val target = getAvailableDeviceAssistanceTarget()
+        assumeNotNull(target)
+        setAppFunctionInteractionAllowlist(
+            AgentHelperApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(
+                TestAllowlistPackage(target!!)
+            )
+        )
+
+        setAppInteractionFlags(
+            ACCESS_FLAG_USER_GRANTED,
+            APP_FUNCTION_INTERACTOR_PKG_NAME,
+            target
+        )
+
+        val targetFlagsMap = callWithShellPermissionIdentity {
+            appInteractionManager.getTargetAccessFlags(target)
+        }
+
+        assertWithMessage(
+            "Expected target flags to map to 'android' package state"
+        )
+            .that(targetFlagsMap)
+            .containsKey(APP_FUNCTION_INTERACTOR_PKG_NAME)
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
@@ -740,12 +835,9 @@ class AppInteractionManagerTest {
     @Test
     fun getAccessInfo_appFunctionNotSupported_computerControlNotSupported() {
         AppFunctionUtils.setInteractionAllowlist(
-            AppFunctionUtils.TestAllowlistPackage(
-                APP_FUNCTION_INTERACTOR_PKG_NAME,
-                AppFunctionMetadataTestHelper.CtsApp.CERTIFICATE
-            ),
+            AgentHelperApp.TEST_ALLOWLIST_PACKAGE,
             listOf(
-                AppFunctionUtils.TestAllowlistPackage(INVALID_PKG_NAME)
+                TestAllowlistPackage(INVALID_PKG_NAME)
             )
         )
         val accessInfo = callWithShellPermissionIdentity {
@@ -773,6 +865,48 @@ class AppInteractionManagerTest {
         assertWithMessage("expected null access info for unassociated interactor target pair")
             .that(accessInfo)
             .isNull()
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
+    @Test
+    fun getAccessInfo_deviceAssistanceTarget_maintainsOriginalTargetKeyAndSharesState() {
+        val target = getAvailableDeviceAssistanceTarget()
+        assumeNotNull(target)
+        setAppFunctionInteractionAllowlist(
+            AgentHelperApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(
+                TestAllowlistPackage(target!!)
+            )
+        )
+
+        setAppInteractionFlags(
+            ACCESS_FLAG_USER_GRANTED,
+            APP_FUNCTION_INTERACTOR_PKG_NAME,
+            target
+        )
+
+        val accessInfo = callWithShellPermissionIdentity {
+            appInteractionManager.getAccessInfo(
+                APP_FUNCTION_INTERACTOR_PKG_NAME,
+                target
+            )
+        }
+
+        assertWithMessage("Expected valid access info to be returned from manager")
+            .that(accessInfo)
+            .isNotNull()
+
+        assertWithMessage(
+            "Expected targetPackageName to retain original key"
+        )
+            .that(accessInfo?.targetPackageName)
+            .isEqualTo(target)
+
+        assertWithMessage(
+            "Expected 'android' package state to be retrieved"
+        )
+            .that(accessInfo?.accessFlags)
+            .isEqualTo(ACCESS_FLAG_USER_GRANTED)
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
@@ -1081,14 +1215,14 @@ class AppInteractionManagerTest {
     }
 
     private fun setAppFunctionInteractionAllowlist(
-        interactorTestAllowlistPackage: TestAllowlistPackage
+        interactorTestAllowlistPackage: TestAllowlistPackage,
+        targetAllowlistPackages: List<TestAllowlistPackage> =
+            listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
     ) {
         AppFunctionUtils.setInteractionAllowlistWithAgentMetadata(
             interactorTestAllowlistPackage,
             AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED to true,
-            listOf(
-                HelperApp.TEST_ALLOWLIST_PACKAGE
-            ),
+            targetAllowlistPackages,
         )
     }
 
@@ -1148,6 +1282,13 @@ class AppInteractionManagerTest {
         targetPackageName: String = APP_FUNCTION_TARGET_PKG_NAME,
     ) = updateFlags(ACCESS_FLAG_MASK_ALL, flags, interactorPackageName, targetPackageName)
 
+    private fun getAvailableDeviceAssistanceTarget(): String? =
+        TestApis.permissions()
+            .withPermission(Manifest.permission.READ_APP_INTERACTION)
+            .use {
+                AppInteractionContract.getDeviceAssistancePackageNames(context).firstOrNull()
+            }
+
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
 
     companion object {
@@ -1159,6 +1300,7 @@ class AppInteractionManagerTest {
         const val INVALID_FLAGS = ACCESS_FLAG_MASK_ALL.inv()
         const val LATCH_TIMEOUT_MS = 2000L
         const val LONG_TIMEOUT_MS = 5000L
+        private const val DEVICE_ASSISTANCE_PACKAGE_NAME = "android"
 
         val ALL_TEST_INTERACTORS =
             listOf(
