@@ -30,11 +30,10 @@ import static android.virtualdevice.cts.common.StreamedAppConstants.EXTRA_HAS_CL
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
-import static com.android.window.flags.Flags.FLAG_KEYGUARD_DEFAULT_DISPLAY_ON_TOP;
-
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -51,7 +50,6 @@ import android.hardware.display.VirtualDisplay;
 import android.os.Bundle;
 import android.os.RemoteCallback;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.server.wm.LockScreenSession;
 import android.view.Display;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
@@ -159,11 +157,12 @@ public class StreamedAppClipboardTest {
      * device is locked.
      *
      * <p>TODO(b/552408537): Fix the underlying issue in WM and/or ClipboardService to re-enable
-     * this test with FLAG_KEYGUARD_DEFAULT_DISPLAY_ON_TOP enabled.
+     * this test on desktop.
      */
     @Test
-    @RequiresFlagsDisabled(FLAG_KEYGUARD_DEFAULT_DISPLAY_ON_TOP)
     public void streamedAppCanReadClipboard_hostDeviceIsLocked() {
+        assumeFalse(FeatureUtil.hasSystemFeature(PackageManager.FEATURE_PC));
+
         DeviceEnvironment virtualDevice = new DeviceEnvironment(DEVICE_POLICY_DEFAULT);
         virtualDevice.mClipboardManager.setPrimaryClip(CLIP_DATA);
 
