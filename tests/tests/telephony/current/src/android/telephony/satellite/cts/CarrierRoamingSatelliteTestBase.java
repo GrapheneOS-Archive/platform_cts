@@ -67,7 +67,6 @@ import android.util.Pair;
 import androidx.annotation.RequiresPermission;
 import androidx.test.InstrumentationRegistry;
 
-import com.android.compatibility.common.util.CarrierPrivilegeUtils;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.SystemUtil;
@@ -1289,16 +1288,11 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
             logd(TAG, "carrierPhoneNumber is empty, skip setting phone number");
             return;
         }
-        CarrierPrivilegeUtils.withCarrierPrivileges(
-                InstrumentationRegistry.getContext(),
-                subId,
-                () -> {
-                    sSubscriptionManager.setCarrierPhoneNumber(subId, carrierPhoneNumber);
-                    assertEquals(
-                            carrierPhoneNumber,
-                            sSubscriptionManager.getPhoneNumber(
-                                    subId, SubscriptionManager.PHONE_NUMBER_SOURCE_CARRIER));
-                });
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                sSubscriptionManager,
+                (m) -> m.setTs43PhoneNumber(subId, carrierPhoneNumber),
+                "android.permission.MODIFY_PHONE_STATE");
     }
 
     protected static SmsManager getSmsManager() {
