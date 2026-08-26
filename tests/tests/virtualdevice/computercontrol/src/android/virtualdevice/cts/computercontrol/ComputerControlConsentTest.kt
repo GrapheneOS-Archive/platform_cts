@@ -16,22 +16,20 @@
 
 package android.virtualdevice.cts.computercontrol
 
+import android.app.AppInteractionManager
 import android.content.IntentSender
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
-import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,20 +57,18 @@ class ComputerControlConsentTest {
         )
     }
 
-    @After
-    fun tearDown() {
-        computerControlRule.resetConsent(TEST_APP_PACKAGE_NAMES)
-    }
-
     @Test
     fun testSession_alreadyAllowed_startsSessionWithoutConsentDialog() {
-        computerControlRule.grantConsent(TEST_APP_PACKAGE_NAMES)
+        computerControlRule.setConsent(
+            listOf(TEST_APP_PACKAGE_NAME),
+            AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+        )
         uiDevice.waitForIdle()
 
         val params =
             computerControlRule
                 .createParamsBuilder(context)
-                .setTargetPackageNames(TEST_APP_PACKAGE_NAMES)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
 
         val callback = ConsentSessionCallback()
@@ -83,20 +79,22 @@ class ComputerControlConsentTest {
         )
 
         val session = callback.awaitSession()
-        assertThat(session).isNotNull()
-        assertThat(callback.onSessionPendingCalled).isFalse()
-
-        closeAndAwaitSession(session)
+        try {
+            assertThat(session).isNotNull()
+            assertThat(callback.onSessionPendingCalled).isFalse()
+        } finally {
+            closeAndAwaitSession(session)
+        }
     }
 
     @Test
     fun testConsentDialog_allow_grantsPersistentConsent() {
-        computerControlRule.resetConsent(TEST_APP_PACKAGE_NAMES)
+        computerControlRule.resetConsent(listOf(TEST_APP_PACKAGE_NAME))
 
         val firstParams =
             computerControlRule
                 .createParamsBuilder(context)
-                .setTargetPackageNames(TEST_APP_PACKAGE_NAMES)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
 
         var callback = ConsentSessionCallback()
@@ -109,20 +107,15 @@ class ComputerControlConsentTest {
         val intentSender = callback.awaitPendingIntentSender()
         assertThat(intentSender).isNotNull()
 
-        // Launch consent dialog
-        intentSender.sendIntent(context, 0, null, null, null)
-
-        val allowButton = uiDevice.wait(
-            Until.findObject(By.res(PERMISSION_CONTROLLER_PACKAGE, "allow_button")),
-            UI_TIMEOUT_MS
-        )
-        assertThat(allowButton).isNotNull()
-        allowButton.click()
+        computerControlRule.acceptConsentPrompt(intentSender)
 
         // Verify first session creation succeeds
         val session = callback.awaitSession()
-        assertThat(session).isNotNull()
-        closeAndAwaitSession(session)
+        try {
+            assertThat(session).isNotNull()
+        } finally {
+            closeAndAwaitSession(session)
+        }
 
         uiDevice.waitForIdle()
 
@@ -130,7 +123,7 @@ class ComputerControlConsentTest {
         val secondParams =
             computerControlRule
                 .createParamsBuilder(context)
-                .setTargetPackageNames(TEST_APP_PACKAGE_NAMES)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
 
         callback = ConsentSessionCallback()
@@ -140,19 +133,22 @@ class ComputerControlConsentTest {
             callback
         )
         val secondSession = callback.awaitSession()
-        assertThat(secondSession).isNotNull()
-        assertThat(callback.onSessionPendingCalled).isFalse()
-        closeAndAwaitSession(secondSession)
+        try {
+            assertThat(secondSession).isNotNull()
+            assertThat(callback.onSessionPendingCalled).isFalse()
+        } finally {
+            closeAndAwaitSession(secondSession)
+        }
     }
 
     @Test
     fun testConsentDialog_onlyThisTime_grantsOneTimeConsent() {
-        computerControlRule.resetConsent(TEST_APP_PACKAGE_NAMES)
+        computerControlRule.resetConsent(listOf(TEST_APP_PACKAGE_NAME))
 
         val firstParams =
             computerControlRule
                 .createParamsBuilder(context)
-                .setTargetPackageNames(TEST_APP_PACKAGE_NAMES)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
 
         var callback = ConsentSessionCallback()
@@ -165,27 +161,21 @@ class ComputerControlConsentTest {
         val intentSender = callback.awaitPendingIntentSender()
         assertThat(intentSender).isNotNull()
 
-        // Launch consent dialog
-        intentSender.sendIntent(context, 0, null, null, null)
-
-        // Click "Only this time" button
-        val onlyThisTimeButton = uiDevice.wait(
-            Until.findObject(By.res(PERMISSION_CONTROLLER_PACKAGE, "only_this_time_button")),
-            UI_TIMEOUT_MS
-        )
-        assertThat(onlyThisTimeButton).isNotNull()
-        onlyThisTimeButton.click()
+        computerControlRule.acceptConsentPromptOnce(intentSender)
 
         // Verify session creation succeeds
         val session = callback.awaitSession()
-        assertThat(session).isNotNull()
-        closeAndAwaitSession(session)
+        try {
+            assertThat(session).isNotNull()
+        } finally {
+            closeAndAwaitSession(session)
+        }
 
         // Re-check: Subsequent session SHOULD prompt consent dialog again
         val secondParams =
             computerControlRule
                 .createParamsBuilder(context)
-                .setTargetPackageNames(TEST_APP_PACKAGE_NAMES)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
 
         callback = ConsentSessionCallback()
@@ -201,12 +191,12 @@ class ComputerControlConsentTest {
 
     @Test
     fun testConsentDialog_dontAllow_deniesConsent() {
-        computerControlRule.resetConsent(TEST_APP_PACKAGE_NAMES)
+        computerControlRule.resetConsent(listOf(TEST_APP_PACKAGE_NAME))
 
         val params =
             computerControlRule
                 .createParamsBuilder(context)
-                .setTargetPackageNames(TEST_APP_PACKAGE_NAMES)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
                 .build()
 
         val callback = ConsentSessionCallback()
@@ -219,20 +209,110 @@ class ComputerControlConsentTest {
         val intentSender = callback.awaitPendingIntentSender()
         assertThat(intentSender).isNotNull()
 
-        // Launch consent dialog
-        intentSender.sendIntent(context, 0, null, null, null)
-
-        // Click "Don't allow" button
-        val dontAllowButton = uiDevice.wait(
-            Until.findObject(By.res(PERMISSION_CONTROLLER_PACKAGE, "dont_allow_button")),
-            UI_TIMEOUT_MS
-        )
-        assertThat(dontAllowButton).isNotNull()
-        dontAllowButton.click()
+        computerControlRule.denyConsentPrompt(intentSender)
 
         // Session creation should fail with error
         val errorCode = callback.awaitSessionCreationError()
         assertThat(errorCode).isNotNull()
+    }
+
+    @Test
+    fun testConsentDialog_addPackagesForAutomation_alreadyAllowed_showsConsentDialog() {
+        computerControlRule.setConsent(
+            listOf(TEST_APP_PACKAGE_NAME, TEST_APP_2_PACKAGE_NAME),
+            AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+        )
+        uiDevice.waitForIdle()
+
+        val params =
+            computerControlRule
+                .createParamsBuilder(context)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                .build()
+
+        computerControlRule.requestSession(params) { session ->
+            val callback = ComputerControlRule.TargetPackagesAdditionCallbackHelper(
+                timeoutSeconds = SESSION_TIMEOUT_SECONDS,
+            )
+            computerControlRule.addPackagesForAutomation(
+                session,
+                listOf(TEST_APP_2_PACKAGE_NAME),
+                callback = callback,
+            )
+
+            val intentSender = callback.awaitPendingIntentSender()
+            assertThat(intentSender).isNotNull()
+
+            computerControlRule.acceptConsentPrompt(intentSender)
+            callback.awaitSuccess()
+        }
+    }
+
+    @Test
+    fun testConsentDialog_addPackagesForAutomation_denied_failsWithoutDialog() {
+        computerControlRule.setConsent(
+            listOf(TEST_APP_PACKAGE_NAME),
+            AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+        )
+        computerControlRule.setConsent(
+            listOf(TEST_APP_2_PACKAGE_NAME),
+            AppInteractionManager.ACCESS_FLAG_USER_REVOKED or
+                AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE,
+        )
+        uiDevice.waitForIdle()
+
+        val params =
+            computerControlRule
+                .createParamsBuilder(context)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                .build()
+
+        computerControlRule.requestSession(params) { session ->
+            val callback = ComputerControlRule.TargetPackagesAdditionCallbackHelper(
+                timeoutSeconds = SESSION_TIMEOUT_SECONDS,
+            )
+            computerControlRule.addPackagesForAutomation(
+                session,
+                listOf(TEST_APP_2_PACKAGE_NAME),
+                callback = callback,
+            )
+
+            val errorCode = callback.awaitError()
+            assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_PERMISSION_DENIED)
+        }
+    }
+
+    @Test
+    fun testConsentDialog_addPackagesForAutomation_default_showsConsentDialog() {
+        computerControlRule.setConsent(
+            listOf(TEST_APP_PACKAGE_NAME),
+            AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+        )
+        computerControlRule.resetConsent(listOf(TEST_APP_2_PACKAGE_NAME))
+        uiDevice.waitForIdle()
+
+        val params =
+            computerControlRule
+                .createParamsBuilder(context)
+                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
+                .build()
+
+        computerControlRule.requestSession(params) { session ->
+            val callback = ComputerControlRule.TargetPackagesAdditionCallbackHelper(
+                timeoutSeconds = SESSION_TIMEOUT_SECONDS,
+            )
+            computerControlRule.addPackagesForAutomation(
+                session,
+                listOf(TEST_APP_2_PACKAGE_NAME),
+                callback = callback,
+            )
+
+            val intentSender = callback.awaitPendingIntentSender()
+            assertThat(intentSender).isNotNull()
+
+            computerControlRule.acceptConsentPrompt(intentSender)
+            callback.awaitSuccess()
+        }
     }
 
     private fun closeAndAwaitSession(session: ComputerControlSession) {
@@ -292,9 +372,8 @@ class ComputerControlConsentTest {
     }
 
     companion object {
-        private const val PERMISSION_CONTROLLER_PACKAGE = "com.android.permissioncontroller"
         private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
-        private val TEST_APP_PACKAGE_NAMES = listOf(TEST_APP_PACKAGE_NAME)
+        private const val TEST_APP_2_PACKAGE_NAME = "android.computercontrol.testapp2"
         private const val UI_TIMEOUT_MS = 10000L
         private const val SESSION_TIMEOUT_SECONDS = 20L
     }
