@@ -30,9 +30,6 @@ import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.net.Uri;
 import android.os.SystemClock;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.server.Flags;
 import android.telephony.TelephonyManager;
@@ -53,7 +50,6 @@ import com.android.compatibility.common.util.UiAutomatorUtils2;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -94,9 +90,6 @@ public final class ImmutableBackgroundDataSaverTest {
     private static final Pattern SYSCONFIG_PACKAGE_PATTERN =
             Pattern.compile("<immutable-background-and-data-saver\\s+[^>]*package=\"([^\"]+)\"");
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     private UiDevice mDevice;
     private Context mContext;
     private PackageManager mPackageManager;
@@ -106,6 +99,9 @@ public final class ImmutableBackgroundDataSaverTest {
         assumeFalse("Skipping test: not supported in Wear OS", SettingsTestUtils.isWatch());
         assumeFalse("Skipping test: not supported in AAOS", SettingsTestUtils.isAutomotive());
         assumeFalse("Skipping test: not supported in TV", SettingsTestUtils.isTelevision());
+        assumeTrue(
+                "Skipping test: immutable_background_data_and_data_saver_toggles flag disabled",
+                Flags.immutableBackgroundDataAndDataSaverToggles());
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         mPackageManager = mContext.getPackageManager();
         mDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
@@ -136,7 +132,6 @@ public final class ImmutableBackgroundDataSaverTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMMUTABLE_BACKGROUND_DATA_AND_DATA_SAVER_TOGGLES)
     public void testImmutableBackgroundAndDataSaver_appDataUsageScreen() throws Exception {
         List<String> installedImmutablePackages = getInstalledImmutablePackages();
         assumeFalse(
@@ -211,7 +206,6 @@ public final class ImmutableBackgroundDataSaverTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMMUTABLE_BACKGROUND_DATA_AND_DATA_SAVER_TOGGLES)
     public void testImmutableBackgroundAndDataSaver_specialAppAccessScreen() throws Exception {
         List<String> installedImmutablePackages = getInstalledImmutablePackages();
         assumeFalse(
