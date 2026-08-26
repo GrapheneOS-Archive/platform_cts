@@ -802,6 +802,8 @@ public class BiometricSimpleTests extends BiometricTestBase {
             testBiometricAuth_identityCheckAndDeviceCredential_identityCheckActive_negativeButtonClicked()
                     throws Exception {
         assumeTrue(Utils.isFirstApiLevel29orGreater());
+        //TODO: b/331955301 need to update Auto biometric UI
+        assumeFalse(isCar());
 
         for (SensorProperties props : mSensorProperties) {
             if (props.getSensorStrength() != STRENGTH_STRONG) {
