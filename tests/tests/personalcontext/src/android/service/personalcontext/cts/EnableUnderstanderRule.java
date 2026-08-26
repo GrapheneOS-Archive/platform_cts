@@ -32,13 +32,16 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.roles.RoleContext;
 import com.android.compatibility.common.util.SettingsStateChangerRule;
-import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.rules.RuleChain;
 import org.junit.rules.TestRule;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.util.Objects;
 
 /**
@@ -57,6 +60,14 @@ import java.util.Objects;
  * All states are restored in reverse order upon test completion.
  */
 public final class EnableUnderstanderRule implements TestRule {
+    /**
+     * Annotation to exclude a test from the component and understander setup performed by {@link
+     * EnableUnderstanderRule}.
+     */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target({ElementType.METHOD, ElementType.TYPE})
+    public @interface ExcludeEnableUnderstander {}
+
     private static final long CALLBACK_TIMEOUT_MS = 5000;
     private static final String SECURE_SETTINGS_KEY_ENABLED_UNDERSTANDERS =
             "personal_context_enabled_understander_components";
@@ -77,16 +88,15 @@ public final class EnableUnderstanderRule implements TestRule {
         mType = type;
     }
 
-    private static String typeToString(int type) {
-        return switch (type) {
-            case PersonalContextManager.UNDERSTANDER_TYPE_AGENT -> "agent";
-            case PersonalContextManager.UNDERSTANDER_TYPE_OEM -> "oem";
-            default -> throw new IllegalArgumentException("Unknown understander type: " + type);
-        };
-    }
-
     @Override
     public Statement apply(Statement base, Description description) {
+        if (description.getAnnotation(ExcludeEnableUnderstander.class) != null
+                || (description.getTestClass() != null
+                        && description.getTestClass().getAnnotation(ExcludeEnableUnderstander.class)
+                                != null)) {
+            return base;
+        }
+
         final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         final String testRunnerPackageName = context.getPackageName();
         RuleChain chain =
@@ -100,8 +110,10 @@ public final class EnableUnderstanderRule implements TestRule {
                                         context,
                                         SECURE_SETTINGS_KEY_PREVIOUSLY_ENABLED_UNDERSTANDERS,
                                         null))
-                        .around(new EnableComponentRule(mComponentName))
-                        .around(new AllowlistPccPackageRule(mPackageName));
+                        .around(new EnableComponentRule(mComponentName));
+        if (mType == PersonalContextManager.UNDERSTANDER_TYPE_OEM) {
+            chain = chain.around(new AllowlistPccPackageRule(mPackageName));
+        }
         if (!mPackageName.equals(testRunnerPackageName)) {
             chain = chain.around(new AllowlistPccPackageRule(testRunnerPackageName));
         }
@@ -112,7 +124,6 @@ public final class EnableUnderstanderRule implements TestRule {
                                         SetPersonalContextModeEnabledDefaultRule.Mode.ENABLED))
                         .around(new DisablePersonalContextTestModeRule());
 
-        final String typeStr = typeToString(mType);
         final TestRule understanderSetupRule =
                 (innerBase, desc) ->
                         new Statement() {
@@ -133,17 +144,11 @@ public final class EnableUnderstanderRule implements TestRule {
                                                         context.getMainExecutor(), mockListener);
 
                                                 try {
-                                                    SystemUtil.runShellCommand(
-                                                            "cmd personal_context"
-                                                                    + " set-enable-understander "
-                                                                    + "--user "
-                                                                    + context.getUserId()
-                                                                    + " "
-                                                                    + mComponentName
-                                                                            .flattenToString()
-                                                                    + " "
-                                                                    + typeStr
-                                                                    + " true");
+                                                    UnderstanderTestUtils.setUnderstanderEnabled(
+                                                            context.getUserId(),
+                                                            mComponentName,
+                                                            mType,
+                                                            true);
 
                                                     verify(
                                                                     mockListener,
@@ -155,17 +160,12 @@ public final class EnableUnderstanderRule implements TestRule {
                                                     try {
                                                         innerBase.evaluate();
                                                     } finally {
-                                                        SystemUtil.runShellCommand(
-                                                                "cmd personal_context"
-                                                                        + " set-enable-understander"
-                                                                        + " --user "
-                                                                        + context.getUserId()
-                                                                        + " "
-                                                                        + mComponentName
-                                                                                .flattenToString()
-                                                                        + " "
-                                                                        + typeStr
-                                                                        + " false");
+                                                        UnderstanderTestUtils
+                                                                .setUnderstanderEnabled(
+                                                                        context.getUserId(),
+                                                                        mComponentName,
+                                                                        mType,
+                                                                        false);
                                                     }
                                                 } finally {
                                                     pcm.unregisterUnderstanderCallback(
