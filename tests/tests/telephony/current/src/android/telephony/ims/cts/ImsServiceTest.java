@@ -426,8 +426,8 @@ public class ImsServiceTest {
             fail("The found subId " + subId + " does not match the test sub id " + sTestSub);
         }
 
-        TestAcsClient.getInstance().reset();
         sServiceConnector.setSingleRegistrationTestModeEnabled(true);
+        TestAcsClient.getInstance().reset();
     }
 
     @After
