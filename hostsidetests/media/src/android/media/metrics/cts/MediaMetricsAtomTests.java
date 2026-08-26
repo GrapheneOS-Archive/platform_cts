@@ -18,11 +18,11 @@ package android.media.metrics.cts;
 
 import static android.media.cts.MediaMetricsTestConstants.LOG_SESSION_ID_KEY;
 import static android.media.metrics.Flags.FLAG_ENABLE_EXTENDED_BUNDLE_METRICS;
-import static android.os.statsd.media.MediaEditingExtensionAtoms.MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER;
 import static com.android.media.playback.flags.Flags.FLAG_ADD_UID_TO_MEDIA_METRICS_PLAYBACK;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
+import static org.junit.Assume.assumeTrue;
 
 import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
@@ -80,6 +80,13 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
     private static final String FEATURE_AUDIO_OUTPUT = "android.hardware.audio.output";
     private static final String FEATURE_MICROPHONE = "android.hardware.microphone";
     private static final String FEATURE_MIDI = "android.software.midi";
+    private static final String DIRECTION_INPUT = "DIRECTION_INPUT";
+    private static final String DIRECTION_OUTPUT = "DIRECTION_OUTPUT";
+    private static final String PERFORMANCE_MODE_LOW_LATENCY = "PERFORMANCE_MODE_LOW_LATENCY";
+    private static final String PERFORMANCE_MODE_NONE = "PERFORMANCE_MODE_NONE";
+    private static final String PERFORMANCE_MODE_POWER_SAVING = "PERFORMANCE_MODE_POWER_SAVING";
+    private static final String PERFORMANCE_MODE_POWER_SAVING_OFFLOADED =
+            "PERFORMANCE_MODE_POWER_SAVING_OFFLOADED";
     private static final int MAX_BUFFER_CAPACITY = 30 * 1024 * 1024; // 30M
     private static final int MEDIA_PROCESSING_EVENT_REPORTED_FIELD_NUMBER = 1279;
 
@@ -660,7 +667,9 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
     @Test
     public void testEditingEndedEvent_default() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(
-                getDevice(), TEST_PKG, MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER);
+                getDevice(),
+                TEST_PKG,
+                MediaEditingExtensionAtoms.MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER);
         ExtensionRegistry registry = ExtensionRegistry.newInstance();
         MediaEditingExtensionAtoms.registerAllExtensions(registry);
 
@@ -690,7 +699,9 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
     @Test
     public void testEditingEndedEventWithRequesterUid_default() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(
-                getDevice(), TEST_PKG, MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER);
+                getDevice(),
+                TEST_PKG,
+                MediaEditingExtensionAtoms.MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER);
         ExtensionRegistry registry = ExtensionRegistry.newInstance();
         MediaEditingExtensionAtoms.registerAllExtensions(registry);
 
@@ -721,7 +732,9 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
     @Test
     public void testEditingEndedEvent_error() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(
-                getDevice(), TEST_PKG, MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER);
+                getDevice(),
+                TEST_PKG,
+                MediaEditingExtensionAtoms.MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER);
         ExtensionRegistry registry = ExtensionRegistry.newInstance();
         MediaEditingExtensionAtoms.registerAllExtensions(registry);
 
@@ -759,7 +772,9 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
     @Test
     public void testEditingEndedEvent_transcodeAndClip() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(
-                getDevice(), TEST_PKG, MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER);
+                getDevice(),
+                TEST_PKG,
+                MediaEditingExtensionAtoms.MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER);
         ExtensionRegistry registry = ExtensionRegistry.newInstance();
         MediaEditingExtensionAtoms.registerAllExtensions(registry);
 
@@ -863,10 +878,13 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
         assertThat(data).hasSize(1);
         MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
-                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+                data.get(0)
+                        .getAtom()
+                        .getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
 
         assertThat(atom.getLogSessionId()).isNotEmpty();
         assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_PLAYBACK");
@@ -885,10 +903,13 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
         assertThat(data).hasSize(1);
         MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
-                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+                data.get(0)
+                        .getAtom()
+                        .getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
 
         assertThat(atom.getLogSessionId()).isNotEmpty();
         assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_RECORDING");
@@ -907,10 +928,13 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
         assertThat(data).hasSize(1);
         MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
-                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+                data.get(0)
+                        .getAtom()
+                        .getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
 
         assertThat(atom.getLogSessionId()).isNotEmpty();
         assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_EDITING");
@@ -929,10 +953,13 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
         assertThat(data).hasSize(1);
         MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
-                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+                data.get(0)
+                        .getAtom()
+                        .getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
 
         assertThat(atom.getLogSessionId()).isNotEmpty();
         assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_TRANSCODING");
@@ -951,10 +978,13 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
         assertThat(data).hasSize(1);
         MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
-                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+                data.get(0)
+                        .getAtom()
+                        .getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
 
         assertThat(atom.getLogSessionId()).isNotEmpty();
         assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_BUNDLE");
@@ -1086,10 +1116,15 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         assertThat(result.getNetworkTransferDurationMillis()).isEqualTo(6000);
     }
 
-    private void validateAAudioStreamAtom(String direction) throws Exception {
+    private void validateAAudioStreamAtom(String direction, String expectedPerfMode)
+            throws Exception {
         List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
 
-        assertThat(data).isNotEmpty();
+        if (expectedPerfMode.equals(PERFORMANCE_MODE_POWER_SAVING_OFFLOADED)) {
+            assumeTrue("Device does not support AAudio power saving offload", !data.isEmpty());
+        } else {
+            assertThat(data).isNotEmpty();
+        }
 
         int appUid = DeviceUtils.getAppUid(getDevice(), TEST_PKG);
 
@@ -1104,6 +1139,7 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
             assertThat(atom.getFramesPerBurst()).isLessThan(atom.getBufferCapacity());
             assertThat(atom.getUid()).isEqualTo(appUid);
             assertThat(atom.getDirection().toString()).isEqualTo(direction);
+            assertThat(atom.getPerfModeRequested().toString()).isEqualTo(expectedPerfMode);
             assertThat(atom.getChannelCountHardware()).isGreaterThan(0);
             assertThat(atom.getSampleRateHardware()).isGreaterThan(0);
             assertThat(atom.getFormatHardware()).isNotEqualTo(0);
@@ -1113,7 +1149,7 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
     }
 
     private void runAAudioTestAndValidate(String requiredFeature, String direction,
-            String testFunctionName) throws Exception {
+            String expectedPerfMode, String testFunctionName) throws Exception {
         if (!DeviceUtils.hasFeature(getDevice(), requiredFeature)) {
             return;
         }
@@ -1125,63 +1161,109 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        validateAAudioStreamAtom(direction);
+        validateAAudioStreamAtom(direction, expectedPerfMode);
     }
 
     /**
-     * The test try to create and then close aaudio input stream with low latency via media metrics
-     * atom host side test app on the DUT.
+     * The test tries to create and then close an AAudio input stream with low latency via the media
+     * metrics atom host side test app on the DUT.
      * After that, the event metric data for MediametricsAAudioStreamReported is pushed to verify
      * the data is collected correctly.
      */
     @Test
     public void testAAudioLowLatencyInputStream() throws Exception {
         runAAudioTestAndValidate(FEATURE_MICROPHONE,
-                "DIRECTION_INPUT",
+                DIRECTION_INPUT,
+                PERFORMANCE_MODE_LOW_LATENCY,
                 "testAAudioLowLatencyInputStream");
     }
 
     /**
-     * The test try to create and then close aaudio output stream with low latency via media metrics
-     * atom host side test app on the DUT.
+     * The test tries to create and then close an AAudio output stream with low latency via the
+     * media metrics atom host side test app on the DUT.
      * After that, the event metric data for MediametricsAAudioStreamReported is pushed to verify
      * the data is collected correctly.
      */
     @Test
     public void testAAudioLowLatencyOutputStream() throws Exception {
         runAAudioTestAndValidate(FEATURE_AUDIO_OUTPUT,
-                "DIRECTION_OUTPUT",
+                DIRECTION_OUTPUT,
+                PERFORMANCE_MODE_LOW_LATENCY,
                 "testAAudioLowLatencyOutputStream");
     }
 
     /**
-     * The test try to create and then close aaudio input stream with legacy path via media metrics
-     * atom host side test app on the DUT.
+     * The test tries to create and then close an AAudio input stream with legacy path via the media
+     * metrics atom host side test app on the DUT.
      * After that, the event metric data for MediametricsAAudioStreamReported is pushed to verify
      * the data is collected correctly.
      */
     @Test
     public void testAAudioLegacyInputStream() throws Exception {
         runAAudioTestAndValidate(FEATURE_MICROPHONE,
-                "DIRECTION_INPUT",
+                DIRECTION_INPUT,
+                PERFORMANCE_MODE_NONE,
                 "testAAudioLegacyInputStream");
     }
 
     /**
-     * The test try to create and then close aaudio output stream with legacy path via media metrics
-     * atom host side test app on the DUT.
+     * The test tries to create and then close an AAudio output stream with legacy path via the
+     * media metrics atom host side test app on the DUT.
      * After that, the event metric data for MediametricsAAudioStreamReported is pushed to verify
      * the data is collected correctly.
      */
     @Test
     public void testAAudioLegacyOutputStream() throws Exception {
         runAAudioTestAndValidate(FEATURE_AUDIO_OUTPUT,
-                "DIRECTION_OUTPUT",
+                DIRECTION_OUTPUT,
+                PERFORMANCE_MODE_NONE,
                 "testAAudioLegacyOutputStream");
     }
 
     /**
-     * The test try to create and then close a midi stream via media metrics
+     * The test tries to create and then close an AAudio input stream with power saving via the
+     * media metrics atom host side test app on the DUT.
+     * After that, the event metric data for MediametricsAAudioStreamReported is pushed to verify
+     * the data is collected correctly.
+     */
+    @Test
+    public void testAAudioPowerSavingInputStream() throws Exception {
+        runAAudioTestAndValidate(FEATURE_MICROPHONE,
+                DIRECTION_INPUT,
+                PERFORMANCE_MODE_POWER_SAVING,
+                "testAAudioPowerSavingInputStream");
+    }
+
+    /**
+     * The test tries to create and then close an AAudio output stream with power saving via the
+     * media metrics atom host side test app on the DUT.
+     * After that, the event metric data for MediametricsAAudioStreamReported is pushed to verify
+     * the data is collected correctly.
+     */
+    @Test
+    public void testAAudioPowerSavingOutputStream() throws Exception {
+        runAAudioTestAndValidate(FEATURE_AUDIO_OUTPUT,
+                DIRECTION_OUTPUT,
+                PERFORMANCE_MODE_POWER_SAVING,
+                "testAAudioPowerSavingOutputStream");
+    }
+
+    /**
+     * The test tries to create and then close an AAudio output stream with power saving offload
+     * via the media metrics atom host side test app on the DUT.
+     * After that, the event metric data for MediametricsAAudioStreamReported is pushed to verify
+     * the data is collected correctly.
+     */
+    @Test
+    public void testAAudioPowerSavingOffloadedOutputStream() throws Exception {
+        runAAudioTestAndValidate(FEATURE_AUDIO_OUTPUT,
+                DIRECTION_OUTPUT,
+                PERFORMANCE_MODE_POWER_SAVING_OFFLOADED,
+                "testAAudioPowerSavingOffloadedOutputStream");
+    }
+
+    /**
+     * The test tries to create and then close a MIDI stream via the media metrics
      * atom host side test app on the DUT.
      * After that, the event metric data for MediametricsMidiDeviceCloseReported is pushed to verify
      * the data is collected correctly.

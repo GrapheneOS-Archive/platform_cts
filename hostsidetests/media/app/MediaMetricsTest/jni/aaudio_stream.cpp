@@ -35,7 +35,14 @@ void tryOpeningStream(aaudio_direction_t direction, aaudio_performance_mode_t pe
     AAudioStreamBuilder_setPerformanceMode(builder, performanceMode);
 
     AAudioStream *stream = nullptr;
-    ASSERT_EQ(AAUDIO_OK, AAudioStreamBuilder_openStream(builder, &stream));
+    aaudio_result_t openResult = AAudioStreamBuilder_openStream(builder, &stream);
+    ASSERT_EQ(AAUDIO_OK, AAudioStreamBuilder_delete(builder));
+    if (openResult != AAUDIO_OK) {
+        if (performanceMode != AAUDIO_PERFORMANCE_MODE_POWER_SAVING_OFFLOADED) {
+            ASSERT_EQ(AAUDIO_OK, openResult);
+        }
+        return;
+    }
     ASSERT_NE(nullptr, stream);
     ASSERT_EQ(direction, AAudioStream_getDirection(stream));
 
@@ -69,7 +76,6 @@ void tryOpeningStream(aaudio_direction_t direction, aaudio_performance_mode_t pe
     ASSERT_EQ(AAUDIO_OK, AAudioStream_requestStop(stream));
 
     // Cleanup
-    ASSERT_EQ(AAUDIO_OK, AAudioStreamBuilder_delete(builder));
     ASSERT_EQ(AAUDIO_OK, AAudioStream_close(stream));
 }
 
@@ -95,4 +101,22 @@ extern "C" JNIEXPORT void JNICALL
 Java_android_media_metrics_cts_MediaMetricsAtomHostSideTests_testAAudioLegacyInputStream(
         JNIEnv *, jobject /* this */) {
     tryOpeningStream(AAUDIO_DIRECTION_INPUT, AAUDIO_PERFORMANCE_MODE_NONE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_android_media_metrics_cts_MediaMetricsAtomHostSideTests_testAAudioPowerSavingOutputStream(
+        JNIEnv *, jobject /* this */) {
+    tryOpeningStream(AAUDIO_DIRECTION_OUTPUT, AAUDIO_PERFORMANCE_MODE_POWER_SAVING);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_android_media_metrics_cts_MediaMetricsAtomHostSideTests_testAAudioPowerSavingInputStream(
+        JNIEnv *, jobject /* this */) {
+    tryOpeningStream(AAUDIO_DIRECTION_INPUT, AAUDIO_PERFORMANCE_MODE_POWER_SAVING);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_android_media_metrics_cts_MediaMetricsAtomHostSideTests_testAAudioPowerSavingOffloadedOutputStream(
+        JNIEnv *, jobject /* this */) {
+    tryOpeningStream(AAUDIO_DIRECTION_OUTPUT, AAUDIO_PERFORMANCE_MODE_POWER_SAVING_OFFLOADED);
 }
