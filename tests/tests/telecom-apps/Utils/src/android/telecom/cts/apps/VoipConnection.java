@@ -113,12 +113,14 @@ public class VoipConnection extends Connection {
     public void setCallToDisconnected(Context context) {
         removeFromPeers();
         this.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
+        this.destroy();
         mCallResources.destroyResources(context);
     }
 
     public void setCallToDisconnected(Context context, DisconnectCause cause) {
         removeFromPeers();
         this.setDisconnected(cause);
+        this.destroy();
         mCallResources.destroyResources(context);
     }
 
