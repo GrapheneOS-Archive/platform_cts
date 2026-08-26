@@ -191,7 +191,6 @@ class HidDeviceInputReportTest {
 
     @ApiTest(apis = ["android.hardware.hid.HidEventListener#onInputReport"])
     @Test
-    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_ENABLE_HID_SERVICE_FOCUS_MONITORING)
     fun testReceiveInputReport_WithoutFocus() {
         // Drop focus by pressing Home key (transferring focus to Launcher UID)
         val uiDevice = UiDevice.getInstance(instrumentation)
