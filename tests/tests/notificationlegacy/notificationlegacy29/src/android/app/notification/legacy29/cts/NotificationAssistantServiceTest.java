@@ -2065,4 +2065,41 @@ public class NotificationAssistantServiceTest {
             tearDownForProfile(profileId);
         }
     }
+
+    @Test
+    public void testOnAllowedAdjustmentsChanged_typeKey() throws Exception {
+        setUpListeners();
+
+        // store prior state of bundles permission for restoration later
+        boolean bundlesAllowed = mNotificationManager.getAllowedAssistantAdjustments().contains(
+                KEY_TYPE);
+        try (PermissionContext permission =
+                     TestApis.permissions()
+                             .withPermission(android.Manifest.permission.STATUS_BAR_SERVICE)) {
+            // allowedAdjustmentLatch confirms that onAllowedAdjustmentsChanged() was called
+            CountDownLatch allowedAdjustmentLatch = mAssistant.setAllowedAdjustmentCountdown(1);
+            mNotificationManager.disallowAssistantAdjustment(KEY_TYPE);
+            allowedAdjustmentLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+            assertThat(mAssistant.mCurrentCapabilities).doesNotContain(KEY_TYPE);
+
+            // re-enable and confirm onAllowedAdjustmentsChanged() was called again
+            allowedAdjustmentLatch = mAssistant.setAllowedAdjustmentCountdown(1);
+            mNotificationManager.allowAssistantAdjustment(KEY_TYPE);
+            allowedAdjustmentLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+            assertThat(mAssistant.mCurrentCapabilities).contains(KEY_TYPE);
+        } finally {
+            CountDownLatch cleanupLatch = mAssistant.setAllowedAdjustmentCountdown(1);
+            try (PermissionContext permission =
+                         TestApis.permissions()
+                                 .withPermission(android.Manifest.permission.STATUS_BAR_SERVICE)) {
+                if (bundlesAllowed) {
+                    mNotificationManager.allowAssistantAdjustment(KEY_TYPE);
+                } else {
+                    mNotificationManager.disallowAssistantAdjustment(KEY_TYPE);
+                }
+            }
+            // Ensure the adjustment is restored before we tear down the test.
+            cleanupLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+        }
+    }
 }
