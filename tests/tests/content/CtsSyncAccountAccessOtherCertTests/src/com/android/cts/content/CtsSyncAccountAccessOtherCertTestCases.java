@@ -16,16 +16,16 @@
 
 package com.android.cts.content;
 
-import static com.android.cts.content.Utils.ALWAYS_SYNCABLE_AUTHORITY;
-import static com.android.cts.content.Utils.SYNC_TIMEOUT_MILLIS;
-import static com.android.cts.content.Utils.allowSyncAdapterRunInBackgroundAndDataInBackground;
-import static com.android.cts.content.Utils.disallowSyncAdapterRunInBackgroundAndDataInBackground;
-import static com.android.cts.content.Utils.getUiDevice;
-import static com.android.cts.content.Utils.hasDataConnection;
-import static com.android.cts.content.Utils.hasNotificationSupport;
-import static com.android.cts.content.Utils.isWatch;
-import static com.android.cts.content.Utils.requestSync;
-import static com.android.cts.content.Utils.withAccount;
+import static com.android.cts.content.SyncTestUtils.ALWAYS_SYNCABLE_AUTHORITY;
+import static com.android.cts.content.SyncTestUtils.SYNC_TIMEOUT_MILLIS;
+import static com.android.cts.content.SyncTestUtils.allowSyncAdapterRunInBackgroundAndDataInBackground;
+import static com.android.cts.content.SyncTestUtils.disallowSyncAdapterRunInBackgroundAndDataInBackground;
+import static com.android.cts.content.SyncTestUtils.getUiDevice;
+import static com.android.cts.content.SyncTestUtils.hasDataConnection;
+import static com.android.cts.content.SyncTestUtils.hasNotificationSupport;
+import static com.android.cts.content.SyncTestUtils.isWatch;
+import static com.android.cts.content.SyncTestUtils.requestSync;
+import static com.android.cts.content.SyncTestUtils.withAccount;
 
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
