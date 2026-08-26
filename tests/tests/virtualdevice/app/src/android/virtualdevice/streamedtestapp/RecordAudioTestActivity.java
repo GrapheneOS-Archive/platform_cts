@@ -56,7 +56,7 @@ public class RecordAudioTestActivity extends Activity {
     private static final String TAG = RecordAudioTestActivity.class.getSimpleName();
     private static final int SAMPLE_RATE = 48000;
     private static final int BUFFER_SIZE = 65536;
-    private static final int AUDIO_PERMISSIONS_PROPAGATION_TIME_MS = 500;
+    private static final int AUDIO_POLICY_SETUP_TIME_MS = 500;
     private static final long WAIT_FOR_AUDIO_RECORDED_DATA_MS = 3000L;
 
     @Override
@@ -66,9 +66,8 @@ public class RecordAudioTestActivity extends Activity {
         final RemoteCallback resultReceiver = getIntent().getParcelableExtra(EXTRA_RESULT_RECEIVER,
                 RemoteCallback.class);
 
-        // TODO: b/383048413
-        // Account for the delay until the VDM audio policies and permissions are propagated
-        SystemClock.sleep(AUDIO_PERMISSIONS_PROPAGATION_TIME_MS);
+        // Account for the delay until the VDM dynamic audio policies are set up
+        SystemClock.sleep(AUDIO_POLICY_SETUP_TIME_MS);
 
         if (useService) {
             startForegroundService(new Intent(this, RecordAudioService.class)
