@@ -37,8 +37,10 @@ import java.util.UUID;
 
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class Bug_444443479 extends NonRootSecurityTestCase {
-    private static final String TEST_APP = "Bug-444443479-test.apk";
-    private static final String TEST_PKG = "com.android.security.cts.bug_444443479_test";
+    private static final String PERSONAL_APP = "Bug-444443479-personal.apk";
+    private static final String PERSONAL_PKG = "com.android.security.cts.bug_444443479_personal";
+    private static final String TESTWORK_APP = "Bug-444443479-testwork.apk";
+    private static final String TESTWORK_PKG = "com.android.security.cts.bug_444443479_testwork";
     private static final String TEST_PREPARATION_CLASS =
             "com.android.security.cts.bug_444443479_test.TestPreparation";
     private static final String TEST_CLASS =
@@ -62,12 +64,14 @@ public class Bug_444443479 extends NonRootSecurityTestCase {
             int primaryUser = readPrimaryUserId(device);
             newUser = createWorkUser(device, "TestWork", primaryUser);
             assumeTrue("Unable to create test user", device.startUser(newUser, /* wait */ true));
-            installPackage(TEST_APP);
+            installPackage(PERSONAL_APP, "--user " + primaryUser);
+            installPackage(TESTWORK_APP, "--user " + newUser);
 
             // Run a test logic on the device under the primary user to generate a list of
             // components to be excluded from the test.
             assumeTrue(
                     runDeviceTestsWithArgs(
+                            PERSONAL_PKG,
                             TEST_PREPARATION_CLASS,
                             READ_IGNORED_TARGETS_METHOD,
                             primaryUser,
@@ -77,6 +81,7 @@ public class Bug_444443479 extends NonRootSecurityTestCase {
 
             // Run the actual test in the work user.
             runDeviceTestsWithArgs(
+                    TESTWORK_PKG,
                     TEST_CLASS,
                     /* testMethodName */ null,
                     newUser,
@@ -93,7 +98,8 @@ public class Bug_444443479 extends NonRootSecurityTestCase {
                     // Remove user
                     device.removeUser(newUser);
                 }
-                uninstallPackage(TEST_APP);
+                uninstallPackage(PERSONAL_PKG);
+                uninstallPackage(TESTWORK_PKG);
             } catch (Exception e) {
                 LogUtil.CLog.e("failed to clean up work user %d: %f", newUser, e);
                 if (exception != null) {
@@ -137,6 +143,7 @@ public class Bug_444443479 extends NonRootSecurityTestCase {
     }
 
     private boolean runDeviceTestsWithArgs(
+            String testPkg,
             String testClassName,
             String testMethodName,
             int userId,
@@ -148,7 +155,7 @@ public class Bug_444443479 extends NonRootSecurityTestCase {
         return runDeviceTests(
                 getDevice(),
                 testRunner,
-                TEST_PKG,
+                testPkg,
                 testClassName,
                 testMethodName,
                 userId,
@@ -167,6 +174,6 @@ public class Bug_444443479 extends NonRootSecurityTestCase {
     }
 
     private static String createFilePath(String fileName, int userId) {
-        return "/storage/emulated/" + userId + "/Android/data/" + TEST_PKG + "/files/" + fileName;
+        return "/storage/emulated/" + userId + "/Android/data/" + PERSONAL_PKG + "/files/" + fileName;
     }
 }
