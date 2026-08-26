@@ -33,7 +33,6 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.provider.Settings;
 import android.telephony.ServiceState;
 import android.telephony.SubscriptionInfo;
@@ -44,7 +43,6 @@ import android.util.Log;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.SystemUtil;
-import com.android.internal.telephony.flags.Flags;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -309,7 +307,6 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     @Test
     public void testApnRequiredBehavior() throws Exception {
         int slotId = 0;
@@ -404,7 +401,6 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
                 !found128Blocked);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     @Test
     public void testNewNetworkCapability() throws Exception {
         int slotId = 0;
@@ -497,7 +493,6 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
         assertTrue("Capability 128 should NOT be in history after reset", !found128);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     @Test
     public void testDynamicMappingUpdate() throws Exception {
         int slotId = 0;
@@ -584,7 +579,6 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
                 foundDefault);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     @Test
     public void testCarrierSpecificMapping() throws Exception {
         int slotId = 0;
@@ -644,7 +638,6 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
         assertTrue("FET SIM should map to capability " + (capabilityFET & 0xFF), foundFET);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     @Test
     public void testConfigResetAndRecovery() throws Exception {
         int slotId = 0;
@@ -706,7 +699,6 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
                 foundDefault);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRAFFIC_DESCRIPTOR_CONNECTION_CAPABILITY)
     @Test
     public void testConfigUpdateTriggersReconnect() throws Exception {
         int slotId = 0;
