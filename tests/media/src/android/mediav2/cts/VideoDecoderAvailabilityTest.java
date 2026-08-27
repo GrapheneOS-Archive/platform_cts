@@ -244,6 +244,7 @@ public class VideoDecoderAvailabilityTest extends CodecDecoderTestBase {
         }
         mDecoderInstances.clear();
         if (mDynamicActivity != null) {
+            mDynamicActivity.clearSurfaces();
             mDynamicActivity.finish();
             mDynamicActivity = null;
         }

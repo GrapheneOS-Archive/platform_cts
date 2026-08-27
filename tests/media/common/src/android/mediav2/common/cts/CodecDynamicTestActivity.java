@@ -143,4 +143,37 @@ public class CodecDynamicTestActivity extends Activity implements SurfaceHolder.
         mIsUsable[index] = usable;
         mMutex.unlock();
     }
+
+    /**
+     * Releases all native surface handles and clears view references.
+     *
+     * <p>Iterates through all created {@link Surface} instances, explicitly invoking {@link
+     * Surface#release()} to disconnect native {@code IGraphicBufferProducer} instances and free
+     * associated DRAM/GraphicBuffers. Resets all internal tracking structures and posts a task to
+     * the UI thread to remove all {@link SurfaceView} views from the layout hierarchy to prevent
+     * memory leaks across test cases.
+     */
+    public void clearSurfaces() {
+        mMutex.lock();
+        try {
+            for (int i = 0; i < mSurfaces.size(); i++) {
+                if (mSurfaces.get(i) != null) {
+                    mSurfaces.get(i).release();
+                    mSurfaces.set(i, null);
+                }
+                mIsUsable[i] = false;
+            }
+            mSurfaces.clear();
+            mHolders.clear();
+            mSurfaceViews.clear();
+            runOnUiThread(
+                    () -> {
+                        if (mLayOutList != null) {
+                            mLayOutList.removeAllViews();
+                        }
+                    });
+        } finally {
+            mMutex.unlock();
+        }
+    }
 }
