@@ -542,7 +542,7 @@ public class DecodeGlAccuracyTest extends CodecDecoderTestBase {
     @LargeTest
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     public void testDecodeGlAccuracyRGB() throws IOException, InterruptedException {
-        if (mUseHighBitDepth && !isVendorCodec(mCodecName)) {
+        if (mUseHighBitDepth && !isHardwareAcceleratedCodec(mCodecName)) {
             if (hasSupportForColorFormat(mCodecName, mMediaType, COLOR_FormatYUVP010)) {
                 if (!mUseYuvSampling) {
                     // TODO (b/219748700): Android software codecs work only with BT2020 FR.
@@ -569,7 +569,7 @@ public class DecodeGlAccuracyTest extends CodecDecoderTestBase {
             // TODO (b/219748700): Android software codecs work only with 601LR. Skip for now.
             assumeTrue("Skipping " + mCodecName + " for color range " + mRange
                             + " and color standard " + mStandard,
-                    isVendorCodec(mCodecName));
+                    isHardwareAcceleratedCodec(mCodecName));
         }
 
         MediaFormat format = setUpSource(mTestFile);
