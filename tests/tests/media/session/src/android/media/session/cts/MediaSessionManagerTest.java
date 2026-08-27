@@ -66,6 +66,7 @@ import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.media.mediasession.flags.Flags;
 
@@ -422,6 +423,12 @@ public class MediaSessionManagerTest {
                 mSessionManager.addOnMediaKeyEventDispatchedListener(executor, authorizedListener);
                 MediaSession session = createMediaKeySession();
                 mResourceReleaser.add(session::release);
+                // TODO(b/553374362): Use SessionUtils.waitForMediaButtonSession when it doesn't
+                //  deadlock.
+                PollingCheck.waitFor(
+                        () ->
+                                session.getSessionToken()
+                                        .equals(mSessionManager.getMediaKeyEventSession()));
 
                 simulateMediaKeyInput(KeyEvent.KEYCODE_MEDIA_PLAY);
 
