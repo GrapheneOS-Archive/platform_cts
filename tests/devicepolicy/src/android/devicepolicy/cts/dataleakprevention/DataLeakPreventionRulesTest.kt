@@ -215,6 +215,31 @@ class DataLeakPreventionRulesTest {
     }
 
     @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.dataleakprevention.EnforcementAction#createAllowWithHelpMessage",
+                "android.app.admin.dataleakprevention.EnforcementAction#getBriefHelpMessage",
+                "android.app.admin.dataleakprevention.EnforcementAction#getDetailedHelpMessage",
+                "android.app.admin.dataleakprevention.EnforcementAction#getVerdict",
+                "android.app.admin.dataleakprevention.EnforcementAction#isReportingEnabled",
+            ]
+    )
+    @Postsubmit(reason = "new test")
+    fun enforcementAction_createAllowWithHelpMessage() {
+        val action =
+            EnforcementAction.createAllowWithHelpMessage(
+                /* reportingEnabled= */ true,
+                "brief",
+                "detailed",
+            )
+        assertThat(action.verdict).isEqualTo(EnforcementAction.VERDICT_ALLOWED)
+        assertThat(action.isReportingEnabled).isTrue()
+        assertThat(action.briefHelpMessage).isEqualTo("brief")
+        assertThat(action.detailedHelpMessage).isEqualTo("detailed")
+    }
+
+    @Test
     @ApiTest(apis = ["android.app.admin.dataleakprevention.DataLeakPreventionRule.Builder#build"])
     @Postsubmit(reason = "new test")
     fun buildDataLeakPreventionRule_invalidRule_throwsException() {
