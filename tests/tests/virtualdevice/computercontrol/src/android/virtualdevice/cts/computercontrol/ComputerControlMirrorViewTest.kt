@@ -636,7 +636,7 @@ class ComputerControlMirrorViewTest {
             val windowBounds = context.getSystemService(WindowManager::class.java)
                 .currentWindowMetrics.bounds
             val location = IntArray(2)
-            getLocationOnScreen(location)
+            getLocationInWindow(location)
             return Insets.of(
                 location[0] - windowBounds.left,
                 location[1] - windowBounds.top,
