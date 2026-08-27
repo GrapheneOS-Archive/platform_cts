@@ -508,6 +508,40 @@ public class HybridSignatureVerificationTest extends BaseAppSecurityTest {
     @CddTest(requirement = "4/C-0-2")
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testV32_v31RotatedToV32SharedClassicalSigner_fails() throws Exception {
+        // When moving from a v3.1 single rotated signer config to a hybrid signing config, the
+        // signing key must be rotated to a new classical key. If the previous rotated classical
+        // key is reused as the classical key in the hybrid block, the update is not allowed.
+        assertInstallOnDeviceSucceeds("v31-rsa-2048_2-tgt-33-v3-rsa-2048.apk", getDevice());
+
+        assertInstallOnDeviceFails("v32-rsa-2048_2-mldsa-tgt-36-v3-rsa-2048.apk", getDevice());
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testV32_v32UpdateToV3SharedClassicalSigner_fails() throws Exception {
+        // An app installed with a hybrid signature scheme cannot be updated to an APK signed with
+        // the classical signer from the hybrid block.
+        assertInstallOnDeviceSucceeds("v32-rsa-2048_2-mldsa-tgt-36-v3-rsa-2048.apk", getDevice());
+
+        assertInstallOnDeviceFails("v3-rsa-2048_2.apk", getDevice());
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testV32_v32UpdateToV3SharedPqcSigner_fails() throws Exception {
+        // An app installed with a hybrid signature scheme cannot be updated to an APK signed with
+        // the PQC signer from the hybrid block.
+        assertInstallOnDeviceSucceeds("v32-rsa-2048_2-mldsa-tgt-36-v3-rsa-2048.apk", getDevice());
+
+        assertInstallOnDeviceFails("v2v3-with-mldsa-65.apk", getDevice());
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
     public void testV32_v32RollbackToV3OriginalSigner_succeeds() throws Exception {
         // The ROLLBACK capability should continue to function as expected when a package signed
         // with a hybrid signature and the original signing key granted the ROLLBACK capability is
@@ -526,6 +560,34 @@ public class HybridSignatureVerificationTest extends BaseAppSecurityTest {
     @CddTest(requirement = "4/C-0-2")
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testV32_v32RollbackToV3OriginalSignerWithoutRollbackCapability_fails()
+            throws Exception {
+        // The ROLLBACK capability allows a package to roll back to a previous signer in its
+        // lineage. If an APK is signed with a hybrid signature and the original signer was not
+        // granted the ROLLBACK capability, an update attempt back to that original signer must
+        // fail.
+        assertInstallOnDeviceSucceeds("v32-rsa-2048_2-mldsa-tgt-36-v3-rsa-2048.apk", getDevice());
+
+        assertInstallOnDeviceFails("v3-rsa-2048.apk", getDevice());
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testV32_v3UpdateToV32NoCapabilitiesForClassicalSigner_fails() throws Exception {
+        // The INSTALLED_DATA capability allows a rotation from a previous key indicating that the
+        // rotated key trusts the data created by this previous key in the lineage. When this
+        // capability is revoked from the original classical key in both hybrid signers' lineage,
+        // the update should fail because neither signer in the hybrid lineage trusts the data
+        // created by the original classical key.
+        assertInstallOnDeviceSucceeds("v3-rsa-2048.apk", getDevice());
+
+        assertInstallOnDeviceFails("v32-mldsa-rsa-2048_2-v3-rsa-2048-no-caps.apk", getDevice());
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
     public void testV32_v32RollbackToV31RotatedSigner_succeeds() throws Exception {
         // Similar to the previous ROLLBACK test, this test verifies that an attempt to roll back to
         // a v3.1 single signer that has been granted the ROLLBACK capability should succeed.
@@ -536,6 +598,20 @@ public class HybridSignatureVerificationTest extends BaseAppSecurityTest {
 
         Utils.runDeviceTests(
                 getDevice(), DEVICE_TEST_PACKAGE, DEVICE_TEST_CLASS, "testV32_v31RotatedConfig");
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testV32_v32RollbackToV31RotatedSignerWithoutRollbackCapability_fails()
+            throws Exception {
+        // Similar to the test above, if an APK is signed with a hybrid signature and the previous
+        // v3.1 rotated signer was not granted the ROLLBACK capability in the lineage, an update
+        // attempt back to that rotated signer must fail.
+        assertInstallOnDeviceSucceeds(
+                "v32-rsa-2048_3-mldsa-v31-rsa-2048_2-v3-rsa-2048.apk", getDevice());
+
+        assertInstallOnDeviceFails("v31-rsa-2048_2-tgt-33-v3-rsa-2048.apk", getDevice());
     }
 
     @CddTest(requirement = "4/C-0-2")
@@ -1014,5 +1090,25 @@ public class HybridSignatureVerificationTest extends BaseAppSecurityTest {
                 DEVICE_TEST_PACKAGE,
                 DEVICE_TEST_CLASS,
                 "testV32_companionPackageGrantedPerm");
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testV32_v32TargetingDevPlatform_installs() throws Exception {
+        // The v3.2 signature scheme supports targeting a development platform similar to v3.1.
+        // When a signature block targets a development platform and the minimum SDK version of the
+        // signature block equals the SDK version of the device, the platform will check the
+        // codename of the device. If it is "REL", then it is a release platform and the signature
+        // block will be skipped, but any other value indicates the device is running a development
+        // platform targeted by the signature block and that block will be used for verification.
+        assertInstallOnDeviceSucceeds(
+                "v32-mldsa-rsa-2048_2-v3-rsa-2048-tgt-38-dev.apk", getDevice());
+
+        Utils.runDeviceTests(
+                getDevice(),
+                DEVICE_TEST_PACKAGE,
+                DEVICE_TEST_CLASS,
+                "testV32_v32TargetingDevPlatform");
     }
 }
