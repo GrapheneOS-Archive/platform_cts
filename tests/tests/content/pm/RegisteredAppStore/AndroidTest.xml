@@ -32,6 +32,9 @@
         <option name="force-skip-system-props" value="true" />
         <option name="set-global-setting" key="verifier_engprod" value="1" />
         <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
+        <option name="set-global-setting" key="package_verifier_enable" value="0" />
+        <option name="set-global-setting" key="package_verifier_user_consent" value="-1" />
+        <option name="set-global-setting" key="upload_apk_enable" value="0" />
         <option name="restore-settings" value="true" />
     </target_preparer>
 

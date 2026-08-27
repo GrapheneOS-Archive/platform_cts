@@ -40,6 +40,7 @@ public class InstallReceiver extends BroadcastReceiver {
     public static final String EXTRA_PACKAGE_NAME = "extra_package_name";
     public static final String EXTRA_REQUEST_UPDATE_OWNERSHIP = "extra_request_update_ownership";
     public static final String EXTRA_CALLBACK_ACTION = "extra_callback_action";
+    public static final String EXTRA_USE_INTENT_INSTALL = "extra_use_intent_install";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -87,6 +88,29 @@ public class InstallReceiver extends BroadcastReceiver {
         final boolean requestUpdateOwnership =
                 intent.getBooleanExtra(EXTRA_REQUEST_UPDATE_OWNERSHIP, false);
         final String callbackAction = intent.getStringExtra(EXTRA_CALLBACK_ACTION);
+        final boolean useIntentInstall = intent.getBooleanExtra(EXTRA_USE_INTENT_INSTALL, false);
+
+        if (useIntentInstall) {
+            try {
+                Intent installIntent = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+                installIntent.setData(apkUri);
+                installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                // Cannot use TestApis.activities().startActivity() here because this helper app
+                // runs in an uninstrumented target process simulating a 3P registered app store.
+                context.startActivity(installIntent);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to start install activity", e);
+                if (callbackAction != null) {
+                    Intent errorIntent = new Intent(callbackAction);
+                    errorIntent.putExtra(
+                            PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+                    errorIntent.putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, e.getMessage());
+                    errorIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+                    context.sendBroadcast(errorIntent);
+                }
+            }
+            return;
+        }
 
         final PendingResult pendingResult = goAsync();
         new Thread(
