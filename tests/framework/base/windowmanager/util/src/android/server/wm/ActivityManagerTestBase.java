@@ -19,6 +19,8 @@ package android.server.wm;
 import static android.app.AppOpsManager.MODE_ALLOWED;
 import static android.app.AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW;
 import static android.app.Instrumentation.ActivityMonitor;
+import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
+import static android.app.WindowConfiguration.ACTIVITY_TYPE_RECENTS;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED;
@@ -256,6 +258,7 @@ public abstract class ActivityManagerTestBase {
     private static Boolean sDismissDreamOnActivityStart = null;
     private static GestureNavSwitchHelper sGestureNavSwitchHelper = null;
     private static boolean sIllegalTaskStateFound;
+    private static boolean sHasDoneInitialTaskCleanup;
 
     protected static final int INVALID_DEVICE_ROTATION = -1;
 
@@ -708,6 +711,10 @@ public abstract class ActivityManagerTestBase {
 
             launchHomeActivityNoWait();
 
+            if (!sHasDoneInitialTaskCleanup) {
+                removeResidualEmptyTasks();
+                sHasDoneInitialTaskCleanup = true;
+            }
             finishAndRemoveCurrentTestActivityTasks();
             // Stop any residual tasks from the test package.
             forceStopAllTestPackages();
@@ -894,6 +901,25 @@ public abstract class ActivityManagerTestBase {
     protected void finishAndRemoveCurrentTestActivityTasks() {
         mAm.getAppTasks().forEach(ActivityManager.AppTask::finishAndRemoveTask);
         waitForIdle();
+    }
+
+    /**
+     * Removes any non-home/empty residual root tasks left behind on the device from prior test
+     * modules, Bedstead initialization, or background processes before running the test.
+     */
+    protected void removeResidualEmptyTasks() {
+        mWmState.computeState();
+        final List<WindowManagerState.Task> tasks = mWmState.getRootTasks();
+        if (tasks == null) {
+            return;
+        }
+        for (WindowManagerState.Task rootTask : tasks) {
+            if (rootTask.getActivityType() != ACTIVITY_TYPE_HOME
+                    && rootTask.getActivityType() != ACTIVITY_TYPE_RECENTS
+                    && rootTask.getActivityCount() == 0) {
+                removeRootTask(rootTask.mTaskId);
+            }
+        }
     }
 
     protected void removeRootTask(int taskId) {
