@@ -99,7 +99,6 @@ public class CtsConfigLoadingTest {
                             "telecom",
                             "tv",
                             "uitoolkit",
-                            "uwb",
                             "vr",
                             "webapp",
                             "webview",
