@@ -44,6 +44,7 @@ class EvdevInputEventCodes {
         const val KEY_1 = 2
         const val KEY_2 = 3
         const val KEY_BACKSPACE = 14
+        const val KEY_TAB = 15
         const val KEY_Q = 16
         const val KEY_ENTER = 28
         const val KEY_A = 30
