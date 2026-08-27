@@ -32,6 +32,7 @@ java_library {
         "truth",
         "bedstead-root",
         "CtsAppSearchTestUtils",
+        "safetyevaluator.extension",
     ],
     visibility: [
         "//cts/tests:__subpackages__",

@@ -19,8 +19,20 @@
 
     <application>
         <uses-library android:name="android.test.runner"/>
+        <uses-library
+            android:name="com.android.extensions.safetyevaluator"
+            android:required="false" />
         <property android:name="android.app.appfunctions.PROPERTY_SUPPORTS_APP_FUNCTION_USER_CONTROL"
                   android:value="true" />
+
+        <service
+            android:name="android.app.appfunctions.testutils.TestSafetyEvaluatorService"
+            android:permission="android.permission.BIND_SAFETY_EVALUATOR_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.android.extensions.safetyevaluator.SafetyEvaluatorService" />
+            </intent-filter>
+        </service>
     </application>
 
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
