@@ -245,12 +245,9 @@ public class DeveloperVerifierServiceTest {
 
     @Test
     public void testDeveloperVerificationSessionMethods() throws Exception {
-        int verificationFlags = 0;
-        if (android.content.pm.Flags.verificationServiceAdb()) {
-            verificationFlags =
-                    DeveloperVerificationSession.FLAG_VERIFICATION_IS_ADB
-                            | DeveloperVerificationSession.FLAG_VERIFICATION_FORCED_ON_ADB;
-        }
+        int verificationFlags =
+                DeveloperVerificationSession.FLAG_VERIFICATION_IS_ADB
+                        | DeveloperVerificationSession.FLAG_VERIFICATION_FORCED_ON_ADB;
         DeveloperVerificationSession session =
                 new DeveloperVerificationSession(
                         RANDOM_SESSION_ID,
@@ -304,9 +301,7 @@ public class DeveloperVerifierServiceTest {
         sessionFromParcel.reportVerificationComplete(testStatus);
         // Test reportVerificationBypassed
         sessionFromParcel.reportVerificationBypassed(/* bypassReason= */ 20);
-        if (android.content.pm.Flags.verificationServiceAdb()) {
-            assertThat(sessionFromParcel.getVerificationFlags()).isEqualTo(verificationFlags);
-        }
+        assertThat(sessionFromParcel.getVerificationFlags()).isEqualTo(verificationFlags);
         if (android.content.pm.Flags.verificationServiceMultiuser()) {
             assertThat(sessionFromParcel.getUser()).isEqualTo(UserHandle.of(UserHandle.myUserId()));
         }
