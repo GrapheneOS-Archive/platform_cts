@@ -38,6 +38,7 @@ import android.os.Process
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.print.PrintJobInfo
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.policies.DataLeakPreventionRulesPolicy
@@ -930,6 +931,45 @@ class DataLeakPreventionManagerTest {
         assertThat(params1.hashCode()).isEqualTo(params2.hashCode())
         assertThat(params1).isNotEqualTo(params3)
         assertThat(params1).isNotEqualTo(params4)
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            ["android.app.admin.dataleakprevention.DataLeakPreventionManager#checkPrintingAction"]
+    )
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = [DataLeakPreventionRulesPolicy::class], singleTestOnly = true)
+    fun checkPrintingAction_nullInfo_throwsException() {
+        val dlpManager =
+            TestApis.context()
+                .instrumentedContext()
+                .getSystemService(DataLeakPreventionManager::class.java)!!
+
+        assertThrows(NullPointerException::class.java) {
+            @Suppress("NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS")
+            dlpManager.checkPrintingAction(null!!)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            ["android.app.admin.dataleakprevention.DataLeakPreventionManager#checkPrintingAction"]
+    )
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = [DataLeakPreventionRulesPolicy::class], singleTestOnly = true)
+    fun checkPrintingAction_defaultNoPolicy_returnsAllow() {
+        val dlpManager =
+            TestApis.context()
+                .instrumentedContext()
+                .getSystemService(DataLeakPreventionManager::class.java)!!
+        val info = PrintJobInfo.Builder(null).build()
+
+        val verdict = dlpManager.checkPrintingAction(info)
+
+        assertThat(verdict).isNotNull()
+        assertThat(verdict).isInstanceOf(DataLeakPreventionVerdictAllow::class.java)
     }
 
     companion object {
