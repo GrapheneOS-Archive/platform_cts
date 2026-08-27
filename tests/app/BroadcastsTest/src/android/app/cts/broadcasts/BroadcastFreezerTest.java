@@ -30,6 +30,9 @@ import android.os.Bundle;
 import android.os.PowerExemptionManager;
 import android.os.RemoteException;
 import android.os.SystemClock;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
 
 import com.android.app.cts.broadcasts.Common;
@@ -37,8 +40,10 @@ import com.android.app.cts.broadcasts.ICommandReceiver;
 import com.android.compatibility.common.util.AmUtils;
 import com.android.compatibility.common.util.DeviceConfigStateChangerRule;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.server.am.Flags;
 
 import org.junit.ClassRule;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -46,6 +51,9 @@ import java.util.List;
 
 @RunWith(BroadcastsTestRunner.class)
 public class BroadcastFreezerTest extends BaseBroadcastTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @ClassRule
     public static final DeviceConfigStateChangerRule sFreezerTimeoutRule =
@@ -63,6 +71,7 @@ public class BroadcastFreezerTest extends BaseBroadcastTest {
 
     // Test delaying freezer via BroadcastOptions
     @Test
+    @RequiresFlagsDisabled(Flags.FLAG_DISABLE_UNFREEZE_TEMPORARILY_FOR_DELAYED_FREEZER)
     public void testBroadcastOptions_appFreezingDelayed() throws Exception {
         assumeTrue(isAppFreezerEnabled());
 
