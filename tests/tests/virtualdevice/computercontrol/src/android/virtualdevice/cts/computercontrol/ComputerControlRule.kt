@@ -220,9 +220,7 @@ class ComputerControlRule(
     fun setConsent(
         targetPackageNames: List<String>,
         flags: Int,
-        mask: Int =
-            AppInteractionManager.ACCESS_FLAG_MASK_USER or
-                AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE,
+        mask: Int = AppInteractionManager.ACCESS_FLAG_MASK_ALL,
     ) {
         if (targetPackageNames.isEmpty()) {
             return

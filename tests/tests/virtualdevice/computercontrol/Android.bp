@@ -55,6 +55,7 @@ android_test {
         "cts-wm-util",
         "flag-junit",
         "junit",
+        "junit-params",
         "kotlin-parcelize-runtime",
         "kotlinx-coroutines-android",
         "truth",
