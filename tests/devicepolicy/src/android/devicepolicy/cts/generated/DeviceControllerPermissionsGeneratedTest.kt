@@ -36,6 +36,7 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_MEDIA
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_SIM
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SAFE_BOOT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CONTENT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SUPPORT_MESSAGE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_TASK_CONTINUITY_HANDOFF
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD
@@ -129,6 +130,11 @@ class DeviceControllerPermissionsGeneratedTest {
             packageName,
             MANAGE_DEVICE_POLICY_CELLULAR_DATA_USAGE,
             "CELLULAR_DATA_USAGE",
+        )
+        assertPermissionIsNotGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_SCREEN_CONTENT,
+            "CONTENT_CAPTURE",
         )
         assertPermissionIsGranted(
             packageName,
