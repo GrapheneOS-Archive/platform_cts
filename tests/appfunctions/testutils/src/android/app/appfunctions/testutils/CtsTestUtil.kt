@@ -20,6 +20,7 @@ import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -205,6 +206,14 @@ object CtsTestUtil {
         try {
             unfreezeProcess(context, packageName, processName)
         } catch (_: Exception) {}
+    }
+
+    /** Checks if the device is an unsupported form factor for the App Interaction consent UI. */
+    fun isUnsupportedFormFactorForConsentUi(context: Context): Boolean {
+        val pm = context.packageManager
+        return pm.hasSystemFeature(PackageManager.FEATURE_WATCH) ||
+            pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) ||
+            pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
 
     private const val RETRY_CHECK_INTERVAL_MILLIS: Long = 1000

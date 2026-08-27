@@ -54,6 +54,7 @@ import com.android.bedstead.enterprise.workProfile
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.harrier.annotations.RequireAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotTv
 import com.android.bedstead.harrier.annotations.RequireNotWatch
@@ -810,6 +811,28 @@ class AppInteractionManagerTest {
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    @Test
+    fun createSession_onUnsupportedFormFactors_success() = doBlocking {
+        assumeTrue(AppInteractionTestUtils.isUnsupportedFormFactorForConsentUi(context))
+        val params =
+            AppInteractionSession.CreateParams.Builder()
+                .setOnStartIntentSenderCallback(Runnable::run, {})
+                .setTargetPackages(listOf(APP_FUNCTION_TARGET_PKG_NAME))
+                .build()
+
+        val result = appInteractionManager.createSession(params)
+
+        assertThat(result.isSuccess).isTrue()
+        val session = result.getOrNull()
+        assertThat(session).isNotNull()
+        checkNotNull(session).close()
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @IncludeRunOnPrimaryUser
@@ -840,6 +863,9 @@ class AppInteractionManagerTest {
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @IncludeRunOnPrimaryUser
@@ -910,6 +936,9 @@ class AppInteractionManagerTest {
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun createSession_requestSelfTarget_successWithoutConsent() = doBlocking {
