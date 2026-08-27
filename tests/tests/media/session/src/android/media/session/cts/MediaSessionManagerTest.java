@@ -72,7 +72,6 @@ import com.android.media.mediasession.flags.Flags;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Rule;
@@ -163,10 +162,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
-    @EnsureHasPermission({
-        Manifest.permission.MEDIA_CONTENT_CONTROL,
-        Manifest.permission.MANAGE_EXTERNAL_STORAGE
-    })
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     @RequiresFlagsEnabled(Flags.FLAG_PUSH_MEDIA_KEY_EVENT_SESSION_FROM_SERVICE_ON_ADD)
     public void testOnMediaKeyEventSessionChangedListener() throws Exception {
         testOnMediaKeyEventSessionChangedListener(/* enforceFirstEvent= */ true);
@@ -175,10 +171,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
-    @EnsureHasPermission({
-        Manifest.permission.MEDIA_CONTENT_CONTROL,
-        Manifest.permission.MANAGE_EXTERNAL_STORAGE
-    })
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     // TODO(b/389531777): Remove this test when the flag is permanently enabled
     @RequiresFlagsDisabled(Flags.FLAG_PUSH_MEDIA_KEY_EVENT_SESSION_FROM_SERVICE_ON_ADD)
     public void testOnMediaKeyEventSessionChangedListener_flagDisabled() throws Exception {
@@ -225,10 +218,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
-    @EnsureHasPermission({
-        Manifest.permission.MEDIA_CONTENT_CONTROL,
-        Manifest.permission.MANAGE_EXTERNAL_STORAGE
-    })
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     @RequiresFlagsEnabled(Flags.FLAG_PUSH_MEDIA_KEY_EVENT_SESSION_FROM_SERVICE_ON_ADD)
     public void testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased() throws Exception {
         testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased(
@@ -238,10 +228,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
-    @EnsureHasPermission({
-        Manifest.permission.MEDIA_CONTENT_CONTROL,
-        Manifest.permission.MANAGE_EXTERNAL_STORAGE
-    })
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     // TODO(b/389531777): Remove this test when the flag is permanently enabled
     @RequiresFlagsDisabled(Flags.FLAG_PUSH_MEDIA_KEY_EVENT_SESSION_FROM_SERVICE_ON_ADD)
     public void testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased_flagDisabled()
@@ -305,7 +292,6 @@ public class MediaSessionManagerTest {
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
     @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
-    @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
     public void testOnMediaKeyEventSessionChangedListener_securityExceptionAndRecovery()
             throws Exception {
         Executor executor = createExecutorWithScheduledShutdown();
@@ -346,10 +332,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
-    @EnsureHasPermission({
-        Manifest.permission.MEDIA_CONTENT_CONTROL,
-        Manifest.permission.MANAGE_EXTERNAL_STORAGE
-    })
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testOnMediaKeyEventDispatchedListener() throws Exception {
         MediaKeyEventDispatchedListener keyEventDispatchedListener =
                 new MediaKeyEventDispatchedListener();
@@ -398,7 +381,6 @@ public class MediaSessionManagerTest {
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
     @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
-    @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
     public void testOnMediaKeyEventDispatchedListener_securityExceptionAndRecovery()
             throws Exception {
         Executor executor = createExecutorWithScheduledShutdown();
@@ -413,10 +395,7 @@ public class MediaSessionManagerTest {
                                 executor, unauthorizedListener));
 
         try (PermissionContext p =
-                permissions()
-                        .withPermission(
-                                Manifest.permission.MEDIA_CONTENT_CONTROL,
-                                Manifest.permission.MANAGE_EXTERNAL_STORAGE)) {
+                permissions().withPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)) {
             MediaKeyEventDispatchedListener authorizedListener =
                     new MediaKeyEventDispatchedListener();
             try {
@@ -449,10 +428,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER})
-    @EnsureHasPermission({
-        Manifest.permission.STATUS_BAR_SERVICE,
-        Manifest.permission.MEDIA_CONTENT_CONTROL
-    })
+    @EnsureHasPermission(Manifest.permission.STATUS_BAR_SERVICE)
     public void testRegisterAndUnregisterRemoteSessionCallback() throws Exception {
         TestRemoteSessionCallback callback = new TestRemoteSessionCallback();
         mSessionManager.registerRemoteSessionCallback(
@@ -506,7 +482,6 @@ public class MediaSessionManagerTest {
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
     @EnsureDoesNotHavePermission(Manifest.permission.STATUS_BAR_SERVICE)
-    @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
     public void testRegisterRemoteSessionCallback_securityExceptionAndRecovery() throws Exception {
         Executor executor = createExecutorWithScheduledShutdown();
         TestRemoteSessionCallback unauthorizedCallback = new TestRemoteSessionCallback();
@@ -721,7 +696,6 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testRemoteUserInfo() throws Exception {
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
@@ -774,7 +748,6 @@ public class MediaSessionManagerTest {
 
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testGetSession2Tokens() throws Exception {
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
@@ -803,7 +776,6 @@ public class MediaSessionManagerTest {
     @Ignore // TODO(b/291800179): Diagnose flakiness and re-enable.
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testGetSession2TokensWithTwoSessions() throws Exception {
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
@@ -857,7 +829,6 @@ public class MediaSessionManagerTest {
     @Ignore("Flaky: b/457584699")
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testAddAndRemoveSession2TokensListener() throws Exception {
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
@@ -893,7 +864,6 @@ public class MediaSessionManagerTest {
 
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testSession2TokensNotChangedBySession1() throws Exception {
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
@@ -917,7 +887,6 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testCustomClassConfigValuesAreValid() throws Exception {
         Context context = getInstrumentation().getTargetContext();
         String customMediaKeyDispatcher = context.getString(
