@@ -42,4 +42,6 @@ android_test_helper_app {
     static_libs: [
         "CtsTestPersonalContextControlLib",
     ],
+    platform_apis: true,
+    certificate: "platform",
 }
