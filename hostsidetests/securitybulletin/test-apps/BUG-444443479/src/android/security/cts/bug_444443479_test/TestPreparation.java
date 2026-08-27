@@ -55,7 +55,6 @@ import java.util.Set;
 
 @RunWith(AndroidJUnit4.class)
 public class TestPreparation {
-    private static final String TEST_APP_PKG = "com.android.security.cts.bug_444443479_test";
 
     @Test
     public void readIgnoredTargets() {
@@ -78,7 +77,7 @@ public class TestPreparation {
 
         PackageManager pm = context.getPackageManager();
         Intent[] intents = new Intent[] { createSendIntent(), createCallIntent() };
-        Set<String> excludedTargets = getExcludedTargets(pm, intents);
+        Set<String> excludedTargets = getExcludedTargets(context, pm, intents);
         Exception exception = null;
         try {
             serializeCollection(excludedTargets, outputFile);
@@ -92,7 +91,8 @@ public class TestPreparation {
     }
 
     private static Set<String> getExcludedTargets(
-            PackageManager pm, Intent[] intents) {
+            Context context, PackageManager pm, Intent[] intents) {
+        String selfPkg = context.getPackageName();
         Set<String> excludedTargets = new HashSet<>();
         for (Intent intent : intents) {
             ResolveInfo testAppTarget = null;
@@ -101,7 +101,7 @@ public class TestPreparation {
                 continue;
             }
             for (ResolveInfo ri : ris) {
-                if (TEST_APP_PKG.equals(ri.activityInfo.packageName)) {
+                if (selfPkg.equals(ri.activityInfo.packageName)) {
                     if (testAppTarget != null) {
                         StringBuilder sb = new StringBuilder();
                         sb.append("Multiple test app targets found for intent: ");

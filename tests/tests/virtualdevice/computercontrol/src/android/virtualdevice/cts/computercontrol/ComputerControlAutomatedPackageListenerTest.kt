@@ -16,17 +16,13 @@
 
 package android.virtualdevice.cts.computercontrol
 
-import android.content.IntentSender
 import android.os.SystemProperties
 import android.os.UserHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.extensions.computercontrol.AutomatedPackageListener
-import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.MoreExecutors.directExecutor
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -111,32 +107,17 @@ class ComputerControlAutomatedPackageListenerTest {
             )
             clearInvocations(listener)
 
-            val future = CompletableFuture<Void>()
-            session.addPackagesForAutomation(
+            val callback = ComputerControlRule.TargetPackagesAdditionCallbackHelper()
+            computerControlRule.addPackagesForAutomation(
+                session,
                 listOf(TEST_APP_2_PACKAGE_NAME),
                 executor,
-                object : ComputerControlSession.TargetPackagesAdditionCallback {
-                    override fun onTargetPackagesAdditionPending(intentSender: IntentSender) {
-                        future.completeExceptionally(
-                            AssertionError(
-                                "Expected onTargetPackagesAdditionSuccess but got " +
-                                        "onTargetPackagesAdditionPending"
-                            )
-                        )
-                    }
-
-                    override fun onTargetPackagesAdditionSuccess() {
-                        future.complete(null)
-                    }
-
-                    override fun onTargetPackagesAdditionFailure(errorCode: Int) {
-                        future.completeExceptionally(
-                            AssertionError("Target packages addition failed: $errorCode")
-                        )
-                    }
-                }
+                callback,
             )
-            future.get(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+
+            val intentSender = callback.awaitPendingIntentSender()
+            computerControlRule.acceptConsentPrompt(intentSender)
+            callback.awaitSuccess()
 
             verify(listener, timeout(TIMEOUT_MILLIS)).onAutomatedPackagesChanged(
                 automatingPackageCaptor.capture(),

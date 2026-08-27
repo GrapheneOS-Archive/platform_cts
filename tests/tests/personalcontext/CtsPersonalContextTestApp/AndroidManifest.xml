@@ -112,6 +112,15 @@
             </intent-filter>
         </service>
 
+        <service android:name="android.personalcontext.cts.testapp.components.NonPccTestUnderstanderService"
+            android:permission="android.permission.BIND_CONTEXT_COMPONENT_SERVICE"
+            android:exported="true"
+            android:enabled="false">
+            <intent-filter>
+                <action android:name="android.service.personalcontext.UnderstanderService" />
+            </intent-filter>
+        </service>
+
         <!-- Renderers -->
 
         <service android:name="android.personalcontext.cts.testapp.components.Renderer1"

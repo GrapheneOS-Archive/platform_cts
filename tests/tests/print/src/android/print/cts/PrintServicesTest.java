@@ -540,6 +540,8 @@ public class PrintServicesTest extends BasePrintTest {
             eventually(() -> runOnMainThread(
                     () -> assertEquals(1, firstService.callGetActivePrintJobs().size())));
 
+            waitForPrinterDiscoverySessionDestroyCallbackCalled(2);
+
             // Add another print job to first service
             resetCounters();
             runOnMainThread(() -> pm.print("job2", adapter, null));

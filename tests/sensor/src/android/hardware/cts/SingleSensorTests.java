@@ -32,6 +32,7 @@ import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.PropertyUtil;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -776,12 +777,12 @@ public class SingleSensorTests extends SensorTestCase {
         if (sensorManager == null) {
             throw new IllegalStateException("SensorService is not present in the system.");
         }
-        if (sensorManager.getSensorList(sensorType).isEmpty()) {
+        List<Sensor> sensorList = sensorManager.getSensorList(sensorType);
+        if (sensorList.isEmpty()) {
             throw new android.hardware.cts.helpers.SensorNotSupportedException(sensorType);
         }
-        SensorCtsHelper.sleep(3, TimeUnit.SECONDS);
 
-        for (Sensor sensor : sensorManager.getSensorList(sensorType)) {
+        for (Sensor sensor : sensorList) {
             TestSensorEnvironment environment =
                     new TestSensorEnvironment(
                             getContext(),

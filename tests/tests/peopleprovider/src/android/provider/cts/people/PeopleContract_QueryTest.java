@@ -50,12 +50,12 @@ public class PeopleContract_QueryTest extends PeopleContract_BaseTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
-    public void testQuery_nullQueryArgs_returnsEmptyCursor() {
-        try (Cursor result =
-                mResolver.query(PeopleContract.Persons.CONTENT_URI, null, null, null, null)) {
-            assertThat(result).isNotNull();
-            assertThat(result.getCount()).isEqualTo(0);
-        }
+    public void testQuery_nullQueryArgs_throwsIllegalArgumentException() {
+        IllegalArgumentException thrown =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> mResolver.query(PeopleContract.Persons.CONTENT_URI, null, null, null, null));
+        assertThat(thrown).hasMessageThat().contains("Query arguments bundle cannot be null");
     }
 
     @Test

@@ -49,8 +49,12 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 
-public final class Utils {
-    private static final String LOG_TAG = Utils.class.getSimpleName();
+/**
+ * Utility methods and constants for CTS tests involving sync adapters, SyncManager, and account
+ * synchronization.
+ */
+public final class SyncTestUtils {
+    private static final String LOG_TAG = SyncTestUtils.class.getSimpleName();
 
     public static final long SYNC_TIMEOUT_MILLIS = 20000; // 20 sec
     private static final int NETWORK_TIMEOUT_MS = 5000; // 5 sec
@@ -59,8 +63,9 @@ public final class Utils {
     public static final String ALWAYS_SYNCABLE_AUTHORITY = "com.android.cts.stub.provider";
     public static final String NOT_ALWAYS_SYNCABLE_AUTHORITY = "com.android.cts.stub.provider2";
 
-    private Utils() {}
+    private SyncTestUtils() {}
 
+    /** Returns whether the device currently has an active, validated data connection. */
     public static boolean hasDataConnection() {
         NetworkRequest networkRequest =
                 new NetworkRequest.Builder()
@@ -104,30 +109,43 @@ public final class Utils {
         }
     }
 
+    /** Returns whether the device supports displaying notifications (e.g. non-leanback devices). */
     public static boolean hasNotificationSupport() {
         return !getContext().getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
     }
 
+    /** Returns the instrumentation target context. */
     public static Context getContext() {
         return InstrumentationRegistry.getInstrumentation().getContext();
     }
 
+    /** Returns whether the device is running in watch UI mode. */
     public static boolean isWatch() {
         return (getContext().getResources().getConfiguration().uiMode
                         & Configuration.UI_MODE_TYPE_MASK)
                 == Configuration.UI_MODE_TYPE_WATCH;
     }
 
+    /** Returns the {@link UiDevice} instance for UI automation. */
     public static UiDevice getUiDevice() {
         return UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
     }
 
+    /**
+     * Sleeps to allow SyncManager sufficient time to be notified of an account addition or change.
+     */
     public static void waitForSyncManagerAccountChangeUpdate() {
         // Wait for the sync manager to be notified for the new account.
         // Unfortunately, there is no way to detect this event, sigh...
         SystemClock.sleep(SYNC_TIMEOUT_MILLIS);
     }
 
+    /**
+     * Whitelists the test package from device idle (Doze) restrictions and network background
+     * policy to allow sync adapters to run and transfer data in the background.
+     *
+     * @throws IOException if executing the shell command fails
+     */
     public static void allowSyncAdapterRunInBackgroundAndDataInBackground() throws IOException {
         // Allow us to run in the background
         SystemUtil.runShellCommand(
@@ -139,6 +157,11 @@ public final class Utils {
                 "cmd netpolicy add restrict-background-whitelist " + Process.myUid());
     }
 
+    /**
+     * Removes the test package from device idle and network background policy whitelists.
+     *
+     * @throws IOException if executing the shell command fails
+     */
     public static void disallowSyncAdapterRunInBackgroundAndDataInBackground() throws IOException {
         // Allow us to run in the background
         SystemUtil.runShellCommand(
@@ -150,17 +173,21 @@ public final class Utils {
                 "cmd netpolicy remove restrict-background-whitelist " + Process.myUid());
     }
 
+    /**
+     * An {@link AutoCloseable} wrapper around an {@link Account} that removes the account upon
+     * closing.
+     */
     public static class ClosableAccount implements AutoCloseable {
         public final Account account;
 
         private ClosableAccount(@NonNull Account account) {
-            this.account = account;
+            this.account = Objects.requireNonNull(account);
         }
 
         @Override
         public void close() throws Exception {
             AccountManager accountManager = getContext().getSystemService(AccountManager.class);
-
+            Objects.requireNonNull(accountManager, "AccountManager system service not available");
             accountManager.getAuthToken(
                     account, TOKEN_TYPE_REMOVE_ACCOUNTS, null, false, null, null);
         }
@@ -175,7 +202,7 @@ public final class Utils {
      *
      * @param accountType the account type whose authenticator service should be registered
      */
-    public static void waitForAuthenticatorRegistration(String accountType) {
+    public static void waitForAuthenticatorRegistration(@NonNull String accountType) {
         AccountManager am = getContext().getSystemService(AccountManager.class);
         Objects.requireNonNull(am, "AccountManager system service not available");
         PollingCheck.waitFor(
@@ -191,6 +218,16 @@ public final class Utils {
                 "Timed out waiting for authenticator registration of type: " + accountType);
     }
 
+    /**
+     * Adds a test account of type {@link #SYNC_ACCOUNT_TYPE} and returns a {@link ClosableAccount}
+     * that automatically removes the account when closed.
+     *
+     * @param activity the activity context used when requesting account addition
+     * @return a {@link ClosableAccount} holding the newly created account
+     * @throws AuthenticatorException if account addition failed in authenticator
+     * @throws OperationCanceledException if account addition was canceled
+     * @throws IOException if an I/O error occurred during account addition
+     */
     public static ClosableAccount withAccount(@NonNull Activity activity)
             throws AuthenticatorException, OperationCanceledException, IOException {
         // Ensure the authenticator service for SYNC_ACCOUNT_TYPE is registered in AccountManager
@@ -198,6 +235,8 @@ public final class Utils {
         // conditions during helper package installation.
         waitForAuthenticatorRegistration(SYNC_ACCOUNT_TYPE);
         AccountManager accountManager = getContext().getSystemService(AccountManager.class);
+        Objects.requireNonNull(
+                accountManager, "AccountManager system service not available");
         Bundle result =
                 accountManager
                         .addAccount(SYNC_ACCOUNT_TYPE, null, null, null, activity, null, null)
@@ -213,7 +252,13 @@ public final class Utils {
         return new ClosableAccount(addedAccount);
     }
 
-    public static SyncRequest requestSync(String authority) {
+    /**
+     * Builds and requests an expedited, manual, one-time sync for the specified authority.
+     *
+     * @param authority the content provider authority to sync
+     * @return the initiated {@link SyncRequest}
+     */
+    public static SyncRequest requestSync(@NonNull String authority) {
         Bundle extras = new Bundle();
         extras.putBoolean(ContentResolver.SYNC_EXTRAS_DO_NOT_RETRY, true);
         extras.putBoolean(ContentResolver.SYNC_EXTRAS_PRIORITY, true);

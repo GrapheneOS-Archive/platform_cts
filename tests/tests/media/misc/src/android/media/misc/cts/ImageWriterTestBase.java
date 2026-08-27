@@ -242,15 +242,16 @@ public class ImageWriterTestBase {
                 for (int i = 0; i < COLOR_BARS.length; i++) {
                     Rect r = getColorBarRect(i, width, height);
                     Color expected = COLOR_BARS[i];
-                    Color actual = Color.valueOf(bitmap.getPixel(r.centerX(), r.centerY()));
+                    Color actual = bitmap.getColor(r.centerX(), r.centerY());
                     assertTrue("Color bar " + i + " doesn't match. Expected: "
                                     + expected + ", Actual: " + actual,
                             approxEquals(expected, actual));
                 }
 
                 Rect r = getColorBlockRect(primary, width, height);
-                assertTrue("Color block doesn't match", approxEquals(COLOR_BLOCK,
-                        Color.valueOf(bitmap.getPixel(r.centerX(), height - r.centerY()))));
+                Color actualBlock = bitmap.getColor(r.centerX(), height - r.centerY());
+                assertTrue("Color block doesn't match. Expected: " + COLOR_BLOCK
+                        + ", Actual: " + actualBlock, approxEquals(COLOR_BLOCK, actualBlock));
 
                 bitmap.recycle();
             }

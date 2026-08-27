@@ -47,8 +47,6 @@ import android.telephony.NetworkRegistrationInfo;
 import android.telephony.ServiceState;
 import android.view.Surface;
 
-import android.platform.test.annotations.RequiresFlagsEnabled;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -1446,28 +1444,37 @@ public class RemoteConnectionTest extends BaseRemoteTelecomTest {
 
     private void addRemoteConnectionOutgoingCall() {
         try {
-            MockConnectionService managerConnectionService = new MockConnectionService() {
-                @Override
-                public Connection onCreateOutgoingConnection(
-                        PhoneAccountHandle connectionManagerPhoneAccount,
-                        ConnectionRequest request) {
-                    MockConnection connection = (MockConnection)super.onCreateOutgoingConnection(
-                            connectionManagerPhoneAccount, request);
-                    Bundle extras = request.getExtras() != null ? new Bundle(request.getExtras()) : new Bundle();
-                    if (android.telecom.flags.Flags.callMetricsApi()) {
-                        extras.putInt("android.telecom.extra.TELEMETRY_ID", request.getTelemetryId());
-                    }
-                    ConnectionRequest remoteRequest = new ConnectionRequest(
-                            TEST_REMOTE_PHONE_ACCOUNT_HANDLE,
-                            request.getAddress(),
-                            extras);
-                    RemoteConnection remoteConnection =
-                            CtsConnectionService.createRemoteOutgoingConnectionToTelecom(
-                                    TEST_REMOTE_PHONE_ACCOUNT_HANDLE, remoteRequest);
-                    connection.setRemoteConnection(remoteConnection);
-                    return connection;
-                }
-            };
+            MockConnectionService managerConnectionService =
+                    new MockConnectionService() {
+                        @Override
+                        public Connection onCreateOutgoingConnection(
+                                PhoneAccountHandle connectionManagerPhoneAccount,
+                                ConnectionRequest request) {
+                            MockConnection connection =
+                                    (MockConnection)
+                                            super.onCreateOutgoingConnection(
+                                                    connectionManagerPhoneAccount, request);
+                            Bundle extras =
+                                    request.getExtras() != null
+                                            ? new Bundle(request.getExtras())
+                                            : new Bundle();
+                            if (android.telecom.flags.Flags.callMetricsApi()) {
+                                extras.putInt(
+                                        "android.telecom.extra.TELEMETRY_ID",
+                                        request.getTelemetryId());
+                            }
+                            ConnectionRequest remoteRequest =
+                                    new ConnectionRequest(
+                                            TEST_REMOTE_PHONE_ACCOUNT_HANDLE,
+                                            request.getAddress(),
+                                            extras);
+                            RemoteConnection remoteConnection =
+                                    CtsConnectionService.createRemoteOutgoingConnectionToTelecom(
+                                            TEST_REMOTE_PHONE_ACCOUNT_HANDLE, remoteRequest);
+                            connection.setRemoteConnection(remoteConnection);
+                            return connection;
+                        }
+                    };
             setupConnectionServices(managerConnectionService, null, FLAG_REGISTER | FLAG_ENABLE);
         } catch(Exception e) {
             fail("Error in setting up the connection services");
@@ -1632,5 +1639,21 @@ public class RemoteConnectionTest extends BaseRemoteTelecomTest {
     private void verifyRemoteConnectionRequestTelecomCallId() {
         assertNotNull(CtsRemoteConnectionService.getConnectionRequest());
         assertNotNull(CtsRemoteConnectionService.getConnectionRequest().getTelecomCallId());
+    }
+
+    public void testRemoteConnectionCallFilteringCompleted() {
+        if (!mShouldTestTelecom
+                || !TestUtils.hasTelephonyFeature(mContext)
+                || !com.android.internal.telecom.flags.Flags
+                        .useRemoteConnectionServiceForFilteringResults()) {
+            return;
+        }
+
+        addRemoteConnectionIncomingCall();
+
+        InvokeCounter counter =
+                mRemoteConnection.getInvokeCounter(MockConnection.ON_CALL_FILTERING_COMPLETED);
+
+        counter.waitForCount(1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
     }
 }

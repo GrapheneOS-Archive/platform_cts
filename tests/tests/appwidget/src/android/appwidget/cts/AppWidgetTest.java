@@ -884,6 +884,104 @@ public class AppWidgetTest extends AppWidgetTestCase {
 
     @AppModeFull(reason = "Instant apps cannot provide or host app widgets")
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_DELETE_WIDGET_SKIP_NULL_UPDATE)
+    public void testDeleteWidget_skipsNullRemoteViewsUpdate() throws Exception {
+        grantBindAppWidgetPermission();
+
+        final AtomicInteger onAppWidgetRemovedCounter = new AtomicInteger();
+        final AtomicInteger updateAppWidgetCallCount = new AtomicInteger();
+        final List<RemoteViews> receivedViews = new ArrayList<>();
+
+        AppWidgetHost host =
+                new AppWidgetHost(getInstrumentation().getTargetContext(), 0) {
+                    @Override
+                    public void onAppWidgetRemoved(int widgetId) {
+                        synchronized (mLock) {
+                            onAppWidgetRemovedCounter.incrementAndGet();
+                            mLock.notifyAll();
+                        }
+                    }
+
+                    @Override
+                    protected AppWidgetHostView onCreateView(
+                            Context context, int appWidgetId, AppWidgetProviderInfo appWidget) {
+                        return new MyAppWidgetHostView(context);
+                    }
+                };
+        host.deleteHost();
+        host.startListening();
+
+        int appWidgetId = 0;
+        AppWidgetProviderInfo providerInfo = getFirstAppWidgetProviderInfo();
+        PackageManager packageManager =
+                getInstrumentation().getTargetContext().getApplicationContext().getPackageManager();
+
+        try {
+            appWidgetId = host.allocateAppWidgetId();
+
+            getAppWidgetManager()
+                    .bindAppWidgetIdIfAllowed(
+                            appWidgetId, providerInfo.getProfile(), providerInfo.provider, null);
+
+            MyAppWidgetHostView hostView =
+                    (MyAppWidgetHostView)
+                            host.createView(
+                                    getInstrumentation().getContext(), appWidgetId, providerInfo);
+            MyAppWidgetHostView.OnUpdateAppWidgetListener listener =
+                    new MyAppWidgetHostView.OnUpdateAppWidgetListener() {
+                        @Override
+                        public void onUpdateAppWidget(RemoteViews remoteViews) {
+                            synchronized (mLock) {
+                                updateAppWidgetCallCount.incrementAndGet();
+                                receivedViews.add(remoteViews);
+                                mLock.notifyAll();
+                            }
+                        }
+                    };
+            hostView.setOnUpdateAppWidgetListener(listener);
+
+            // Push a valid RemoteViews update.
+            final RemoteViews content =
+                    new RemoteViews(
+                            getInstrumentation().getContext().getPackageName(),
+                            R.layout.first_initial_layout);
+            getAppWidgetManager().updateAppWidget(appWidgetId, content);
+
+            waitForCallCount(updateAppWidgetCallCount, 1);
+
+            // Disable the provider while the host is actively listening.
+            packageManager.setComponentEnabledSetting(
+                    providerInfo.provider,
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP);
+
+            // Wait for onAppWidgetRemoved to be called.
+            waitForCallCount(onAppWidgetRemovedCounter, 1);
+
+            assertEquals(1, onAppWidgetRemovedCounter.get());
+
+            // Verify that no null RemoteViews update was ever dispatched during deletion.
+            synchronized (mLock) {
+                for (RemoteViews views : receivedViews) {
+                    assertNotNull(
+                            "Host should not receive null RemoteViews on widget deletion", views);
+                }
+            }
+        } finally {
+            // Re-enable the disabled provider.
+            packageManager.setComponentEnabledSetting(
+                    providerInfo.provider,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP);
+
+            host.deleteAppWidgetId(appWidgetId);
+            host.deleteHost();
+            revokeBindAppWidgetPermission();
+        }
+    }
+
+    @AppModeFull(reason = "Instant apps cannot provide or host app widgets")
+    @Test
     public void testUpdateAppWidgetViaComponentName() throws Exception {
         // We want to bind widgets.
         grantBindAppWidgetPermission();

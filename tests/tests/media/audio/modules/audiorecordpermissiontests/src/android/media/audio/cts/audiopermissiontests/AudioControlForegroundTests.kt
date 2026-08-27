@@ -168,7 +168,6 @@ class AudioControlForegroundTests {
 
     @Test
     @ApiTest(apis = ["android.media.AudioManager#setStreamVolume"])
-    @RequiresFlagsEnabled(Flags.FLAG_HARDENING_PARTIAL_VOLUME)
     fun testAdjustVolumeInBackground_isDenied() {
         startService(false)
         waitForOpState(OPSTR_CONTROL_AUDIO, MODE_IGNORED)

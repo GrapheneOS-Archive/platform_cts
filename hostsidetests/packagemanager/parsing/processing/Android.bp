@@ -22,7 +22,6 @@ java_library_host {
     srcs: ["api/src/**/*.kt"],
     defaults: ["cts_defaults"],
     libs: [
-        "compatibility-host-util",
         "cts-tradefed",
         "tradefed",
     ],

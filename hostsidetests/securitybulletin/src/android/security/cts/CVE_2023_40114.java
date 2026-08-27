@@ -52,7 +52,7 @@ public class CVE_2023_40114 extends NonRootSecurityTestCase {
             final String binaryName = "CVE-2023-40114";
             device = getDevice();
 
-            // Create a file descriptor required for instantiating 'MtpFfsCompatHandle' in poc.cpp
+            // Create a file descriptor required for instantiating 'MtpFfsHandle' in poc.cpp
             descriptorFilePath =
                     new File("/data/local/tmp/", "CVE_2023_40114_descriptor_file")
                             .getAbsolutePath();

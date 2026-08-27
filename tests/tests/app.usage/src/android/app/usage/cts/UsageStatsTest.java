@@ -2980,6 +2980,12 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
 
     private TestServiceConnection bindToTestServiceAndGetConnection(String packageName)
             throws Exception {
+        // In addition to @AppModeFull annotations on individual tests, this runtime check ensures
+        // that any caller running in instant app mode gracefully skips instead of failing or
+        // timing out (e.g. if @AppModeFull is omitted on a test or when tests are executed outside
+        // of TradeFed runner filtering).
+        assumeFalse("Test app cannot bind to services in instant app mode",
+                mContext.getPackageManager().isInstantApp());
         final TestServiceConnection connection = new TestServiceConnection(mContext);
         final Intent intent = new Intent().setComponent(
                 new ComponentName(packageName, TEST_APP_CLASS_SERVICE));

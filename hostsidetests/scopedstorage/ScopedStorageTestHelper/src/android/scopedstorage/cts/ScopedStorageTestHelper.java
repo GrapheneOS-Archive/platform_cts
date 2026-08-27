@@ -44,6 +44,7 @@ import static android.scopedstorage.cts.lib.TestUtils.QUERY_MAX_ROW_ID;
 import static android.scopedstorage.cts.lib.TestUtils.QUERY_MEDIA_BY_URI_QUERY;
 import static android.scopedstorage.cts.lib.TestUtils.QUERY_MIN_ROW_ID;
 import static android.scopedstorage.cts.lib.TestUtils.QUERY_OWNER_PACKAGE_NAMES;
+import static android.scopedstorage.cts.lib.TestUtils.QUERY_REPEATED_OWNER_PACKAGE_NAME_BYPASS;
 import static android.scopedstorage.cts.lib.TestUtils.QUERY_TYPE;
 import static android.scopedstorage.cts.lib.TestUtils.QUERY_URI;
 import static android.scopedstorage.cts.lib.TestUtils.QUERY_WITH_ARGS;
@@ -172,6 +173,9 @@ public class ScopedStorageTestHelper extends Activity {
                     break;
                 case QUERY_OWNER_PACKAGE_NAMES:
                     returnIntent = queryOwnerPackageNames(queryType);
+                    break;
+                case QUERY_REPEATED_OWNER_PACKAGE_NAME_BYPASS:
+                    returnIntent = queryRepeatedOwnerPackageNameBypass(queryType);
                     break;
                 case QUERY_WITH_ARGS:
                     returnIntent = queryWithArgs(queryType);
@@ -619,5 +623,35 @@ public class ScopedStorageTestHelper extends Activity {
             return m.group(1);
         }
         return null;
+    }
+
+    private Intent queryRepeatedOwnerPackageNameBypass(String queryType) {
+        final Intent intent = new Intent(queryType);
+        final Uri uri = getIntent().getParcelableExtra(INTENT_EXTRA_URI);
+
+        try (Cursor cursor =
+                getContentResolver()
+                        .query(
+                                uri,
+                                new String[] {
+                                    MediaStore.Images.ImageColumns._ID,
+                                    MediaStore.Images.ImageColumns.OWNER_PACKAGE_NAME,
+                                    MediaStore.Images.ImageColumns.OWNER_PACKAGE_NAME
+                                },
+                                null,
+                                null,
+                                null)) {
+
+            if (cursor != null && cursor.moveToFirst()) {
+                boolean isRedacted = cursor.isNull(1) && cursor.isNull(2);
+                intent.putExtra(queryType, isRedacted);
+            } else {
+                intent.putExtra(queryType, false);
+            }
+        } catch (Exception e) {
+            intent.putExtra(INTENT_EXCEPTION, e);
+        }
+
+        return intent;
     }
 }

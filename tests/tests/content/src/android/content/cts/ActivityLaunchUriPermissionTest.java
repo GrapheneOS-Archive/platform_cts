@@ -23,12 +23,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.app.AppGlobals;
 import android.app.Instrumentation;
-import android.compat.testing.PlatformCompatChangeRule;
+import android.app.compat.CompatChanges;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -50,9 +51,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.SystemUtil;
-
-import libcore.junit.util.compat.CoreCompatChangeRule.DisableCompatChanges;
-import libcore.junit.util.compat.CoreCompatChangeRule.EnableCompatChanges;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -82,8 +80,6 @@ public class ActivityLaunchUriPermissionTest {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    @Rule public final PlatformCompatChangeRule mCompatChangeRule = new PlatformCompatChangeRule();
 
     private static final String ACTIVITY_NAME = "android.content.pm.cts.TestPmActivity";
 
@@ -263,8 +259,10 @@ public class ActivityLaunchUriPermissionTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SENDMULTIPLE_IMAGECAPTURE_ACTIONS)
-    @EnableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
     public void testImplicitGrantForImageCaptureActionRestricted() throws InterruptedException {
+        assumeTrue(
+                "Compat change RESTRICT_IMPLICIT_URI_GRANTS is not enabled",
+                CompatChanges.isChangeEnabled(Intent.RESTRICT_IMPLICIT_URI_GRANTS));
         Intent intent = createImageCaptureActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 
@@ -276,8 +274,10 @@ public class ActivityLaunchUriPermissionTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SENDMULTIPLE_IMAGECAPTURE_ACTIONS)
-    @DisableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
     public void testImplicitGrantForImageCaptureActionCompatDisabled() throws InterruptedException {
+        assumeFalse(
+                "Compat change RESTRICT_IMPLICIT_URI_GRANTS is enabled",
+                CompatChanges.isChangeEnabled(Intent.RESTRICT_IMPLICIT_URI_GRANTS));
         Intent intent = createImageCaptureActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 
@@ -289,8 +289,10 @@ public class ActivityLaunchUriPermissionTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SENDMULTIPLE_IMAGECAPTURE_ACTIONS)
-    @EnableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
     public void testImplicitGrantForSendMultipleActionRestricted() throws InterruptedException {
+        assumeTrue(
+                "Compat change RESTRICT_IMPLICIT_URI_GRANTS is not enabled",
+                CompatChanges.isChangeEnabled(Intent.RESTRICT_IMPLICIT_URI_GRANTS));
         Intent intent = createSendMultipleActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 
@@ -302,8 +304,10 @@ public class ActivityLaunchUriPermissionTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SENDMULTIPLE_IMAGECAPTURE_ACTIONS)
-    @DisableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
     public void testImplicitGrantForSendMultipleActionCompatDisabled() throws InterruptedException {
+        assumeFalse(
+                "Compat change RESTRICT_IMPLICIT_URI_GRANTS is enabled",
+                CompatChanges.isChangeEnabled(Intent.RESTRICT_IMPLICIT_URI_GRANTS));
         Intent intent = createSendMultipleActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 
@@ -315,8 +319,10 @@ public class ActivityLaunchUriPermissionTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SEND_ACTION)
-    @EnableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
     public void testImplicitGrantForSendActionRestricted() throws InterruptedException {
+        assumeTrue(
+                "Compat change RESTRICT_IMPLICIT_URI_GRANTS is not enabled",
+                CompatChanges.isChangeEnabled(Intent.RESTRICT_IMPLICIT_URI_GRANTS));
         Intent intent = createSendActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 
@@ -328,8 +334,10 @@ public class ActivityLaunchUriPermissionTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_IMPLICIT_URI_GRANTS_RESTRICTED_FOR_SEND_ACTION)
-    @DisableCompatChanges({Intent.RESTRICT_IMPLICIT_URI_GRANTS})
     public void testImplicitGrantForSendActionCompatDisabled() throws InterruptedException {
+        assumeFalse(
+                "Compat change RESTRICT_IMPLICIT_URI_GRANTS is enabled",
+                CompatChanges.isChangeEnabled(Intent.RESTRICT_IMPLICIT_URI_GRANTS));
         Intent intent = createSendActionIntent();
         Intent receivedIntent = startActivityAndGetReceivedIntent(intent);
 

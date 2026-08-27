@@ -1685,6 +1685,11 @@ public final class ActivityManagerAppExitInfoTest {
 
     @Test
     public void testRemoveRootTaskExitReason_DelayedKill() throws Exception {
+        assumeTrue(
+                "Test cannot run without Picture in Picture support",
+                mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE));
+
         long now = System.currentTimeMillis();
 
         // 1. Start service to get PID and keep process alive

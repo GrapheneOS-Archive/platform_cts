@@ -16,31 +16,31 @@
 
 package android.content.cts.syncmanager;
 
-import static com.android.cts.content.Utils.ALWAYS_SYNCABLE_AUTHORITY;
-import static com.android.cts.content.Utils.SYNC_TIMEOUT_MILLIS;
-import static com.android.cts.content.Utils.allowSyncAdapterRunInBackgroundAndDataInBackground;
-import static com.android.cts.content.Utils.disallowSyncAdapterRunInBackgroundAndDataInBackground;
-import static com.android.cts.content.Utils.hasDataConnection;
-import static com.android.cts.content.Utils.requestSync;
-import static com.android.cts.content.Utils.withAccount;
+import static com.android.cts.content.SyncTestUtils.ALWAYS_SYNCABLE_AUTHORITY;
+import static com.android.cts.content.SyncTestUtils.SYNC_TIMEOUT_MILLIS;
+import static com.android.cts.content.SyncTestUtils.allowSyncAdapterRunInBackgroundAndDataInBackground;
+import static com.android.cts.content.SyncTestUtils.disallowSyncAdapterRunInBackgroundAndDataInBackground;
+import static com.android.cts.content.SyncTestUtils.hasDataConnection;
+import static com.android.cts.content.SyncTestUtils.requestSync;
+import static com.android.cts.content.SyncTestUtils.withAccount;
 
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
+import android.app.Activity;
 import android.content.AbstractThreadedSyncAdapter;
-import android.os.Handler;
-import android.os.HandlerThread;
 import android.platform.test.annotations.AppModeFull;
 
-import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.cts.content.AlwaysSyncableSyncService;
 import com.android.cts.content.FlakyTestRule;
 import com.android.cts.content.StubActivity;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.After;
 import org.junit.Before;
@@ -53,8 +53,8 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 @AppModeFull(reason = "Sync manager not supported")
 public final class AccountAccessSameCertTest {
-    private static final String THREAD_NAME = "AccountAccessSameCertTestBackgroundThread";
-    @Rule public final TestRule mFlakyTestTRule = new FlakyTestRule(3);
+    @Rule
+    public final TestRule mFlakyTestRule = new FlakyTestRule(3);
 
     @Rule
     public final ActivityScenarioRule<StubActivity> mActivityScenarioRule =
@@ -71,39 +71,25 @@ public final class AccountAccessSameCertTest {
     }
 
     @Test
-    public void testAccountAccess_sameCertAsAuthenticatorCanSeeAccount() {
+    public void testAccountAccess_sameCertAsAuthenticatorCanSeeAccount() throws Exception {
         assumeTrue(hasDataConnection());
 
-        try (ActivityScenario<StubActivity> scenario =
-                ActivityScenario.launch(StubActivity.class)) {
-            scenario.onActivity(
-                    activity -> {
-                        HandlerThread handlerThread = new HandlerThread(THREAD_NAME);
-                        handlerThread.start();
-                        Handler handler = new Handler(handlerThread.getLooper());
-                        handler.post(
-                                () -> {
-                                    try (AutoCloseable ignored = withAccount(activity)) {
-                                        AbstractThreadedSyncAdapter adapter =
-                                                AlwaysSyncableSyncService.getInstance(activity)
-                                                        .setNewDelegate();
+        // Obtain the activity reference from the scenario rule. The test logic and account
+        // setup (withAccount) are executed directly on the test runner thread to keep the
+        // main UI thread unblocked and responsive during async authenticator registration.
+        AtomicReference<Activity> activityRef = new AtomicReference<>();
+        mActivityScenarioRule.getScenario().onActivity(activityRef::set);
+        Activity activity = activityRef.get();
 
-                                        requestSync(ALWAYS_SYNCABLE_AUTHORITY);
+        try (AutoCloseable ignored = withAccount(activity)) {
+            AbstractThreadedSyncAdapter adapter =
+                    AlwaysSyncableSyncService.getInstance(activity)
+                            .setNewDelegate();
 
-                                        verify(adapter, timeout(SYNC_TIMEOUT_MILLIS))
-                                                .onPerformSync(any(), any(), any(), any(), any());
-                                    } catch (Exception e) {
-                                        throw new RuntimeException(e);
-                                    }
-                                });
-                        // Wait for the handlerThread to finish
-                        try {
-                            handlerThread.quitSafely();
-                            handlerThread.join(SYNC_TIMEOUT_MILLIS);
-                        } catch (InterruptedException e) {
-                            throw new RuntimeException(e);
-                        }
-                    });
+            requestSync(ALWAYS_SYNCABLE_AUTHORITY);
+
+            verify(adapter, timeout(SYNC_TIMEOUT_MILLIS))
+                    .onPerformSync(any(), any(), any(), any(), any());
         }
     }
 }

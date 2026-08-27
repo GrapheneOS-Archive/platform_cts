@@ -32,6 +32,18 @@
     <application>
         <uses-library android:name="android.test.runner"/>
         <activity android:name="com.android.cts.content.StubActivity"/>
+
+        <!-- Declare the SyncAdapter service so that SyncManager can discover and
+             bind to AlwaysSyncableSyncService when sync requests are dispatched for
+             the com.android.cts.stub.provider authority. -->
+        <service android:name="com.android.cts.content.AlwaysSyncableSyncService"
+             android:exported="true">
+            <intent-filter>
+                <action android:name="android.content.SyncAdapter"/>
+            </intent-filter>
+            <meta-data android:name="android.content.SyncAdapter"
+                 android:resource="@xml/syncadapter"/>
+        </service>
     </application>
 
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"

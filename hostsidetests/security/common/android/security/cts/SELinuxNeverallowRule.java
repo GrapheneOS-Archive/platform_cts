@@ -438,7 +438,8 @@ record SELinuxNeverallowRule(
         /* run secilcheck neverallow check on policy file using given CIL rule snippet */
         File tempCil = File.createTempFile("neverallow_", ".cil");
         try {
-            Files.writeString(tempCil.toPath(), mCilAttributes + mText + "\n");
+            String snippet = mCilAttributes + mText;
+            Files.writeString(tempCil.toPath(), snippet + "\n");
 
             ProcessBuilder pb =
                     new ProcessBuilder(
@@ -464,14 +465,14 @@ record SELinuxNeverallowRule(
                                 + "neverallow rule in "
                                 + vendorApiLevel
                                 + "_cts_sepolicy.cil:\n"
-                                + mText
+                                + snippet
                                 + "\n"
                                 + outputString;
             } else {
                 errorMessage =
                         "The following errors were encountered when validating the SELinux "
                                 + "neverallow rule:\n"
-                                + mText
+                                + snippet
                                 + "\n"
                                 + outputString;
             }

@@ -16,14 +16,14 @@
 
 package android.content.cts;
 
-import static com.android.cts.content.Utils.ALWAYS_SYNCABLE_AUTHORITY;
-import static com.android.cts.content.Utils.NOT_ALWAYS_SYNCABLE_AUTHORITY;
-import static com.android.cts.content.Utils.SYNC_TIMEOUT_MILLIS;
-import static com.android.cts.content.Utils.allowSyncAdapterRunInBackgroundAndDataInBackground;
-import static com.android.cts.content.Utils.disallowSyncAdapterRunInBackgroundAndDataInBackground;
-import static com.android.cts.content.Utils.hasDataConnection;
-import static com.android.cts.content.Utils.requestSync;
-import static com.android.cts.content.Utils.withAccount;
+import static com.android.cts.content.SyncTestUtils.ALWAYS_SYNCABLE_AUTHORITY;
+import static com.android.cts.content.SyncTestUtils.NOT_ALWAYS_SYNCABLE_AUTHORITY;
+import static com.android.cts.content.SyncTestUtils.SYNC_TIMEOUT_MILLIS;
+import static com.android.cts.content.SyncTestUtils.allowSyncAdapterRunInBackgroundAndDataInBackground;
+import static com.android.cts.content.SyncTestUtils.disallowSyncAdapterRunInBackgroundAndDataInBackground;
+import static com.android.cts.content.SyncTestUtils.hasDataConnection;
+import static com.android.cts.content.SyncTestUtils.requestSync;
+import static com.android.cts.content.SyncTestUtils.withAccount;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -48,7 +48,7 @@ import com.android.cts.content.AlwaysSyncableSyncService;
 import com.android.cts.content.FlakyTestRule;
 import com.android.cts.content.NotAlwaysSyncableSyncService;
 import com.android.cts.content.StubActivity;
-import com.android.cts.content.Utils;
+import com.android.cts.content.SyncTestUtils;
 
 import org.junit.After;
 import org.junit.Before;
@@ -89,7 +89,7 @@ public class DeferSyncTest {
         when(alwaysSyncableAdapter.onUnsyncableAccount()).thenReturn(false);
         when(notAlwaysSyncableAdapter.onUnsyncableAccount()).thenReturn(false);
 
-        try (Utils.ClosableAccount ignored = withAccount(activity.getActivity())) {
+        try (SyncTestUtils.ClosableAccount ignored = withAccount(activity.getActivity())) {
             requestSync(NOT_ALWAYS_SYNCABLE_AUTHORITY);
             requestSync(ALWAYS_SYNCABLE_AUTHORITY);
 
@@ -112,7 +112,7 @@ public class DeferSyncTest {
                 activity.getActivity()).setNewDelegate();
         when(adapter.onUnsyncableAccount()).thenReturn(false);
 
-        try (Utils.ClosableAccount account = withAccount(activity.getActivity())) {
+        try (SyncTestUtils.ClosableAccount account = withAccount(activity.getActivity())) {
             verify(adapter, timeout(SYNC_TIMEOUT_MILLIS)).onUnsyncableAccount();
 
             // Enable the adapter by making the account/provider syncable
@@ -137,7 +137,7 @@ public class DeferSyncTest {
                 activity.getActivity()).setNewDelegate();
         when(adapter.onUnsyncableAccount()).thenReturn(false);
 
-        try (Utils.ClosableAccount ignored = withAccount(activity.getActivity())) {
+        try (SyncTestUtils.ClosableAccount ignored = withAccount(activity.getActivity())) {
             verify(adapter, timeout(SYNC_TIMEOUT_MILLIS)).onUnsyncableAccount();
 
             // Enable the adapter by returning true from onNewAccount
@@ -162,7 +162,7 @@ public class DeferSyncTest {
                 activity.getActivity()).setNewDelegate();
         when(adapter.onUnsyncableAccount()).thenReturn(false);
 
-        try (Utils.ClosableAccount ignored = withAccount(activity.getActivity())) {
+        try (SyncTestUtils.ClosableAccount ignored = withAccount(activity.getActivity())) {
             verify(adapter, timeout(SYNC_TIMEOUT_MILLIS)).onUnsyncableAccount();
 
             // Enable the adapter by returning true from onNewAccount
@@ -188,8 +188,8 @@ public class DeferSyncTest {
                 activity.getActivity()).setNewDelegate();
         when(adapter.onUnsyncableAccount()).thenReturn(true, false);
 
-        try (Utils.ClosableAccount account1 = withAccount(activity.getActivity())) {
-            try (Utils.ClosableAccount account2 = withAccount(activity.getActivity())) {
+        try (SyncTestUtils.ClosableAccount account1 = withAccount(activity.getActivity())) {
+            try (SyncTestUtils.ClosableAccount account2 = withAccount(activity.getActivity())) {
                 verify(adapter, timeout(SYNC_TIMEOUT_MILLIS).atLeast(2)).onUnsyncableAccount();
 
                 // Exactly account should have gotten the init-sync. No further syncs happen as

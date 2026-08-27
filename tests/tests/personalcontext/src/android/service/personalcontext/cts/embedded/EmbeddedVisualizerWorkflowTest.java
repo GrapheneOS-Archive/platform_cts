@@ -21,6 +21,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.intThat;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.timeout;
@@ -386,28 +387,7 @@ public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
                         .setBackgroundColor(Color.valueOf(Color.LTGRAY))
                         .addReceiver(mockReceiver)
                         .build()) {
-            final ContextHint testHint =
-                    new MessagesHint.Builder(mContext.getPackageName())
-                            .setChatMessages(
-                                    List.of(
-                                            new ChatMessageData.Builder()
-                                                    .setText("cts_embedded_ui_hint")
-                                                    .setAuthor("user")
-                                                    .setReferenceTime(Instant.now())
-                                                    .setOutgoingMessage(true)
-                                                    .build()))
-                            .build();
-
-            // Register and publish hints
-            client.register(mContext.getMainExecutor(), mClientCallback);
-            client.publishHints(Set.of(testHint));
-
-            // Wait for visualizer session to start.
-            final ArgumentCaptor<InsightSurfaceSession> sessionCaptor =
-                    ArgumentCaptor.forClass(InsightSurfaceSession.class);
-            verify(mClientCallback, timeout(TIMEOUT_MS)).onSessionCreated(sessionCaptor.capture());
-
-            final InsightSurfaceSession surfaceSession = sessionCaptor.getValue();
+            final InsightSurfaceSession surfaceSession = registerAndAwaitSession(client);
 
             // Launch activity and attach SurfacePackage to SurfaceView
             try (ActivityScenario<CtsSurfaceViewActivity> scenario =
@@ -424,23 +404,7 @@ public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
                 visualizerTextNode.performAction(AccessibilityNodeInfo.ACTION_CLICK);
 
                 // Verify Understander receives onInsightEvent with EVENT_USER_EGRESS_REQUESTED
-                final ArgumentCaptor<InsightEvent> eventCaptor =
-                        ArgumentCaptor.forClass(InsightEvent.class);
-                verify(mEventListener, timeout(TIMEOUT_MS))
-                        .onInsightEvent(any(), eventCaptor.capture());
-                final InsightEvent event = eventCaptor.getValue();
-                assertThat(event.getEventType())
-                        .isEqualTo(InsightEvent.EVENT_USER_EGRESS_REQUESTED);
-                final android.app.personalcontext.insight.ContextInsight eventInsight =
-                        event.getEventInsight();
-                assertThat(eventInsight)
-                        .isInstanceOf(android.app.personalcontext.insight.DisplayInsight.class);
-                final android.app.personalcontext.insight.DisplayInsight appDisplayInsight =
-                        (android.app.personalcontext.insight.DisplayInsight) eventInsight;
-                assertThat(appDisplayInsight.getInsightId())
-                        .isEqualTo(egressInsight.getInsightId());
-                assertThat(appDisplayInsight.getDetails().getTitle().toString())
-                        .isEqualTo(egressInsight.getDetails().getTitle().toString());
+                assertInsightEventReported(InsightEvent.EVENT_USER_EGRESS_REQUESTED, egressInsight);
 
                 // Verify client received the egressed insight
                 verify(mockReceiver, timeout(TIMEOUT_MS)).onReceive(egressInsight);
@@ -449,6 +413,146 @@ public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
                 verify(mClientCallback, timeout(TIMEOUT_MS)).onSessionDestroyed(eq(surfaceSession));
             }
         }
+    }
+
+    @ApiTest(
+            apis = {
+                "android.service.personalcontext.embedded.InsightSurfaceClient#register",
+                "android.service.personalcontext.embedded.InsightSurfaceClient#publishHints",
+                "android.service.personalcontext.embedded.InsightSurfaceClient.ClientCallback"
+                        + "#onSessionCreated",
+                "android.service.personalcontext.embedded.InsightSurfaceClient.ClientCallback"
+                        + "#onSessionDestroyed",
+                "android.service.personalcontext.embedded.InsightSurfaceClient.InsightReceiver"
+                        + "#onReceive",
+                "android.service.personalcontext.embedded.InsightSurfaceSession#getSurfacePackage",
+                "android.service.personalcontext.embedded.InsightVisualizerSession"
+                        + "#createRemoteViewsForHints",
+                "android.service.personalcontext.embedded.VisualizerViewAction#attach",
+                "android.service.personalcontext.embedded.VisualizerViewAction.Builder"
+                        + "#setEgressInsight",
+                "android.service.personalcontext.embedded.VisualizerViewAction.Builder"
+                        + "#setAttributionInsight",
+                "android.service.personalcontext.embedded.VisualizerViewAction.Builder"
+                        + "#setShouldCloseSessionOnTriggered",
+            })
+    @Test
+    public void testVisualization_uiRenderingAndLongClick() throws Exception {
+        final InsightSurfaceClient.InsightReceiver mockReceiver =
+                mock(InsightSurfaceClient.InsightReceiver.class);
+
+        final RemoteViews visualizerRemoteViews =
+                new RemoteViews(mContext.getPackageName(), android.R.layout.simple_list_item_1);
+        visualizerRemoteViews.setTextViewText(android.R.id.text1, TEST_VISUALIZER_TEXT);
+        visualizerRemoteViews.setTextColor(android.R.id.text1, Color.BLACK);
+
+        final DisplayInsight clickEgressInsight =
+                new DisplayInsight(
+                        new InsightDisplayDetails.Builder("Click Egress Title").build(), null);
+        final DisplayInsight longClickAttributionInsight =
+                new DisplayInsight(
+                        new InsightDisplayDetails.Builder("Long Click Attr Title").build(), null);
+
+        final VisualizerViewAction clickAction =
+                new VisualizerViewAction.Builder()
+                        .setEgressInsight(clickEgressInsight)
+                        .setShouldCloseSessionOnTriggered(false)
+                        .build();
+
+        final VisualizerViewAction longClickAction =
+                new VisualizerViewAction.Builder()
+                        .setAttributionInsight(longClickAttributionInsight)
+                        .setShouldCloseSessionOnTriggered(true)
+                        .build();
+
+        VisualizerViewAction.attach(
+                mContext, visualizerRemoteViews, android.R.id.text1, clickAction, longClickAction);
+        mTestServiceClient.setVisualizerRemoteViews(visualizerRemoteViews);
+        mTestServiceClient.registerEventListener(mEventListener);
+
+        try (InsightSurfaceClient client =
+                new InsightSurfaceClient.Builder(mContext)
+                        .setMeasureSpecs(
+                                View.MeasureSpec.makeMeasureSpec(
+                                        MEASURE_SPEC_WIDTH_PX_2, View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(
+                                        MEASURE_SPEC_HEIGHT_PX_2, View.MeasureSpec.EXACTLY))
+                        .setBackgroundColor(Color.valueOf(Color.LTGRAY))
+                        .addReceiver(mockReceiver)
+                        .build()) {
+            final InsightSurfaceSession surfaceSession = registerAndAwaitSession(client);
+
+            // Launch activity and attach SurfacePackage to SurfaceView
+            try (ActivityScenario<CtsSurfaceViewActivity> scenario =
+                    ActivityScenario.launch(CtsSurfaceViewActivity.class)) {
+                scenario.onActivity(
+                        act -> act.setChildSurfacePackage(surfaceSession.getSurfacePackage()));
+
+                // Verify embedded a11y node is found
+                final AccessibilityNodeInfo visualizerTextNode =
+                        waitForNodeWithText(TEST_VISUALIZER_TEXT, TIMEOUT_MS);
+                assertThat(visualizerTextNode).isNotNull();
+
+                // Trigger short click action
+                visualizerTextNode.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+
+                // Verify understander receives onInsightEvent with EVENT_USER_EGRESS_REQUESTED
+                assertInsightEventReported(
+                        InsightEvent.EVENT_USER_EGRESS_REQUESTED, clickEgressInsight);
+
+                // Verify client received the egressed insight
+                verify(mockReceiver, timeout(TIMEOUT_MS)).onReceive(clickEgressInsight);
+
+                // Next trigger long click action
+                visualizerTextNode.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
+
+                // Verify understander receives onInsightEvent with EVENT_USER_ATTRIBUTION_REQUESTED
+                assertInsightEventReported(
+                        InsightEvent.EVENT_USER_ATTRIBUTION_REQUESTED, longClickAttributionInsight);
+
+                // Verify client received onSessionDestroyed from the long-click dismiss action
+                verify(mClientCallback, timeout(TIMEOUT_MS)).onSessionDestroyed(eq(surfaceSession));
+            }
+        }
+    }
+
+    private InsightSurfaceSession registerAndAwaitSession(InsightSurfaceClient client) {
+        final ContextHint defaultHint =
+                new MessagesHint.Builder(mContext.getPackageName())
+                        .setChatMessages(
+                                List.of(
+                                        new ChatMessageData.Builder()
+                                                .setText("cts_embedded_hint")
+                                                .setAuthor("user")
+                                                .setReferenceTime(Instant.now())
+                                                .setOutgoingMessage(true)
+                                                .build()))
+                        .build();
+        client.register(mContext.getMainExecutor(), mClientCallback);
+        client.publishHints(Set.of(defaultHint));
+
+        final ArgumentCaptor<InsightSurfaceSession> sessionCaptor =
+                ArgumentCaptor.forClass(InsightSurfaceSession.class);
+        verify(mClientCallback, timeout(TIMEOUT_MS)).onSessionCreated(sessionCaptor.capture());
+        return sessionCaptor.getValue();
+    }
+
+    private void assertInsightEventReported(int expectedEventType, DisplayInsight expectedInsight) {
+        final ArgumentCaptor<InsightEvent> eventCaptor =
+                ArgumentCaptor.forClass(InsightEvent.class);
+        verify(mEventListener, timeout(TIMEOUT_MS)).onInsightEvent(any(), eventCaptor.capture());
+        clearInvocations(mEventListener);
+        final InsightEvent event = eventCaptor.getValue();
+        assertThat(event.getEventType()).isEqualTo(expectedEventType);
+        final android.app.personalcontext.insight.ContextInsight eventInsight =
+                event.getEventInsight();
+        assertThat(eventInsight)
+                .isInstanceOf(android.app.personalcontext.insight.DisplayInsight.class);
+        final android.app.personalcontext.insight.DisplayInsight appDisplayInsight =
+                (android.app.personalcontext.insight.DisplayInsight) eventInsight;
+        assertThat(appDisplayInsight.getInsightId()).isEqualTo(expectedInsight.getInsightId());
+        assertThat(appDisplayInsight.getDetails().getTitle().toString())
+                .isEqualTo(expectedInsight.getDetails().getTitle().toString());
     }
 
     private void createRemoteViewsWithEgress(ContextInsight egressInsight) throws RemoteException {

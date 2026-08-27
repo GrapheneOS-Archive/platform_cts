@@ -18,6 +18,8 @@ package com.android.security.cts.bug_444443479_test;
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
+import static com.android.security.cts.bug_444443479_test.TestUtils.PERSONAL_CALL_TARGET_LABEL;
+import static com.android.security.cts.bug_444443479_test.TestUtils.PERSONAL_SEND_TARGET_LABEL;
 import static com.android.security.cts.bug_444443479_test.TestUtils.createCallIntent;
 import static com.android.security.cts.bug_444443479_test.TestUtils.createSendIntent;
 import static com.android.security.cts.bug_444443479_test.TestUtils.deserializeSet;
@@ -93,7 +95,7 @@ public class DeviceTest {
                     clickUiObject(device, By.text("Personal").pkg(chooserPackageName)));
 
             boolean hasSendTarget = device.wait(
-                    Until.hasObject(By.text("Fail Bug-444443479").pkg(chooserPackageName)),
+                    Until.hasObject(By.text(PERSONAL_SEND_TARGET_LABEL).pkg(chooserPackageName)),
                     TIMEOUT_MS);
             assertFalse(
                     "The SEND intent should be blocked in ChooserActivity's personal tab",
@@ -131,14 +133,14 @@ public class DeviceTest {
                     clickUiObject(device, By.text("Personal").pkg(chooserPackageName)));
 
             boolean hasSendTarget = device.wait(
-                    Until.hasObject(By.text("Fail Bug-444443479").pkg(chooserPackageName)),
+                    Until.hasObject(By.text(PERSONAL_SEND_TARGET_LABEL).pkg(chooserPackageName)),
                     TIMEOUT_MS);
             assertFalse(
                     "The SEND intent should be blocked in ChooserActivity's personal tab",
                     hasSendTarget);
 
             boolean hasCallTarget = device.wait(
-                    Until.hasObject(By.text("OK Bug-444443479").pkg(chooserPackageName)),
+                    Until.hasObject(By.text(PERSONAL_CALL_TARGET_LABEL).pkg(chooserPackageName)),
                     TIMEOUT_MS);
             assertTrue(
                     "The CALL intent should not be blocked in ChooserActivity's personal tab",

@@ -16,19 +16,44 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-android_test_helper_app {
-    name: "Bug-444443479-test",
-    package_name: "com.android.security.cts.bug_444443479_test",
-    manifest: "AndroidManifest.xml",
+android_library {
+    name: "Bug-444443479-lib",
     defaults: ["cts_support_defaults"],
     srcs: ["src/**/*.java"],
-    test_suites: [
-        "sts",
-    ],
     static_libs: [
         "androidx.test.rules",
         "androidx.test.uiautomator_uiautomator",
         "androidx.test.core",
+    ],
+    sdk_version: "current",
+    platform_apis: true,
+}
+
+android_test_helper_app {
+    name: "Bug-444443479-personal",
+    package_name: "com.android.security.cts.bug_444443479_personal",
+    manifest: "personal/AndroidManifest.xml",
+    defaults: ["cts_support_defaults"],
+    test_suites: [
+        "sts",
+    ],
+    static_libs: [
+        "Bug-444443479-lib",
+    ],
+    sdk_version: "current",
+    platform_apis: true,
+}
+
+android_test_helper_app {
+    name: "Bug-444443479-testwork",
+    package_name: "com.android.security.cts.bug_444443479_testwork",
+    manifest: "testwork/AndroidManifest.xml",
+    defaults: ["cts_support_defaults"],
+    test_suites: [
+        "sts",
+    ],
+    static_libs: [
+        "Bug-444443479-lib",
     ],
     sdk_version: "current",
     platform_apis: true,

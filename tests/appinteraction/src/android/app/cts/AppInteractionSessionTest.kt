@@ -60,6 +60,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -369,6 +370,33 @@ class AppInteractionSessionTest {
 
     @Test
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun updateSession_onUnsupportedFormFactory_success() = doBlocking {
+        assumeTrue(AppInteractionTestUtils.isUnsupportedFormFactorForConsentUi(context))
+        manager
+            .createSession(
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback({ it.run() }, {})
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
+                    .build()
+            )
+            .use { session ->
+                val updateParams =
+                    AppInteractionSession.UpdateParams.Builder()
+                        .setOnStartIntentSenderCallback({ it.run() }, {})
+                        .setAdditionalTargetPackages(listOf(ADDITIONAL_TARGET_PKG_NAME))
+                        .build()
+
+                val result = session.update(updateParams)
+
+                assertThat(result.exceptionOrNull()).isNull()
+            }
+    }
+
+    @Test
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionSession#update"])
     fun updateSession_additionalTargetPackagesAlreadyAllowed_success() = doBlocking {
         manager.setAppInteractionFlags(
@@ -401,6 +429,9 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionSession#update"])
     fun updateSession_additionalTargetPackagesIsSelf_success() = doBlocking {
@@ -470,6 +501,9 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionSession#update"])
     fun updateSession_additionalTargetPackagesNotRequestable_returnsException() = doBlocking {
@@ -506,6 +540,9 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionSession#update"])
     fun updateSession_alreadyClosed_throwsException() = doBlocking {

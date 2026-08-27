@@ -36,6 +36,7 @@ import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.NotificationManager;
+import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.media.AudioManager.AudioPlaybackCallback;
 import android.media.AudioPlaybackConfiguration;
@@ -62,6 +63,8 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -91,6 +94,54 @@ public class RingerTest extends BaseAppVerifier {
             Pattern.compile("mUsage=RINGTONE");
     private static final String QUERY_VIBRATOR_MANAGER_COMMAND = "dumpsys vibrator_manager";
     private static final String TAG = "RingerTest";
+    private static final String SETTING_OBTAIN_MUTE_WHEN_OFF_BODY = "obtain_mute_when_off_body";
+    private static final int UNSET_MARKER = -1;
+
+    private int mOriginalObtainMuteWhenOffBody = UNSET_MARKER;
+
+    @Before
+    public void setUpRingerTest() throws Exception {
+        if (!isWear()) {
+            return;
+        }
+
+        mOriginalObtainMuteWhenOffBody =
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () ->
+                                Settings.Global.getInt(
+                                        mContext.getContentResolver(),
+                                        SETTING_OBTAIN_MUTE_WHEN_OFF_BODY,
+                                        UNSET_MARKER));
+
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () ->
+                        Settings.Global.putInt(
+                                mContext.getContentResolver(),
+                                SETTING_OBTAIN_MUTE_WHEN_OFF_BODY,
+                                0));
+    }
+
+    @After
+    public void tearDownRingerTest() throws Exception {
+        if (!isWear()) {
+            return;
+        }
+
+        String originalValue =
+                mOriginalObtainMuteWhenOffBody != UNSET_MARKER
+                        ? String.valueOf(mOriginalObtainMuteWhenOffBody)
+                        : null;
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () ->
+                        Settings.Global.putString(
+                                mContext.getContentResolver(),
+                                SETTING_OBTAIN_MUTE_WHEN_OFF_BODY,
+                                originalValue));
+    }
+
+    private boolean isWear() {
+        return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH);
+    }
 
     /**
      * Test the scenario where a new MANAGED incoming call is created and transitions to RINGING

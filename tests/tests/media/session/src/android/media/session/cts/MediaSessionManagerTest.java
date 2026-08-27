@@ -302,7 +302,7 @@ public class MediaSessionManagerTest {
 
     @Test
     @FrameworkSpecificTest
-    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
     @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
     public void testOnMediaKeyEventSessionChangedListener_securityExceptionAndRecovery()
@@ -395,7 +395,7 @@ public class MediaSessionManagerTest {
 
     @Test
     @FrameworkSpecificTest
-    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
     @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
     public void testOnMediaKeyEventDispatchedListener_securityExceptionAndRecovery()
