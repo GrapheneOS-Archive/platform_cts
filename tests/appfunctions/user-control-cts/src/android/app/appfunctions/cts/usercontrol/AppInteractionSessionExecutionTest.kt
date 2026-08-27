@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.app.appfunctions.cts
+package android.app.appfunctions.cts.usercontrol
 
 import android.Manifest
 import android.app.AppInteractionException
@@ -37,6 +37,7 @@ import android.app.appfunctions.testutils.CtsTestUtil
 import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appsearch.GenericDocument
 import android.content.Context
+import org.junit.Assume.assumeTrue
 import android.content.Intent
 import android.content.IntentSender
 import android.os.CancellationSignal
@@ -59,6 +60,7 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlin.test.Ignore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -66,7 +68,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
 import org.junit.Rule
@@ -137,6 +138,7 @@ class AppInteractionSessionExecutionTest {
         }
     }
 
+
     @Test
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -171,9 +173,6 @@ class AppInteractionSessionExecutionTest {
         }
     }
 
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
-    @RequireNotTv(reason = "User consent UI is not supported on TV")
-    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -225,9 +224,6 @@ class AppInteractionSessionExecutionTest {
         }
     }
 
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
-    @RequireNotTv(reason = "User consent UI is not supported on TV")
-    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,

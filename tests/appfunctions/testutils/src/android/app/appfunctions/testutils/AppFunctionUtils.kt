@@ -481,6 +481,32 @@ object AppFunctionUtils {
         return schemaType.substring(indexBeforePackageName + 1)
     }
 
+    /** Checks whether SafetyEvaluator service is configured on this device. */
+    fun isSafetyEvaluatorEnabled(context: Context): Boolean {
+        val resId = context.resources.getIdentifier(
+            "config_defaultSafetyEvaluatorService", "string", "android"
+        )
+        return resId != 0 && !context.resources.getString(resId).isNullOrEmpty()
+    }
+
+    /** Sets a temporary safety evaluator service for the given user. */
+    fun setTemporarySafetyEvaluatorService(
+        userId: Int,
+        componentName: String,
+        durationMs: Int = 120000,
+    ) {
+        SystemUtil.runShellCommand(
+            "cmd safety_evaluator_manager set temporary-service $userId $componentName $durationMs"
+        )
+    }
+
+    /** Resets the temporary safety evaluator service for the given user. */
+    fun resetTemporarySafetyEvaluatorService(userId: Int) {
+        SystemUtil.runShellCommand(
+            "cmd safety_evaluator_manager reset temporary-service $userId"
+        )
+    }
+
     private const val PROPERTY_PACKAGE_NAME = "packageName"
     private const val APP_FUNCTION_INDEXER_PACKAGE = "android"
     private const val APP_FUNCTION_ALLOWLIST_TYPE = 2
