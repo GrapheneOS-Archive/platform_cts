@@ -120,7 +120,13 @@ for j in $(find ${CTS_ROOT}/android-cts/testcases -name '*.jar'); do
     JAR_PATH=${JAR_PATH}:$j
 done
 
-TF_JVM_OPTIONS="${TF_JVM_OPTIONS} -Djdk.xml.enableExtensionFunctions=true"
+TF_JVM_OPTIONS="${TF_JVM_OPTIONS} \
+  -Djdk.xml.enableExtensionFunctions=true \
+  --add-opens=java.base/java.lang=ALL-UNNAMED \
+  --add-opens=java.base/java.lang.invoke=ALL-UNNAMED \
+  --enable-native-access=ALL-UNNAMED \
+  --sun-misc-unsafe-memory-access=allow \
+"
 
 USE_ATS=${USE_ATS:-"true"}
 
@@ -155,7 +161,7 @@ if [ "$USE_ATS" == "true" ]; then
       ${FASTBOOT_FLAGS} \
     "
 
-    LANG=en_US.UTF-8 TEST_TMPDIR=/tmp ${JAVA_BINARY} --add-opens=java.base/java.lang=ALL-UNNAMED ${TF_JVM_OPTIONS} -Xmx24g -XX:+HeapDumpOnOutOfMemoryError ${TRADEFED_OPTS} -DXTS_ROOT=${CTS_ROOT} -DXTS_TYPE=cts -DDEVICE_INFRA_SERVICE_FLAGS="${DEVICE_INFRA_SERVICE_FLAGS}" -cp ${ATS_CONSOLE_JAR}:${ATS_OLC_SERVER_JAR} com.google.devtools.mobileharness.infra.ats.console.AtsConsole "$@"
+    LANG=en_US.UTF-8 TEST_TMPDIR=/tmp TF_JVM_OPTIONS="${TF_JVM_OPTIONS}" ${JAVA_BINARY} ${TF_JVM_OPTIONS} -Xmx24g -XX:+HeapDumpOnOutOfMemoryError ${TRADEFED_OPTS} -DXTS_ROOT=${CTS_ROOT} -DXTS_TYPE=cts -DDEVICE_INFRA_SERVICE_FLAGS="${DEVICE_INFRA_SERVICE_FLAGS}" -cp ${ATS_CONSOLE_JAR}:${ATS_OLC_SERVER_JAR} com.google.devtools.mobileharness.infra.ats.console.AtsConsole "$@"
 else
     ${JAVA_BINARY} $RDBG_FLAG ${TF_JVM_OPTIONS} -Xmx16g -XX:+HeapDumpOnOutOfMemoryError ${TRADEFED_OPTS} -cp ${JAR_PATH} -DCTS_ROOT=${CTS_ROOT} com.android.compatibility.common.tradefed.command.CompatibilityConsole "$@"
 fi
