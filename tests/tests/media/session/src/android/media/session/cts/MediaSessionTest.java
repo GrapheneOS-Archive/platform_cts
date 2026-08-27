@@ -541,11 +541,6 @@ public class MediaSessionTest {
         // Play a sound so this session can get the priority.
         SessionUtils.startAudioTrack(mResourceReleaser::add);
 
-        // There is a different MediaSession that's created from StubMediaBrowserService class.
-        // This session takes over all the callbacks. we need to change the state of our session
-        // to STATE_PLAYING so it has higher priority.
-        setPlaybackState(PlaybackState.STATE_PLAYING);
-
         // Sets the media button receiver. Framework will keep the broadcast receiver component name
         // from the pending intent in persistent storage.
         mSession.setMediaButtonReceiver(pi);
@@ -596,11 +591,6 @@ public class MediaSessionTest {
         ListenableFuture<Void> isMediaButtonSession =
                 SessionUtils.waitForMediaButtonSession(mSessionManager, mSession.getSessionToken());
         SessionUtils.startAudioTrack(mResourceReleaser::add);
-
-        // There is a different MediaSession that's created from StubMediaBrowserService class.
-        // This session takes over all the callbacks. we need to change the state of our session
-        // to STATE_PLAYING so it has higher priority.
-        setPlaybackState(PlaybackState.STATE_PLAYING);
 
         // Sets the media button receiver. Framework would try to keep the pending intent in the
         // persistent store.
@@ -704,11 +694,6 @@ public class MediaSessionTest {
         // persistent storage.
         mSession.setMediaButtonBroadcastReceiver(new ComponentName(mContext,
                 MediaButtonBroadcastReceiver.class));
-
-        // There is a different MediaSession that's created from StubMediaBrowserService class.
-        // This session takes over all the callbacks. we need to change the state of our session
-        // to STATE_PLAYING so it has higher priority.
-        setPlaybackState(PlaybackState.STATE_PLAYING);
 
         isMediaButtonSession.get(TIME_OUT_MS, TimeUnit.MILLISECONDS);
 
