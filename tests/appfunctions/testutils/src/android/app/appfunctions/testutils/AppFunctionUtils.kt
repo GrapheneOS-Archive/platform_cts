@@ -16,6 +16,7 @@
 package android.app.appfunctions.testutils
 
 import android.Manifest.permission.EXECUTE_APP_FUNCTIONS
+import android.app.AppInteractionSession
 import android.app.appfunctions.AppFunctionException
 import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.AppFunctionManager.EnabledState
@@ -117,15 +118,13 @@ object AppFunctionUtils {
 
     /** Executes an app function and waits for the response. */
     suspend fun AppFunctionManager.executeAppFunction(
-        request: ExecuteAppFunctionRequest
+        request: ExecuteAppFunctionRequest,
+        appInteractionSession: AppInteractionSession? = null,
     ): Result<ExecuteAppFunctionResponse> {
         return suspendCancellableCoroutine { continuation ->
             val cancellationSignal = CancellationSignal()
             continuation.invokeOnCancellation { cancellationSignal.cancel() }
-            executeAppFunction(
-                request,
-                Runnable::run,
-                cancellationSignal,
+            val outcomeReceiver =
                 object : OutcomeReceiver<ExecuteAppFunctionResponse, AppFunctionException> {
                     override fun onResult(result: ExecuteAppFunctionResponse) {
                         continuation.resume(Result.success(result))
@@ -134,8 +133,23 @@ object AppFunctionUtils {
                     override fun onError(e: AppFunctionException) {
                         continuation.resume(Result.failure(e))
                     }
-                },
-            )
+                }
+            if (appInteractionSession != null) {
+                executeAppFunction(
+                    appInteractionSession,
+                    request,
+                    Runnable::run,
+                    cancellationSignal,
+                    outcomeReceiver,
+                )
+            } else {
+                executeAppFunction(
+                    request,
+                    Runnable::run,
+                    cancellationSignal,
+                    outcomeReceiver,
+                )
+            }
         }
     }
 
