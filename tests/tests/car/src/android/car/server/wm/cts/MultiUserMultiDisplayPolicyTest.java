@@ -44,6 +44,8 @@ import androidx.annotation.Nullable;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.compatibility.common.util.UserHelper;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -70,7 +72,7 @@ public class MultiUserMultiDisplayPolicyTest {
     @Before
     public void setUp() {
         mUserManager = mContext.getSystemService(UserManager.class);
-        assumeTrue(mUserManager.isVisibleBackgroundUsersSupported());
+        assumeTrue(new UserHelper(mContext).isVisibleBackgroundUserSupported());
 
         Car car = Car.createCar(mContext);
         mCarOccupantZoneManager = car.getCarManager(CarOccupantZoneManager.class);

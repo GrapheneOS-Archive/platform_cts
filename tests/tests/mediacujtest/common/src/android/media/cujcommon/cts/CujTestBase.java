@@ -39,6 +39,8 @@ import androidx.media3.common.audio.AudioManagerCompat;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.android.compatibility.common.util.UserHelper;
+
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
@@ -216,16 +218,7 @@ public class CujTestBase {
    * Whether the given {@code activity} is running as a visible background user.
    */
   public static boolean isVisibleBackgroundNonProfileUser(Activity activity) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-      return false;
-    }
-
-    UserManager um = activity.getSystemService(UserManager.class);
-    if (!um.isVisibleBackgroundUsersSupported()) {
-      return false;
-    }
-
-    return um.isUserVisible() && !um.isUserForeground() && !um.isProfile();
+    return new UserHelper(activity).isVisibleBackgroundUser();
   }
 
   /**

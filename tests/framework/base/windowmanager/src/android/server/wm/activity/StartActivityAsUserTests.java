@@ -42,6 +42,7 @@ import android.util.Log;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.FeatureUtil;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -76,7 +77,7 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
         final UserManager userManager = context.getSystemService(UserManager.class);
 
         if (FeatureUtil.isAutomotive()) {
-            if (userManager.isVisibleBackgroundUsersSupported()) {
+            if (new UserHelper(context).isVisibleBackgroundUserSupported()) {
                 return;
             }
         }
@@ -139,7 +140,7 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
             // on Multi Display configuration.
             assumeFalse(
                     "Test not supported on Automotive with visible background users",
-                    userManager.isVisibleBackgroundUsersSupported());
+                    userManager.isVisibleBackgroundFullUsersSupported());
         }
         assertWithMessage("ID of user created with options: %s", sCreateUserOptions)
                 .that(sSecondUserId)

@@ -32,6 +32,7 @@ import android.view.MotionEvent;
 import androidx.annotation.Nullable;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import java.lang.reflect.Method;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -72,15 +73,29 @@ public final class UserHelper {
                 .getUser();
         UserManager userManager = context.getSystemService(UserManager.class);
 
+        boolean visibleBackgroundUsersSupported;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            mVisibleBackgroundUsersSupported = false;
+            visibleBackgroundUsersSupported = false;
             if (DEBUG) {
                 Log.d(TAG, "Pre-UDC constructor (mUser=" + mUser + "): setting "
                         + "mVisibleBackgroundUsersSupported as false");
             }
         } else {
-            mVisibleBackgroundUsersSupported = userManager.isVisibleBackgroundUsersSupported();
+            boolean supported;
+            try {
+                supported = userManager.isVisibleBackgroundFullUsersSupported();
+            } catch (NoSuchMethodError e) {
+                try {
+                    Method method =
+                            UserManager.class.getMethod("isVisibleBackgroundUsersSupported");
+                    supported = (Boolean) method.invoke(userManager);
+                } catch (Exception ex) {
+                    supported = false;
+                }
+            }
+            visibleBackgroundUsersSupported = supported;
         }
+        mVisibleBackgroundUsersSupported = visibleBackgroundUsersSupported;
         if (!mVisibleBackgroundUsersSupported) {
             if (DEBUG) {
                 Log.d(TAG, "Device doesn't support visible background users; setting mDisplayId as"
@@ -129,7 +144,7 @@ public final class UserHelper {
 
     /**
      * Checks if the user is a full user (i.e, not a {@link UserManager#isProfile() profile}) and
-     * is {@link UserManager#isVisibleBackgroundUsersEnabled() running in the background but
+     * is {@link UserManager#isVisibleBackgroundFullUsersEnabled() running in the background but
      * visible in a display}; if it's not, then it's either the
      * {@link android.app.ActivityManager#getCurrentUser() current foreground user}, a profile, or a
      * full user running in background but not {@link UserManager#isUserVisible() visible}.
@@ -139,7 +154,7 @@ public final class UserHelper {
     }
 
     /**
-     * Convenience method to return {@link UserManager#isVisibleBackgroundUsersSupported()}.
+     * Convenience method to return {@link UserManager#isVisibleBackgroundFullUsersSupported()}.
      */
     public boolean isVisibleBackgroundUserSupported() {
         return mVisibleBackgroundUsersSupported;
