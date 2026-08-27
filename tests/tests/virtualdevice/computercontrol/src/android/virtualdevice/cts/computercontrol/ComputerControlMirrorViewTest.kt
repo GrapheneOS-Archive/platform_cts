@@ -48,6 +48,8 @@ import com.android.extensions.computercontrol.ComputerControlSession
 import com.android.extensions.computercontrol.view.MirrorView
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -296,12 +298,30 @@ class ComputerControlMirrorViewTest {
     @Test
     fun interactiveMirrorView_forwardsInput_withFillScaleType() {
         launchSuspendedSession().use { agent ->
-            // Specify MirrorView layout size on first layout to width / 2 and height / 4
-            // with FILL scale type to test tap scaling and crop offset.
             val displaySize = agent.getDisplaySize()
-            val mirrorWidth = displaySize.width / 2
-            val mirrorHeight = displaySize.height / 4
-            val scale = 2
+
+            var activityWidth = 0
+            var activityHeight = 0
+            computerControlRule.scenario.onActivity { activity ->
+                val bounds = activity.windowManager.currentWindowMetrics.bounds
+                activityWidth = bounds.width()
+                activityHeight = bounds.height()
+            }
+
+            // Dynamically calculate an integer scale factor such that MirrorView dimensions
+            // fit comfortably within the host activity bounds across all display form factors.
+            // - The 2.0 factor guarantees mirrorWidth <= 50% of activityWidth and
+            //   mirrorHeight <= 25% of activityHeight (due to the additional scale * 2 factor below).
+            // - A minimum scale of 4 ensures substantial downscaling is always tested (consistent
+            //   with the 4x scale used in other tests) and avoids integer rounding artifacts.
+            val minScaleW = ceil((2.0 * displaySize.width) / activityWidth).toInt()
+            val minScaleH = ceil((2.0 * displaySize.height) / activityHeight).toInt()
+            val scale = max(4, max(minScaleW, minScaleH))
+
+            val mirrorWidth = displaySize.width / scale
+            val mirrorHeight = displaySize.height / (scale * 2)
+            val verticalCropInDisplaySpace = (displaySize.height - mirrorHeight * scale) / 2
+
             val mirrorView = addMirrorViewToHost(
                 agent,
                 interactive = true,
@@ -315,8 +335,8 @@ class ComputerControlMirrorViewTest {
             injectTouchToMirrorView(mirrorView, 10f, 20f)
 
             val tap = testAppInteractions.nextAction<Action.Tap>()
-            assertThat(tap.x).isWithin(scale).of(20)
-            assertThat(tap.y).isWithin(scale).of(displaySize.height / 4 + 40)
+            assertThat(tap.x).isWithin(scale).of(10 * scale)
+            assertThat(tap.y).isWithin(scale).of(20 * scale + verticalCropInDisplaySpace)
         }
     }
 
@@ -526,12 +546,30 @@ class ComputerControlMirrorViewTest {
     @Test
     fun interactiveMirrorView_propagatesInsets_withFillScaleType() {
         launchSuspendedSession(TEST_APP_APP_ACTIVITY_COMPONENT_NAME).use { agent ->
-            // Specify MirrorView layout size on first layout to width / 2 and height / 4
-            // with FILL scale type. The content will be scaled by 2 to fill the view.
             val displaySize = agent.getDisplaySize()
-            val mirrorWidth = displaySize.width / 2
-            val mirrorHeight = displaySize.height / 4
-            val scale = 2
+
+            var activityWidth = 0
+            var activityHeight = 0
+            computerControlRule.scenario.onActivity { activity ->
+                val bounds = activity.windowManager.currentWindowMetrics.bounds
+                activityWidth = bounds.width()
+                activityHeight = bounds.height()
+            }
+
+            // Dynamically calculate an integer scale factor such that MirrorView dimensions
+            // fit comfortably within the host activity bounds across all display form factors.
+            // - The 2.0 factor guarantees mirrorWidth <= 50% of activityWidth and
+            //   mirrorHeight <= 25% of activityHeight (due to the additional scale * 2 factor below).
+            // - A minimum scale of 4 ensures substantial downscaling is always tested (consistent
+            //   with the 4x scale used in other tests) and avoids integer rounding artifacts.
+            val minScaleW = ceil((2.0 * displaySize.width) / activityWidth).toInt()
+            val minScaleH = ceil((2.0 * displaySize.height) / activityHeight).toInt()
+            val scale = max(4, max(minScaleW, minScaleH))
+
+            val mirrorWidth = displaySize.width / scale
+            val mirrorHeight = displaySize.height / (scale * 2)
+            val verticalCropInDisplaySpace = (displaySize.height - mirrorHeight * scale) / 2
+
             val mirrorView = addMirrorViewToHost(
                 agent,
                 interactive = true,
@@ -557,30 +595,14 @@ class ComputerControlMirrorViewTest {
 
             // Verify testAppInteractions receives Action.WindowInsetsChanged with top and
             // bottom insets reflecting scaling and crop propagation.
-            // Note: MirrorView height is 25% of display height (displaySize.height / 4).
-            // Vertically centered in FILL mode, MirrorView renders the 25%-75% region of
-            // the Virtual Display. The top 25% (0%-25%) and bottom 25% (75%-100%) regions
-            // are cropped off outside the view.
             //
-            // 1. Top Inset: Since targetInsets.top is 0 (0% view inset), the top inset on
-            // the Virtual Display is solely driven by the 25% display height crop (0%-25%
-            // of Virtual Display).
-            //
-            // 2. Bottom Inset: targetInsets.bottom is mirrorHeight / 2 (covering the bottom
-            // 50% of MirrorView, which renders the 50%-75% region of the Virtual Display).
-            // The bottom crop covers the 75%-100% region (25% display height). Combining
-            // the bottom crop (25%) with the view inset (25%) additively yields 50% display
-            // height coverage (displaySize.height / 2).
-            //
-            // The ideal expected insets are based on the conceptual crop and scaling.
-            // Top inset: displaySize.height / 4 (25% crop)
-            // Bottom inset: displaySize.height / 2 (25% crop + 25% view inset)
-            // Left/Right: targetInsets.left/right * scale
+            // The ideal expected insets combine view insets scaled to display space and the
+            // vertical cropping offset in display space.
             val idealExpectedInsets = Insets.of(
                 targetInsets.left * scale,
-                displaySize.height / 4,
+                targetInsets.top * scale + verticalCropInDisplaySpace,
                 targetInsets.right * scale,
-                displaySize.height / 2
+                targetInsets.bottom * scale + verticalCropInDisplaySpace
             )
 
             testAppInteractions.nextAction<Action.WindowInsetsChanged> {
