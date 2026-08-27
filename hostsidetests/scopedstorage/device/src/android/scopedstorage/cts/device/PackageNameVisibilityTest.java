@@ -19,6 +19,8 @@ package android.scopedstorage.cts.device;
 import static androidx.test.InstrumentationRegistry.getTargetContext;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.content.ContentResolver;
 import android.net.Uri;
@@ -38,6 +40,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
 
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codeName = "UpsideDownCake")
@@ -274,6 +278,69 @@ public final class PackageNameVisibilityTest {
         // Owner_package_name is nullified even when passing null as a projection
         assertEquals(null,
                 result.getString(MediaStore.Images.ImageColumns.OWNER_PACKAGE_NAME));
+    }
+
+    @Test
+    public void testOwnerPackageNameBypassesInProjection() throws Exception {
+        // 1. Verify repeated owner_package_name columns
+        boolean isRedacted =
+                TestUtils.queryRepeatedOwnerPackageNameBypassAs(
+                        TEST_APP_WITH_APP_B_IN_QUERIES_TAG, sMediaUriCreatedByAppA);
+        assertTrue(isRedacted);
+
+        // 2. Verify aggregate MAX(owner_package_name) column
+        final String maxColumn = "MAX(" + MediaStore.Images.ImageColumns.OWNER_PACKAGE_NAME + ")";
+        Bundle resultAggregate =
+                TestUtils.queryMediaByUriAs(
+                        TEST_APP_WITH_APP_B_IN_QUERIES_TAG,
+                        sMediaUriCreatedByAppA,
+                        new HashSet<>(
+                                Arrays.asList(MediaStore.Images.ImageColumns._ID, maxColumn)));
+
+        assertNull(resultAggregate.getString(maxColumn.toLowerCase(Locale.ROOT)));
+
+        // 3. Verify aggregate MIN(owner_package_name) column (should return null)
+        final String minColumn = "MIN(" + MediaStore.Images.ImageColumns.OWNER_PACKAGE_NAME + ")";
+        Bundle resultAggregateMin =
+                TestUtils.queryMediaByUriAs(
+                        TEST_APP_WITH_APP_B_IN_QUERIES_TAG,
+                        sMediaUriCreatedByAppA,
+                        new HashSet<>(
+                                Arrays.asList(MediaStore.Images.ImageColumns._ID, minColumn)));
+
+        assertNull(resultAggregateMin.getString(minColumn.toLowerCase(Locale.ROOT)));
+
+        // 4. Verify DISTINCT owner_package_name throws IllegalArgumentException (blocked by strict
+        // columns)
+        final String distinctColumn =
+                "DISTINCT " + MediaStore.Images.ImageColumns.OWNER_PACKAGE_NAME;
+        TestUtils.assertThrows(
+                IllegalArgumentException.class,
+                "Invalid column distinct owner_package_name",
+                () -> {
+                    TestUtils.queryMediaByUriAs(
+                            TEST_APP_WITH_APP_B_IN_QUERIES_TAG,
+                            sMediaUriCreatedByAppA,
+                            new HashSet<>(
+                                    Arrays.asList(
+                                            MediaStore.Images.ImageColumns._ID, distinctColumn)));
+                });
+
+        // 5. Verify DISTINCT aggregate throws IllegalArgumentException (blocked by strict columns)
+        final String distinctMaxColumn =
+                "MAX(DISTINCT " + MediaStore.Images.ImageColumns.OWNER_PACKAGE_NAME + ")";
+        TestUtils.assertThrows(
+                IllegalArgumentException.class,
+                "Invalid column max(distinct owner_package_name)",
+                () -> {
+                    TestUtils.queryMediaByUriAs(
+                            TEST_APP_WITH_APP_B_IN_QUERIES_TAG,
+                            sMediaUriCreatedByAppA,
+                            new HashSet<>(
+                                    Arrays.asList(
+                                            MediaStore.Images.ImageColumns._ID,
+                                            distinctMaxColumn)));
+                });
     }
 
     @Test
