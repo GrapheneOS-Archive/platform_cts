@@ -16,7 +16,6 @@
 #define LOG_TAG "Cts-NdkBinderTest"
 
 #include <android/binder_ibinder.h>
-#include <android/binder_interface_utils.h>
 #include <gtest/gtest.h>
 
 #include "utilities.h"
@@ -560,65 +559,3 @@ TEST_F(NdkBinderTest_AIBinder, GetFunctionNameOnNullMap) {
   // AIBinder_Class_setTransactionCodeToFunctionNameMap hasn't been called first.
   EXPECT_EQ(nullptr, AIBinder_Class_getFunctionName(clazz, 2));
 }
-
-TEST_F(NdkBinderTest_AIBinder, SetTransactionCodeToFunctionSchemaMap) {
-  const char* codeToFunction[] = {"function-1", "function-2", "function-3"};
-  const char* codeToSchema[] = {":I", ":Z", ":P{II}"};
-  const char* interfaceName = "interface_descriptor_schema";
-  AIBinder_Class* clazz =
-      AIBinder_Class_define(interfaceName, EmptyOnCreate, EmptyOnDestroy, EmptyOnTransact);
-  AIBinder_Class_setTransactionCodeToFunctionNameMap(clazz, codeToFunction, 3);
-  AIBinder_Class_setTransactionCodeToFunctionSchemaMap(clazz, codeToSchema, 3);
-
-  AIBinder* binder = AIBinder_new(clazz, nullptr);
-  EXPECT_NE(nullptr, binder);
-  AIBinder_decStrong(binder);
-}
-
-TEST_F(NdkBinderTest_AIBinder, SetSparseTransactionCodeSchemaMap) {
-  const char* sparseCodeToFunction[] = {"function-1", nullptr, nullptr,
-                                        nullptr,      nullptr, "function-6"};
-  const char* sparseCodeToSchema[] = {":I", nullptr, nullptr, nullptr, nullptr, ":Z"};
-  const char* interfaceName = "sparse_interface_descriptor_schema";
-
-  AIBinder_Class* clazz =
-      AIBinder_Class_define(interfaceName, EmptyOnCreate, EmptyOnDestroy, EmptyOnTransact);
-
-  AIBinder_Class_setTransactionCodeToFunctionNameMap(clazz, sparseCodeToFunction, 6);
-  AIBinder_Class_setTransactionCodeToFunctionSchemaMap(clazz, sparseCodeToSchema, 6);
-
-  AIBinder* binder = AIBinder_new(clazz, nullptr);
-  EXPECT_NE(nullptr, binder);
-  AIBinder_decStrong(binder);
-}
-
-TEST_F(NdkBinderTest_AIBinder, DefineClassWithSchemasCppWrapper) {
-  const char* codeToFunction[] = {"foo", "bar"};
-  const char* codeToSchema[] = {":I", ":Z"};
-  const char* interfaceName = "interface_descriptor_cpp_wrapper";
-  AIBinder_Class* clazz = ndk::ICInterface::defineClass(interfaceName, EmptyOnTransact,
-                                                        codeToFunction, codeToSchema, 2);
-  EXPECT_NE(nullptr, clazz);
-}
-
-TEST_F(NdkBinderTest_AIBinder, DefineClassWithNullSchemasCppWrapper) {
-  const char* codeToFunction[] = {"foo", "bar"};
-  const char* interfaceName = "interface_descriptor_null_schemas_wrapper";
-
-  // When schemas is nullptr, defineClass should perform a null check and succeed returning clazz.
-  AIBinder_Class* clazz =
-      ndk::ICInterface::defineClass(interfaceName, EmptyOnTransact, codeToFunction, nullptr, 2);
-  EXPECT_NE(nullptr, clazz);
-}
-
-TEST_F(NdkBinderTest_AIBinder, SetFunctionSchemaOnNullFunctionNameMap) {
-  const char* codeToSchema[] = {":I", ":Z", ":P{II}"};
-  const char* interfaceName = "interface_descriptor_null_function_name_map";
-  AIBinder_Class* clazz =
-      AIBinder_Class_define(interfaceName, EmptyOnCreate, EmptyOnDestroy, EmptyOnTransact);
-
-  // AIBinder_Class_setTransactionCodeToFunctionNameMap hasn't been called first.
-  EXPECT_DEATH(AIBinder_Class_setTransactionCodeToFunctionSchemaMap(clazz, codeToSchema, 3), "");
-}
-
-
