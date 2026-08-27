@@ -27,6 +27,7 @@ import android.os.SystemProperties;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.security.Flags;
 
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.Test;
@@ -35,6 +36,8 @@ public class MemoryTaggingExtensionTest extends BaseAdvancedProtectionFeatureTes
     private static final String MTE_CONTROL_PROPERTY = "arm64.memtag.bootctl";
     private static final String DEVICE_CONFIG_PROP =
             "persist.device_config.runtime_native_boot.bootloader_override";
+    private static final String DEVICE_CONFIG_NAMESPACE = "runtime_native_boot";
+    private static final String DEVICE_CONFIG_KEY = "bootloader_override";
 
     @Override
     protected int getFeatureId() {
@@ -91,7 +94,16 @@ public class MemoryTaggingExtensionTest extends BaseAdvancedProtectionFeatureTes
 
         String originalValue = SystemProperties.get(DEVICE_CONFIG_PROP);
         try {
-            SystemUtil.runShellCommand("setprop " + DEVICE_CONFIG_PROP + " force_off");
+            SystemUtil.runShellCommand(
+                    "device_config put "
+                            + DEVICE_CONFIG_NAMESPACE
+                            + " "
+                            + DEVICE_CONFIG_KEY
+                            + " force_off");
+            PollingCheck.waitFor(
+                    () ->
+                            mManager.getAdvancedProtectionFeatures().stream()
+                                    .noneMatch(feature -> feature.getId() == FEATURE_ID_ENABLE_MTE));
 
             long numFeatures =
                     mManager.getAdvancedProtectionFeatures().stream()
@@ -99,8 +111,21 @@ public class MemoryTaggingExtensionTest extends BaseAdvancedProtectionFeatureTes
                             .count();
             assertEquals("MTE should not be in the feature list when forced off", 0, numFeatures);
         } finally {
-            String valueToRestore = originalValue.isEmpty() ? "\"\"" : originalValue;
-            SystemUtil.runShellCommand("setprop " + DEVICE_CONFIG_PROP + " " + valueToRestore);
+            if (originalValue.isEmpty()) {
+                SystemUtil.runShellCommand(
+                        "device_config delete "
+                                + DEVICE_CONFIG_NAMESPACE
+                                + " "
+                                + DEVICE_CONFIG_KEY);
+            } else {
+                SystemUtil.runShellCommand(
+                        "device_config put "
+                                + DEVICE_CONFIG_NAMESPACE
+                                + " "
+                                + DEVICE_CONFIG_KEY
+                                + " "
+                                + originalValue);
+            }
         }
     }
 
