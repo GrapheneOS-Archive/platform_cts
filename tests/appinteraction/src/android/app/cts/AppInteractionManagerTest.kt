@@ -36,6 +36,9 @@ import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.AppInter
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils
 import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
+import android.app.cts.ComputerControlUtils.ComputerControlInteractorApp
+import android.app.cts.ComputerControlUtils.ComputerControlTargetApp
+import android.app.cts.ComputerControlUtils.DualModeInteractorApp
 import android.content.Context
 import android.content.IntentSender
 import android.content.pm.PackageManager
@@ -100,17 +103,15 @@ class AppInteractionManagerTest {
 
     @After
     fun tearDown() {
-        setAppInteractionFlags(0)
-        setAppInteractionFlags(
-            0,
-            interactorPackageName = AgentHelperAppTargetSdk37NoUserControl.PACKAGE_NAME
-        )
-        setAppInteractionFlags(
-            0,
-            interactorPackageName = AgentHelperAppTargetSdk37WithUserControl.PACKAGE_NAME
-        )
-        setAppInteractionFlags(0, interactorPackageName = context.packageName)
-
+        (ALL_TEST_INTERACTORS + context.packageName).forEach { interactor ->
+            ALL_TEST_TARGETS.forEach { target ->
+                setAppInteractionFlags(
+                    0,
+                    interactorPackageName = interactor,
+                    targetPackageName = target
+                )
+            }
+        }
         AppFunctionUtils.clearInteractionAllowlist()
     }
 
@@ -135,10 +136,34 @@ class AppInteractionManagerTest {
             ]
     )
     @Test
-    fun getAndUpdateAccessFlags_basicTest() {
+    fun getAndUpdateAccessFlags_appFunction_basicTest() {
         setAppInteractionFlags(ACCESS_FLAG_PREGRANTED)
         assertWithMessage("expected flags to be $ACCESS_FLAG_PREGRANTED")
             .that(getAppInteractionFlags())
+            .isEqualTo(ACCESS_FLAG_PREGRANTED)
+    }
+
+    @ApiTest(
+        apis =
+            [
+                "android.app.AppInteractionManager#getAccessFlags",
+                "android.app.AppInteractionManager#updateAccessFlags",
+            ]
+    )
+    @Test
+    fun getAndUpdateAccessFlags_computerControl_basicTest() {
+        setAppInteractionFlags(
+            flags = ACCESS_FLAG_PREGRANTED,
+            interactorPackageName = ComputerControlInteractorApp.PACKAGE_NAME,
+            targetPackageName = ComputerControlTargetApp.PACKAGE_NAME
+        )
+        assertWithMessage("expected flags to be $ACCESS_FLAG_PREGRANTED")
+            .that(
+                getAppInteractionFlags(
+                    interactorPackageName = ComputerControlInteractorApp.PACKAGE_NAME,
+                    targetPackageName = ComputerControlTargetApp.PACKAGE_NAME
+                )
+            )
             .isEqualTo(ACCESS_FLAG_PREGRANTED)
     }
 
@@ -400,18 +425,41 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorPackageNames"])
     @Test
-    fun getInteractorPackageNames_ensureAppFunctionInteractors() {
+    fun getInteractorPackageNames_returnsExpectedInteractors() {
         val interactors = callWithShellPermissionIdentity {
             appInteractionManager.interactorPackageNames
         }
+
         assertWithMessage("Expected $APP_FUNCTION_INTERACTOR_PKG_NAME to be in interactors list")
             .that(interactors)
             .contains(APP_FUNCTION_INTERACTOR_PKG_NAME)
+
+        assertWithMessage(
+            "Expected ${ComputerControlInteractorApp.PACKAGE_NAME} to be in interactors list"
+        )
+            .that(interactors)
+            .contains(ComputerControlInteractorApp.PACKAGE_NAME)
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorPackageNames"])
     @Test
-    fun getInteractorPackageNames_noAllowedTestInteractors() {
+    fun getInteractorPackageNames_dualMode_returnsDeduplicatedArray() {
+        setAppFunctionInteractionAllowlist(DualModeInteractorApp.TEST_ALLOWLIST_PACKAGE)
+
+        val interactors = callWithShellPermissionIdentity {
+            appInteractionManager.interactorPackageNames
+        }
+
+        assertWithMessage(
+            "Expected map keys to match interactor packages natively without duplicates"
+        )
+            .that(interactors.count { it == DualModeInteractorApp.PACKAGE_NAME })
+            .isEqualTo(1)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorPackageNames"])
+    @Test
+    fun getInteractorPackageNames_doesNotIncludeNotAllowedAppFunctionTestInteractors() {
         AppFunctionUtils.clearTemporaryCaller()
         AppFunctionUtils.clearInteractionAllowlist()
 
@@ -419,7 +467,7 @@ class AppInteractionManagerTest {
             appInteractionManager.interactorPackageNames
         }
         assertWithMessage(
-            "Expected $APP_FUNCTION_TARGET_PKG_NAME to not be in interactors list"
+            "Expected $APP_FUNCTION_INTERACTOR_PKG_NAME to not be in interactors list"
         )
             .that(interactors)
             .doesNotContain(APP_FUNCTION_INTERACTOR_PKG_NAME)
@@ -437,18 +485,53 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorAccessFlags"])
     @Test
-    fun getInteractorAccessFlags_targetMustHaveAppFunctionService() {
+    fun getInteractorAccessFlags_dualModeInteractor_returnsMergedTargets() {
+        setAppFunctionInteractionAllowlist(DualModeInteractorApp.TEST_ALLOWLIST_PACKAGE)
+
+        val interactorAccessFlags = callWithShellPermissionIdentity {
+            appInteractionManager.getInteractorAccessFlags(DualModeInteractorApp.PACKAGE_NAME)
+        }
+
+        assertWithMessage("Expected ${APP_FUNCTION_TARGET_PKG_NAME} to be in target flags map")
+            .that(interactorAccessFlags.keys)
+            .contains(APP_FUNCTION_TARGET_PKG_NAME)
+
+        // Because DualModeInteractorApp has android:testOnly="true", it natively acts
+        // as a valid Computer Control agent. By extension, Computer Control allows
+        // it to target any other package that also has android:testOnly="true"
+        // (such as ComputerControlTargetApp) without needing explicit XML allowlist configurations.
+        assertWithMessage(
+            "Expected ${ComputerControlTargetApp.PACKAGE_NAME} to be in target flags map"
+        )
+            .that(interactorAccessFlags.keys)
+            .contains(ComputerControlTargetApp.PACKAGE_NAME)
+    }
+
+    @Test
+    fun getInteractorAccessFlags_returnsExpectedTargetsForAppFunctionInteractor() {
         val interactorAccessFlags = callWithShellPermissionIdentity {
             appInteractionManager.getInteractorAccessFlags(APP_FUNCTION_INTERACTOR_PKG_NAME)
         }
+
+        assertWithMessage("Expected $APP_FUNCTION_TARGET_PKG_NAME to be in target flags map")
+            .that(interactorAccessFlags.keys)
+            .contains(APP_FUNCTION_TARGET_PKG_NAME)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorAccessFlags"])
+    @Test
+    fun getInteractorAccessFlags_returnsExpectedTargetsForComputerControlInteractor() {
+        val interactorAccessFlags = callWithShellPermissionIdentity {
+            appInteractionManager.getInteractorAccessFlags(
+                ComputerControlInteractorApp.PACKAGE_NAME
+            )
+        }
+
         assertWithMessage(
-            "Expected $APP_FUNCTION_INTERACTOR_PKG_NAME to not be in target flags map"
+            "Expected ${ComputerControlTargetApp.PACKAGE_NAME} to be in target flags map"
         )
-            .that(interactorAccessFlags.containsKey(APP_FUNCTION_INTERACTOR_PKG_NAME))
-            .isFalse()
-        assertWithMessage("Expected $APP_FUNCTION_TARGET_PKG_NAME to be in target  flags map")
-            .that(interactorAccessFlags.containsKey(APP_FUNCTION_TARGET_PKG_NAME))
-            .isTrue()
+            .that(interactorAccessFlags.keys)
+            .contains(ComputerControlTargetApp.PACKAGE_NAME)
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorAccessFlags"])
@@ -464,13 +547,14 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorAccessFlags"])
     @Test
-    fun getInteractorAccessFlags_noAllowedTestInteractors() {
+    fun getInteractorAccessFlags_doesNotIncludeNotAllowedAppFunctionTestInteractors() {
         AppFunctionUtils.clearTemporaryCaller()
         AppFunctionUtils.clearInteractionAllowlist()
         val interactorAccessFlags = callWithShellPermissionIdentity {
             appInteractionManager.getInteractorAccessFlags(APP_FUNCTION_INTERACTOR_PKG_NAME)
         }
-        assertWithMessage("Expected null for non-allowlisted interactor app")
+
+        assertWithMessage("Expected null since the test interactor is not allowlisted")
             .that(interactorAccessFlags)
             .isNull()
     }
@@ -487,20 +571,59 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
     @Test
-    fun getTargetAccessFlags_targetMustHaveAppFunctionService() {
-        val targetAccessFlags = callWithShellPermissionIdentity {
-            appInteractionManager.getTargetAccessFlags(APP_FUNCTION_TARGET_PKG_NAME)
-        }
-        assertWithMessage(
-            "Expected $APP_FUNCTION_TARGET_PKG_NAME to not be in interactor flags map"
+    fun getTargetAccessFlags_sharedTarget_returnsMergedInteractors() {
+        AppFunctionUtils.setInteractionAllowlistWithAgentMetadata(
+            AgentHelperApp.TEST_ALLOWLIST_PACKAGE,
+            AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED to true,
+            listOf(ComputerControlTargetApp.TEST_ALLOWLIST_PACKAGE)
         )
-            .that(targetAccessFlags.containsKey(APP_FUNCTION_TARGET_PKG_NAME))
-            .isFalse()
+
+        val targetAccessFlags = callWithShellPermissionIdentity {
+            appInteractionManager.getTargetAccessFlags(ComputerControlTargetApp.PACKAGE_NAME)
+        }
+
         assertWithMessage(
             "Expected $APP_FUNCTION_INTERACTOR_PKG_NAME to be in interactor flags map"
         )
-            .that(targetAccessFlags.containsKey(APP_FUNCTION_INTERACTOR_PKG_NAME))
-            .isTrue()
+            .that(targetAccessFlags.keys)
+            .contains(APP_FUNCTION_INTERACTOR_PKG_NAME)
+
+        assertWithMessage(
+            "Expected ${ComputerControlInteractorApp.PACKAGE_NAME} to be in interactor flags map"
+        )
+            .that(targetAccessFlags.keys)
+            .contains(ComputerControlInteractorApp.PACKAGE_NAME)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
+    @Test
+    fun getTargetAccessFlags_returnsExpectedInteractorsForAppFunctionTarget() {
+        val targetAccessFlags = callWithShellPermissionIdentity {
+            appInteractionManager.getTargetAccessFlags(APP_FUNCTION_TARGET_PKG_NAME)
+        }
+
+        assertWithMessage(
+            "Expected $APP_FUNCTION_INTERACTOR_PKG_NAME to be in interactor flags map"
+        )
+            .that(targetAccessFlags.keys)
+            .contains(APP_FUNCTION_INTERACTOR_PKG_NAME)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
+    @Test
+    fun getTargetAccessFlags_returnsExpectedInteractorsForComputerControlTarget() {
+        val targetAccessFlags = callWithShellPermissionIdentity {
+            appInteractionManager.getTargetAccessFlags(
+                ComputerControlTargetApp.PACKAGE_NAME
+            )
+        }
+
+        assertWithMessage(
+            "Expected ${ComputerControlInteractorApp.PACKAGE_NAME} to be in" +
+                " interactor flags map"
+        )
+            .that(targetAccessFlags.keys)
+            .contains(ComputerControlInteractorApp.PACKAGE_NAME)
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
@@ -516,7 +639,7 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
     @Test
-    fun getTargetAccessFlags_noAllowedTestTargets() {
+    fun getTargetAccessFlags_doesNotIncludeNotAllowedAppFunctionTestTargets() {
         AppFunctionUtils.clearTemporaryCaller()
         AppFunctionUtils.clearInteractionAllowlist()
         // Sometimes TARGET_PKG_NAME returns non-test interactors. Using
@@ -525,9 +648,13 @@ class AppInteractionManagerTest {
         val targetAccessFlags = callWithShellPermissionIdentity {
             appInteractionManager.getTargetAccessFlags(APP_FUNCTION_INTERACTOR_PKG_NAME)
         }
-        assertWithMessage("Expected null for non-allowlisted target app")
-            .that(targetAccessFlags)
-            .isNull()
+        // Sometimes, pre-installed Computer Control Super Agents (e.g., hellocomputercontrol on
+        // some builds) may be returned because they can globally target any app by default.
+        if (targetAccessFlags != null) {
+            assertWithMessage("Expected map to not contain the non-allowlisted interactor app")
+                .that(targetAccessFlags.containsKey(APP_FUNCTION_INTERACTOR_PKG_NAME))
+                .isFalse()
+        }
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
@@ -542,7 +669,7 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
     @Test
-    fun getAccessInfo() {
+    fun getAccessInfo_appFunction() {
         setAppInteractionFlags(ACCESS_FLAG_USER_GRANTED)
         val accessInfo = callWithShellPermissionIdentity {
             appInteractionManager.getAccessInfo(
@@ -565,10 +692,47 @@ class AppInteractionManagerTest {
         assertWithMessage("Expected isAppFunctionSupported to be true")
             .that(accessInfo?.isAppFunctionSupported)
             .isTrue()
-        // TODO: Temporarily false until cc allowlist support is added to test
         assertWithMessage("Expected isComputerControlSupported to be false")
             .that(accessInfo?.isComputerControlSupported)
             .isFalse()
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
+    @Test
+    fun getAccessInfo_computerControl() {
+        setAppInteractionFlags(
+            flags = ACCESS_FLAG_USER_GRANTED,
+            interactorPackageName = ComputerControlInteractorApp.PACKAGE_NAME,
+            targetPackageName = ComputerControlTargetApp.PACKAGE_NAME
+        )
+        val accessInfo = callWithShellPermissionIdentity {
+            appInteractionManager.getAccessInfo(
+                ComputerControlInteractorApp.PACKAGE_NAME,
+                ComputerControlTargetApp.PACKAGE_NAME
+            )
+        }
+        assertWithMessage("Expected non-null access info")
+            .that(accessInfo)
+            .isNotNull()
+        assertWithMessage(
+            "Expected interactorPackageName to be ${ComputerControlInteractorApp.PACKAGE_NAME}"
+        )
+            .that(accessInfo?.interactorPackageName)
+            .isEqualTo(ComputerControlInteractorApp.PACKAGE_NAME)
+        assertWithMessage(
+            "Expected targetPackageName to be ${ComputerControlTargetApp.PACKAGE_NAME}"
+        )
+            .that(accessInfo?.targetPackageName)
+            .isEqualTo(ComputerControlTargetApp.PACKAGE_NAME)
+        assertWithMessage("Expected flags to be $ACCESS_FLAG_USER_GRANTED")
+            .that(accessInfo?.accessFlags)
+            .isEqualTo(ACCESS_FLAG_USER_GRANTED)
+        assertWithMessage("Expected isAppFunctionSupported to be false")
+            .that(accessInfo?.isAppFunctionSupported)
+            .isFalse()
+        assertWithMessage("Expected isComputerControlSupported to be true")
+            .that(accessInfo?.isComputerControlSupported)
+            .isTrue()
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
@@ -583,7 +747,6 @@ class AppInteractionManagerTest {
                 AppFunctionUtils.TestAllowlistPackage(INVALID_PKG_NAME)
             )
         )
-        // TODO: Temporarily omitted cc allowlist update until support is added to test
         val accessInfo = callWithShellPermissionIdentity {
             appInteractionManager.getAccessInfo(
                 APP_FUNCTION_INTERACTOR_PKG_NAME,
@@ -726,8 +889,8 @@ class AppInteractionManagerTest {
                 .setOnStartIntentSenderCallback(
                     Runnable::run,
                     { intentSender ->
-                        latch.countDown()
                         receivedIntentSender = intentSender
+                        latch.countDown()
                     },
                 )
                     .setTargetPackages(listOf(APP_FUNCTION_TARGET_PKG_NAME))
@@ -967,5 +1130,21 @@ class AppInteractionManagerTest {
         const val INVALID_FLAGS = ACCESS_FLAG_MASK_ALL.inv()
         const val LATCH_TIMEOUT_MS = 2000L
         const val LONG_TIMEOUT_MS = 5000L
+
+        val ALL_TEST_INTERACTORS =
+            listOf(
+                APP_FUNCTION_INTERACTOR_PKG_NAME,
+                AgentHelperAppTargetSdk37NoUserControl.PACKAGE_NAME,
+                AgentHelperAppTargetSdk37OmittedUserControlProperty.PACKAGE_NAME,
+                AgentHelperAppTargetSdk37WithUserControl.PACKAGE_NAME,
+                ComputerControlInteractorApp.PACKAGE_NAME,
+                DualModeInteractorApp.PACKAGE_NAME
+            )
+
+        val ALL_TEST_TARGETS =
+            listOf(
+                APP_FUNCTION_TARGET_PKG_NAME,
+                ComputerControlTargetApp.PACKAGE_NAME
+            )
     }
 }

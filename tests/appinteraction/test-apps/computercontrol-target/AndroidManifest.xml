@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="android.app.cts.appinteraction.computercontroltarget">
+    <!-- testOnly for CC implicit allowlist bypass -->
+    <application android:debuggable="true" android:testOnly="true">
+        <!-- for AF valid target check, note  appfunctions.xml doesn't exist -->
+        <property
+            android:name="android.app.appfunctions"
+            android:value="appfunctions.xml"/>
+        <activity android:name="android.app.Activity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
