@@ -49,6 +49,7 @@
     </application>
 
     <uses-permission android:name="android.permission.USE_ON_DEVICE_INTELLIGENCE" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <!--  self-instrumenting test package. -->
     <instrumentation
