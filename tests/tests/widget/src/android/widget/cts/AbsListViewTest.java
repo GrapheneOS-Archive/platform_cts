@@ -55,6 +55,7 @@ import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.util.Xml;
 import android.view.ActionMode;
 import android.view.ContextMenu.ContextMenuInfo;
@@ -1334,15 +1335,32 @@ public class AbsListViewTest {
         final int bottomEdgeY = listViewOnScreenXY[1] + mListView.getHeight();
         final int rightEdgeX = listViewOnScreenXY[0] + mListView.getWidth();
 
+        // In case of freeform windowing, 2dp (R.dimen.freeform_edge_handle_inset) from
+        // the right edge is the window resize handle, and the window corner 48dp box
+        // (R.dimen.desktop_mode_corner_resize_large) is for resize hitboxes.
+        //
+        // We need to avoid the region, 48dp (fast_scroller_minimum_touch_target)
+        final int xOffset =
+                (int)
+                        TypedValue.applyDimension(
+                                TypedValue.COMPLEX_UNIT_DIP,
+                                4,
+                                mContext.getResources().getDisplayMetrics());
+        final int yOffset =
+                (int)
+                        TypedValue.applyDimension(
+                                TypedValue.COMPLEX_UNIT_DIP,
+                                50,
+                                mContext.getResources().getDisplayMetrics());
         // Emulate a downwards gesture that should bring us all the way to the last element
         // of the list (when fast scroll is enabled)
         mCtsTouchUtils.emulateDragGesture(
                 mInstrumentation,
                 mActivityRule,
-                rightEdgeX - 1, // X start of the drag
-                topEdgeY + 1, // Y start of the drag
+                rightEdgeX - xOffset, // X start of the drag
+                topEdgeY + yOffset, // Y start of the drag
                 0, // X amount of the drag (vertical)
-                mListView.getHeight() - 2); // Y amount of the drag (downwards)
+                mListView.getHeight() - yOffset - 1); // Y amount of the drag (downwards)
 
         assertEquals(COUNTRY_LIST.length - 1, mListView.getLastVisiblePosition());
 
@@ -1351,10 +1369,10 @@ public class AbsListViewTest {
         mCtsTouchUtils.emulateDragGesture(
                 mInstrumentation,
                 mActivityRule,
-                rightEdgeX - 1, // X start of the drag
-                bottomEdgeY - 1, // Y start of the drag
+                rightEdgeX - xOffset, // X start of the drag
+                bottomEdgeY - yOffset, // Y start of the drag
                 0, // X amount of the drag (vertical)
-                -mListView.getHeight() + 2); // Y amount of the drag (upwards)
+                -(mListView.getHeight() - yOffset - 1)); // Y amount of the drag (upwards)
 
         assertEquals(0, mListView.getFirstVisiblePosition());
     }
