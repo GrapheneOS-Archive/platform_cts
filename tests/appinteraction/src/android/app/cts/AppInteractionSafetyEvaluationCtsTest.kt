@@ -24,6 +24,7 @@ import android.app.AppInteractionManager.ACCESS_FLAG_USER_GRANTED
 import android.app.AppInteractionSession
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper
 import android.app.appfunctions.testutils.AppFunctionUtils
+import android.app.appfunctions.testutils.DisabledSafetyEvaluatorService
 import android.app.appfunctions.testutils.TestSafetyEvaluatorService
 import android.content.ComponentName
 import android.content.Context
@@ -216,6 +217,60 @@ class AppInteractionSafetyEvaluationCtsTest {
             }
 
             assertThat(exception.message).contains("already closed")
+        }
+    }
+
+    @Test
+    fun testSessionCreation_serviceMissing_failsOpen() = runTest {
+        val missingComponent = ComponentName(
+            context.packageName,
+            "${context.packageName}.NonExistentSafetyEvaluatorService",
+        ).flattenToString()
+        AppFunctionUtils.setTemporarySafetyEvaluatorService(userId, missingComponent)
+
+        createSession(listOf(TARGET_PACKAGE)).use { session ->
+            assertThat(session).isNotNull()
+        }
+    }
+
+    @Test
+    fun testSessionCreation_serviceDisabled_failsOpen() = runTest {
+        val disabledComponent = ComponentName(
+            context.packageName,
+            DisabledSafetyEvaluatorService::class.java.name,
+        ).flattenToString()
+        AppFunctionUtils.setTemporarySafetyEvaluatorService(userId, disabledComponent)
+
+        createSession(listOf(TARGET_PACKAGE)).use { session ->
+            assertThat(session).isNotNull()
+        }
+    }
+
+    @Test
+    fun testSessionUpdate_serviceMissing_failsOpen() = runTest {
+        val missingComponent = ComponentName(
+            context.packageName,
+            "${context.packageName}.NonExistentSafetyEvaluatorService",
+        ).flattenToString()
+        AppFunctionUtils.setTemporarySafetyEvaluatorService(userId, missingComponent)
+
+        createSession(listOf(TARGET_PACKAGE)).use { session ->
+            val result = runCatching { updateSession(session, listOf(ADDITIONAL_PACKAGE)) }
+            assertThat(result.isSuccess).isTrue()
+        }
+    }
+
+    @Test
+    fun testSessionUpdate_serviceDisabled_failsOpen() = runTest {
+        val disabledComponent = ComponentName(
+            context.packageName,
+            DisabledSafetyEvaluatorService::class.java.name,
+        ).flattenToString()
+        AppFunctionUtils.setTemporarySafetyEvaluatorService(userId, disabledComponent)
+
+        createSession(listOf(TARGET_PACKAGE)).use { session ->
+            val result = runCatching { updateSession(session, listOf(ADDITIONAL_PACKAGE)) }
+            assertThat(result.isSuccess).isTrue()
         }
     }
 
