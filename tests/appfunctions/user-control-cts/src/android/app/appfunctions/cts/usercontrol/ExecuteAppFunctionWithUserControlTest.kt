@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.app.appfunctions.cts
+package android.app.appfunctions.cts.usercontrol
 
 import android.Manifest
 import android.app.appfunctions.AppFunctionException
@@ -99,36 +99,32 @@ class ExecuteAppFunctionWithUserControlTest {
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    fun executeAppFunction_withExecuteAppFunctionsPermission_shouldRespectUserControl() =
-        doBlocking {
-            runWithInteractionAllowlisted(
-                agentPackage = CtsUserControlApp.TEST_ALLOWLIST_PACKAGE,
-                appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
-            ) {
-                val parameters =
-                    GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
-                        .setPropertyLong("a", 1)
-                        .setPropertyLong("b", 2)
-                        .build()
-                val request =
-                    ExecuteAppFunctionRequest.Builder(
-                            HelperApp.PACKAGE_NAME,
-                            HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
-                        )
-                        .setParameters(parameters)
-                        .build()
+    fun executeAppFunction_withExecuteAppFunctionsPermission_shouldRespectUserControl() = doBlocking {
+        runWithInteractionAllowlisted(
+            agentPackage = CtsUserControlApp.TEST_ALLOWLIST_PACKAGE,
+            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val parameters =
+                GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
+                    .setPropertyLong("a", 1)
+                    .setPropertyLong("b", 2)
+                    .build()
+            val request =
+                ExecuteAppFunctionRequest.Builder(
+                        HelperApp.PACKAGE_NAME,
+                        HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                    )
+                    .setParameters(parameters)
+                    .build()
 
-                val response = manager.executeAppFunction(request)
+            val response = manager.executeAppFunction(request)
 
-                assertThat(response.isSuccess).isFalse()
-                assertThat(response.appFunctionException().errorCode)
-                    .isEqualTo(AppFunctionException.ERROR_DENIED)
-            }
+            assertThat(response.isSuccess).isFalse()
+            assertThat(response.appFunctionException().errorCode)
+                .isEqualTo(AppFunctionException.ERROR_DENIED)
         }
+    }
 
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
-    @RequireNotTv(reason = "User consent UI is not supported on TV")
-    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
     fun executeAppFunction_withSystemPermission_shouldIgnoreUserControlAndAllowlist() = doBlocking {

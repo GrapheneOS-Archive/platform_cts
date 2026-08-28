@@ -56,8 +56,6 @@ import com.android.cts.mockime.ImeEventStream;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.util.concurrent.TimeUnit;
@@ -68,16 +66,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @MediumTest
 public final class EditTextImeSupportTest extends EndToEndImeTestBase {
-
-    @BeforeClass
-    public static void setUpClass() {
-        enableVerboseImeTrackerLogging();
-    }
-
-    @AfterClass
-    public static void tearDownClass() {
-        revertVerboseImeTrackerLogging();
-    }
 
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
     private static final long NOT_EXPECT_TIMEOUT = 10;  // msec

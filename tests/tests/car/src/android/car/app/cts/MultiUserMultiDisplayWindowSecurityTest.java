@@ -51,6 +51,7 @@ import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
 import com.android.compatibility.common.util.ShellUtils;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -92,7 +93,7 @@ public class MultiUserMultiDisplayWindowSecurityTest {
     @Before
     public void setUp() throws Exception {
         assumeTrue("Skipping test: Device doesn't support visible background users",
-                mUserManager.isVisibleBackgroundUsersSupported());
+                new UserHelper(mContext).isVisibleBackgroundUserSupported());
 
         Car car = Car.createCar(mContext);
         mCarUserManager = car.getCarManager(CarUserManager.class);

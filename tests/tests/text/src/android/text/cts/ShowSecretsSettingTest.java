@@ -49,7 +49,7 @@ import java.util.concurrent.TimeUnit;
 @DisabledOnRavenwood(
         blockedBy = UserHelper.class,
         reason =
-                "Underlying call to UserManager.isVisibleBackgroundUsersSupported() fails with"
+                "Underlying call to UserManager.isVisibleBackgroundFullUsersSupported() fails with"
                         + " userManager being null")
 public class ShowSecretsSettingTest {
     private static final String TEXT_SHOW_PASSWORD_TOUCH = "show_password_touch";

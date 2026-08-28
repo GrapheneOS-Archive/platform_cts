@@ -113,8 +113,9 @@ public class RemoteConnectionTest extends BaseRemoteTelecomTest {
         int telemetryId = mRemoteConnectionObject.getTelemetryId();
         assertTrue("Telemetry ID should be in range 0-2047: " + telemetryId,
                 telemetryId >= 0 && telemetryId < 2048);
-        assertFalse(mRemoteConnectionObject.getExtras() != null
-                && mRemoteConnectionObject.getExtras().containsKey("android.telecom.extra.TELEMETRY_ID"));
+        assertNotNull(mRemoteConnectionObject.getExtras());
+        assertEquals(telemetryId,
+                mRemoteConnectionObject.getExtras().getInt("android.telecom.extra.TELEMETRY_ID"));
     }
 
     public void testRemoteConnectionOutgoingEmergencyCall() {

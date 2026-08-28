@@ -1394,6 +1394,9 @@ public class PccEgressTest {
 
         triggerAssistantEgress();
 
+        PollingCheck.waitFor(
+                10000L * getHwTimeoutMultiplier(), () -> getEgressReminderState(userId) != null);
+
         EgressTestReminderState state = getEgressReminderState(userId);
         assertNotNull("Reminder state should not be null after egress", state);
         assertEquals(userId, state.mUserId);

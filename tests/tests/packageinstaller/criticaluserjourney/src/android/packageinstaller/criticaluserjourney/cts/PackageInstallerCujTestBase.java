@@ -308,32 +308,25 @@ public class PackageInstallerCujTestBase {
             // wraps them in its own outer ScrollView. Targeting generic scrollable(true) matches
             // the outer container (which cannot scroll if its direct child fits inside it).
             final String customPanelId = getPackageInstallerPackageName() + ":id/custom_view_panel";
-            new UiScrollable(new UiSelector().resourceId(customPanelId))
-                    .setSwipeDeadZonePercentage(getSwipeDeadZonePercentage())
-                    .scrollForward();
+            UiScrollable scrollable = new UiScrollable(new UiSelector().resourceId(customPanelId));
+            scrollable.setSwipeDeadZonePercentage(computeSwipeDeadZonePercentage(scrollable));
+            scrollable.scrollForward();
             return;
         } catch (Exception ignored) {
             // Fallback to scrolling the first scrollable container found
         }
-        new UiScrollable(new UiSelector().scrollable(true))
-                .setSwipeDeadZonePercentage(getSwipeDeadZonePercentage())
-                .scrollForward();
+        UiScrollable scrollable = new UiScrollable(new UiSelector().scrollable(true));
+        scrollable.setSwipeDeadZonePercentage(computeSwipeDeadZonePercentage(scrollable));
+        scrollable.scrollForward();
     }
 
     /**
-     * Get the swipe dead zone percentage on the current device. E.g. If display height * 0.1 is
-     * larger than the inset of the system bar + gap buffer, return 0.1f. Otherwise, if the display
-     * height * 0.2 is larger than the inset of the system bar + gap buffer, then return 0.2f. The
-     * maximum value is 0.3f. If the percentage is larger than 0.3f, the range is too small to
-     * scroll.
+     * Compute a safe swipe dead zone percentage for a specific UiScrollable object dynamically.
+     * This prevents UiAutomator swipes from starting inside the system gesture navigation bars.
      */
-    private static double getSwipeDeadZonePercentage() {
-        if (sSwipeDeadZonePercentage != 0f) {
-            return sSwipeDeadZonePercentage;
-        }
-
+    private static double computeSwipeDeadZonePercentage(UiScrollable scrollable) throws Exception {
+        Rect bounds = scrollable.getVisibleBounds();
         DisplayMetrics displayMetrics = getContext().getResources().getDisplayMetrics();
-        // the gap buffer is 24 * dp
         int gapBuffer = (int) (24 * displayMetrics.density);
 
         // Get the insets of system bars and displayCutOut
@@ -341,15 +334,15 @@ public class PackageInstallerCujTestBase {
         Insets insets = wm.getCurrentWindowMetrics().getWindowInsets()
                 .getInsets(displayCutout() | systemBars());
 
-        double percentage = 0.1;
-        while (displayMetrics.heightPixels * percentage < insets.bottom + gapBuffer
-                && percentage < 0.3) {
-            percentage += 0.05;
-        }
+        int safeBottom =
+                wm.getCurrentWindowMetrics().getBounds().height() - insets.bottom - gapBuffer;
+        int widgetBottom = bounds.bottom;
 
-        sSwipeDeadZonePercentage = percentage;
-        Log.d(TAG, "sSwipeDeadZonePercentage = " + sSwipeDeadZonePercentage);
-        return sSwipeDeadZonePercentage;
+        int requiredDeadZonePixels = Math.max(0, widgetBottom - safeBottom);
+        double percentage = (double) requiredDeadZonePixels / bounds.height();
+
+        // Ensure at least an inherent 10% deadzone buffer, and cap at 30% to keep swipeable area
+        return Math.min(Math.max(percentage, 0.1), 0.3);
     }
 
     /**

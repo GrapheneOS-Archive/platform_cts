@@ -2412,18 +2412,15 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         logd(TAG, "waitForCarrierPlmnListConfigured: slotId=" + slotId + ", subId=" + subId
                 + ", expectedCarrierPlmnList=" + String.join(", ", expectedCarrierPlmnList));
         int i = 0;
-        int maxRetry = 5;
+        int maxRetry = 10;
         for (; i < maxRetry; i++) {
-            if (waitForEventOnSetSatellitePlmn(1)) {
-                List<String> carrierPlmnListConfigured = getCarrierPlmnListConfigured(slotId);
-                logd(TAG, "carrierPlmnListConfigured=" + carrierPlmnListConfigured);
-                if (expectedCarrierPlmnList.size() == carrierPlmnListConfigured.size()
-                        && carrierPlmnListConfigured.containsAll(expectedCarrierPlmnList)) {
-                    break;
-                }
-            } else {
-                logd(TAG, "Timed out waiting for set satellite PLMN event, iteration " + i);
+            List<String> carrierPlmnListConfigured = getCarrierPlmnListConfigured(slotId);
+            logd(TAG, "carrierPlmnListConfigured=" + carrierPlmnListConfigured);
+            if (expectedCarrierPlmnList.size() == carrierPlmnListConfigured.size()
+                    && carrierPlmnListConfigured.containsAll(expectedCarrierPlmnList)) {
+                break;
             }
+            waitForEventOnSetSatellitePlmn(1);
         }
         assertThat(i).isLessThan(maxRetry);
     }

@@ -20,7 +20,7 @@ import static android.Manifest.permission.CREATE_USERS;
 import static android.Manifest.permission.INTERACT_ACROSS_USERS;
 import static android.Manifest.permission.INTERACT_ACROSS_USERS_FULL;
 import static android.Manifest.permission.QUERY_USERS;
-import static android.cts.testapisreflection.TestApisReflectionKt.getVisibleBackgroundUsersOnDefaultDisplaySupported;
+import static android.cts.testapisreflection.TestApisReflectionKt.getVisibleBackgroundFullUsersOnDefaultDisplaySupported;
 import static android.cts.testapisreflection.TestApisReflectionKt.setStopUserOnSwitch;
 import static android.os.Build.VERSION.SDK_INT;
 import static android.os.Build.VERSION_CODES.BAKLAVA;
@@ -550,12 +550,10 @@ public final class Users {
         }
     }
 
-    /** Checks if private profile usertupe is supported on the device */
+    /** Checks if private profile user type is supported on the device */
     public boolean canAddPrivateProfile() {
         if (Versions.meetsMinimumSdkVersionRequirement(VANILLA_ICE_CREAM)) {
-            try (PermissionContext p = TestApis.permissions().withPermission(CREATE_USERS)) {
-                return TestApisReflectionKt.canAddPrivateProfile(sUserManager);
-            }
+            return supportedType(UserType.PRIVATE_PROFILE_TYPE_NAME) != null;
         }
         return false;
     }
@@ -573,21 +571,51 @@ public final class Users {
         return false;
     }
 
-    /** See {@link UserManager#isVisibleBackgroundUsersSupported()}. */
+    /** See {@link UserManager#isVisibleBackgroundFullUsersSupported()}. */
     @SuppressWarnings("NewApi")
-    public boolean isVisibleBackgroundUsersSupported() {
+    public boolean isVisibleBackgroundFullUsersSupported() {
         if (Versions.meetsMinimumSdkVersionRequirement(UPSIDE_DOWN_CAKE)) {
-            return sUserManager.isVisibleBackgroundUsersSupported();
+            try {
+                return sUserManager.isVisibleBackgroundFullUsersSupported();
+            } catch (NoSuchMethodError | Exception e) {
+                Log.d(LOG_TAG,
+                        "Failed to call isVisibleBackgroundFullUsersSupported", e);
+                // For backwards compatibility, try older naming.
+                try {
+                    java.lang.reflect.Method method =
+                            UserManager.class.getMethod("isVisibleBackgroundUsersSupported");
+                    return (Boolean) method.invoke(sUserManager);
+                } catch (Exception ex) {
+                    Log.d(LOG_TAG,
+                            "Failed to call isVisibleBackgroundUsersSupported", ex);
+                    return false;
+                }
+            }
         }
 
         return false;
     }
 
-    /** See {@link UserManager#isVisibleBackgroundUsersOnDefaultDisplaySupported()}. */
+    /** See {@link UserManager#isVisibleBackgroundFullUsersOnDefaultDisplaySupported()}. */
     @SuppressWarnings("NewApi")
-    public boolean isVisibleBackgroundUsersOnDefaultDisplaySupported() {
+    public boolean isVisibleBackgroundFullUsersOnDefaultDisplaySupported() {
         if (Versions.meetsMinimumSdkVersionRequirement(UPSIDE_DOWN_CAKE)) {
-            return getVisibleBackgroundUsersOnDefaultDisplaySupported(sUserManager);
+            try {
+                return getVisibleBackgroundFullUsersOnDefaultDisplaySupported(sUserManager);
+            } catch (NoSuchMethodError | Exception e) {
+                Log.d(LOG_TAG, "Failed to call "
+                        + "isVisibleBackgroundFullUsersOnDefaultDisplaySupported", e);
+                // For backwards compatibility, try older naming.
+                try {
+                    java.lang.reflect.Method method = UserManager.class.getMethod(
+                            "isVisibleBackgroundUsersOnDefaultDisplaySupported");
+                    return (Boolean) method.invoke(sUserManager);
+                } catch (Exception ex) {
+                    Log.d(LOG_TAG, "Failed to call "
+                            + "isVisibleBackgroundUsersOnDefaultDisplaySupported", ex);
+                    return false;
+                }
+            }
         }
 
         return false;

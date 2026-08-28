@@ -389,8 +389,9 @@ public class ConnectionServiceTest extends BaseTelecomTestWithMockServices {
             int telemetryId = connection.getTelemetryId();
             assertTrue("Telemetry ID should be in range 0-2047: " + telemetryId,
                     telemetryId >= 0 && telemetryId < 2048);
-            assertFalse(connection.getExtras() != null
-                    && connection.getExtras().containsKey("android.telecom.extra.TELEMETRY_ID"));
+            assertNotNull(connection.getExtras());
+            assertEquals(telemetryId,
+                    connection.getExtras().getInt("android.telecom.extra.TELEMETRY_ID"));
         } finally {
             InstrumentationRegistry.getInstrumentation().getUiAutomation()
                     .dropShellPermissionIdentity();

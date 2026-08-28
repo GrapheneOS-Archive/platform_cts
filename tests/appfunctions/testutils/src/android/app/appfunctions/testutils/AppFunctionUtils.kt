@@ -16,6 +16,7 @@
 package android.app.appfunctions.testutils
 
 import android.Manifest.permission.EXECUTE_APP_FUNCTIONS
+import android.app.AppInteractionSession
 import android.app.appfunctions.AppFunctionException
 import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.AppFunctionManager.EnabledState
@@ -117,15 +118,13 @@ object AppFunctionUtils {
 
     /** Executes an app function and waits for the response. */
     suspend fun AppFunctionManager.executeAppFunction(
-        request: ExecuteAppFunctionRequest
+        request: ExecuteAppFunctionRequest,
+        appInteractionSession: AppInteractionSession? = null,
     ): Result<ExecuteAppFunctionResponse> {
         return suspendCancellableCoroutine { continuation ->
             val cancellationSignal = CancellationSignal()
             continuation.invokeOnCancellation { cancellationSignal.cancel() }
-            executeAppFunction(
-                request,
-                Runnable::run,
-                cancellationSignal,
+            val outcomeReceiver =
                 object : OutcomeReceiver<ExecuteAppFunctionResponse, AppFunctionException> {
                     override fun onResult(result: ExecuteAppFunctionResponse) {
                         continuation.resume(Result.success(result))
@@ -134,8 +133,23 @@ object AppFunctionUtils {
                     override fun onError(e: AppFunctionException) {
                         continuation.resume(Result.failure(e))
                     }
-                },
-            )
+                }
+            if (appInteractionSession != null) {
+                executeAppFunction(
+                    appInteractionSession,
+                    request,
+                    Runnable::run,
+                    cancellationSignal,
+                    outcomeReceiver,
+                )
+            } else {
+                executeAppFunction(
+                    request,
+                    Runnable::run,
+                    cancellationSignal,
+                    outcomeReceiver,
+                )
+            }
         }
     }
 
@@ -479,6 +493,32 @@ object AppFunctionUtils {
             return null
         }
         return schemaType.substring(indexBeforePackageName + 1)
+    }
+
+    /** Checks whether SafetyEvaluator service is configured on this device. */
+    fun isSafetyEvaluatorEnabled(context: Context): Boolean {
+        val resId = context.resources.getIdentifier(
+            "config_defaultSafetyEvaluatorService", "string", "android"
+        )
+        return resId != 0 && !context.resources.getString(resId).isNullOrEmpty()
+    }
+
+    /** Sets a temporary safety evaluator service for the given user. */
+    fun setTemporarySafetyEvaluatorService(
+        userId: Int,
+        componentName: String,
+        durationMs: Int = 120000,
+    ) {
+        SystemUtil.runShellCommand(
+            "cmd safety_evaluator_manager set temporary-service $userId $componentName $durationMs"
+        )
+    }
+
+    /** Resets the temporary safety evaluator service for the given user. */
+    fun resetTemporarySafetyEvaluatorService(userId: Int) {
+        SystemUtil.runShellCommand(
+            "cmd safety_evaluator_manager reset temporary-service $userId"
+        )
     }
 
     private const val PROPERTY_PACKAGE_NAME = "packageName"

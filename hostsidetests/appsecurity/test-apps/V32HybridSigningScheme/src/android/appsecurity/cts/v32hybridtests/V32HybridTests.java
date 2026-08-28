@@ -19,6 +19,7 @@ package android.appsecurity.cts.v32hybridtests;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.os.Build;
 import android.test.AndroidTestCase;
 
 import java.security.MessageDigest;
@@ -494,6 +495,63 @@ public class V32HybridTests extends AndroidTestCase {
         assertFalse(
                 pm.checkPermission(PERMISSION_NAME, COMPANION_PACKAGE)
                         == PackageManager.PERMISSION_GRANTED);
+    }
+
+    public void testV32_v32TargetingDevPlatform() throws Exception {
+        // This test is intended to verify the hybrid block targeting a development release. SDK
+        // version 37 did not properly handle the development release targeting, so the APK used for
+        // this test targets the SDK version 38 development release. This method verifies that the
+        // installed package from the hybrid signed APK has the expected signing identity based on
+        // the SDK version of the device.
+        PackageManager packageManager = getContext().getPackageManager();
+        PackageInfo packageInfo =
+                packageManager.getPackageInfo(
+                        TEST_PACKAGE, PackageManager.GET_SIGNING_CERTIFICATES);
+
+        // The platform uses the "REL" codename to determine if this is a release platform.
+        if (Build.VERSION.SDK_INT > 38
+                || (Build.VERSION.SDK_INT == 38 && !"REL".equals(Build.VERSION.CODENAME))) {
+            assertTrue(
+                    packageManager.hasSigningCertificate(
+                            TEST_PACKAGE,
+                            hexToBytes(ML_DSA_65_CERT_SHA256_DIGEST),
+                            PackageManager.CERT_INPUT_SHA256));
+            assertTrue(
+                    packageManager.hasSigningCertificate(
+                            TEST_PACKAGE,
+                            hexToBytes(RSA_2048_2_SHA256_DIGEST),
+                            PackageManager.CERT_INPUT_SHA256));
+            assertTrue(
+                    packageManager.hasSigningCertificate(
+                            TEST_PACKAGE,
+                            hexToBytes(RSA_2048_SHA256_DIGEST),
+                            PackageManager.CERT_INPUT_SHA256));
+            assertExpectedSignaturesDigests(
+                    packageInfo.signingInfo.getApkContentsSigners(), ML_DSA_65_CERT_SHA256_DIGEST);
+            assertExpectedSignaturesDigests(
+                    packageInfo.signingInfo.getSigningCertificateHistory(),
+                    RSA_2048_SHA256_DIGEST,
+                    RSA_2048_2_SHA256_DIGEST,
+                    ML_DSA_65_CERT_SHA256_DIGEST);
+        } else {
+            assertFalse(
+                    packageManager.hasSigningCertificate(
+                            TEST_PACKAGE,
+                            hexToBytes(ML_DSA_65_CERT_SHA256_DIGEST),
+                            PackageManager.CERT_INPUT_SHA256));
+            assertFalse(
+                    packageManager.hasSigningCertificate(
+                            TEST_PACKAGE,
+                            hexToBytes(RSA_2048_2_SHA256_DIGEST),
+                            PackageManager.CERT_INPUT_SHA256));
+            assertTrue(
+                    packageManager.hasSigningCertificate(
+                            TEST_PACKAGE,
+                            hexToBytes(RSA_2048_SHA256_DIGEST),
+                            PackageManager.CERT_INPUT_SHA256));
+            assertExpectedSignaturesDigests(
+                    packageInfo.signingInfo.getApkContentsSigners(), RSA_2048_SHA256_DIGEST);
+        }
     }
 
     /**

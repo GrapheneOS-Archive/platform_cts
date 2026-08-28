@@ -110,7 +110,7 @@ public class PiaStagesLatencyTrackerStatsTest extends BaseHostJUnit4Test {
                 Truth.assertThat(atom.getInstallStagesList())
                         .containsExactly(
                                 InstallStage.STAGE_STAGING,
-                                InstallStage.STAGE_USER_ACTION_REQUIRED,
+                                InstallStage.STAGE_INSTALL_CONFIRMATION_SCREEN,
                                 InstallStage.STAGE_INSTALLING,
                                 InstallStage.STAGE_SUCCESS);
                 Truth.assertThat(atom.getInstallStagesLatencyMsList().size())
@@ -171,7 +171,7 @@ public class PiaStagesLatencyTrackerStatsTest extends BaseHostJUnit4Test {
                 Truth.assertThat(atom.getInstallStagesList())
                         .containsExactly(
                                 InstallStage.STAGE_STAGING,
-                                InstallStage.STAGE_USER_ACTION_REQUIRED);
+                                InstallStage.STAGE_INSTALL_CONFIRMATION_SCREEN);
 
                 foundTargetAtom = true;
                 break;

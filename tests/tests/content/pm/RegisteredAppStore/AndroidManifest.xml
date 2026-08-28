@@ -25,7 +25,7 @@
         <provider
             android:name="android.content.pm.cts.TestFileProvider"
             android:authorities="android.content.pm.cts.registeredappstore.testfileprovider"
-            android:exported="false"
+            android:exported="true"
             android:grantUriPermissions="true" />
     </application>
 

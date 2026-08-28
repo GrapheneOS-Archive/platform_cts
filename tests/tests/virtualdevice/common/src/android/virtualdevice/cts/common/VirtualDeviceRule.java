@@ -64,6 +64,7 @@ import androidx.test.filters.SdkSuppress;
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.PollingCheck;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.rules.ExternalResource;
 import org.junit.rules.RuleChain;
@@ -276,7 +277,7 @@ public class VirtualDeviceRule implements TestRule {
 
     private boolean isAutomotiveMultiUserMultiDisplay() {
         return FeatureUtil.hasSystemFeature((PackageManager.FEATURE_AUTOMOTIVE))
-                && mUserManager.isVisibleBackgroundUsersSupported();
+                && new UserHelper(mContext).isVisibleBackgroundUserSupported();
     }
 
     private void assignTestUserToCarExtraDisplay(final int displayId) {

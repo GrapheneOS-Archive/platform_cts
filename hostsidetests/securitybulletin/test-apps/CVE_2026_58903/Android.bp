@@ -1,5 +1,4 @@
-//
-// Copyright (C) 2019 The Android Open Source Project
+// Copyright (C) 2026 The Android Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -12,32 +11,28 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-//
 
 package {
-    default_team: "trendy_team_input_method_framework",
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
 android_test_helper_app {
-    name: "CtsStubIme",
+    name: "CVE_2026_58903",
     defaults: ["cts_support_defaults"],
-    sdk_version: "test_current",
     srcs: ["src/**/*.java"],
-    // tag this module as a cts test artifact
     test_suites: [
-        "general-tests",
-        "mts",
-        "mts-documentsui",
         "sts",
     ],
-    certificate: ":cts-testkey1",
-    optimize: {
-        enabled: false,
-    },
-    dex_preopt: {
-        enabled: false,
-    },
-    min_sdk_version: "29",
-    target_sdk_version: "29",
+    static_libs: [
+        "androidx.test.core",
+        "androidx.test.rules",
+        "androidx.test.runner",
+        "androidx.test.uiautomator_uiautomator",
+        "compatibility-device-util-axt",
+        "truth",
+    ],
+    libs: [
+        "android.car",
+    ],
+    sdk_version: "current",
 }

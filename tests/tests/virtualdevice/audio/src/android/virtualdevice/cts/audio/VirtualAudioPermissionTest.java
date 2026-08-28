@@ -66,6 +66,7 @@ import android.permission.PermissionManager;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.util.Log;
 import android.view.Display;
 import android.virtualdevice.cts.common.AudioInjector;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
@@ -101,6 +102,7 @@ import java.util.concurrent.TimeoutException;
 @RunWith(JUnitParamsRunner.class)
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
 public class VirtualAudioPermissionTest {
+    private static final String TAG = VirtualAudioPermissionTest.class.getSimpleName();
     private static final long ACTIVITY_RESULT_RECEIVER_TIMEOUT_MILLIS =
             TimeUnit.SECONDS.toMillis(5);
     private static final long AUDIO_DEVICES_INITIALIZED_TIMEOUT_MILLIS =
@@ -132,13 +134,16 @@ public class VirtualAudioPermissionTest {
     private String mPersistentDeviceId;
     private AudioPolicy mAudioPolicy;
     private AudioInjector mAudioInjector;
-    private boolean mIsRecording;
+    private AudioTrack mAudioTrackSource;
+    private Thread mAudioTrackThread;
+    private volatile boolean mIsRecording;
 
     @Before
     public void setUp() throws Exception {
         MockitoAnnotations.initMocks(this);
 
         assumeNotNull(mAudioManager);
+        assumeNotNull(mPermissionManager);
         assumeTrue(
                 mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
 
@@ -151,13 +156,48 @@ public class VirtualAudioPermissionTest {
     @After
     public void tearDown() throws Exception {
         mIsRecording = false;
+        if (mAudioTrackSource != null) {
+            try {
+                mAudioTrackSource.stop();
+            } catch (IllegalStateException e) {
+                Log.w(TAG, "Failed to stop AudioTrackSource", e);
+            }
+        }
+        if (mAudioTrackThread != null) {
+            try {
+                mAudioTrackThread.join(2000);
+            } catch (InterruptedException e) {
+                Log.w(TAG, "Interrupted while waiting for AudioTrack thread", e);
+                Thread.currentThread().interrupt();
+            }
+            mAudioTrackThread = null;
+        }
+        if (mAudioTrackSource != null) {
+            try {
+                mAudioTrackSource.release();
+            } catch (IllegalStateException e) {
+                Log.w(TAG, "Failed to release AudioTrackSource", e);
+            }
+            mAudioTrackSource = null;
+        }
         if (mAudioPolicy != null) {
             if (mAudioManager != null) {
                 mAudioManager.unregisterAudioPolicy(mAudioPolicy);
             }
+            mAudioPolicy = null;
         }
         if (mAudioInjector != null) {
             mAudioInjector.close();
+            mAudioInjector = null;
+        }
+        if (mAudioManager != null && mPermissionManager != null) {
+            mPermissionManager.revokeRuntimePermission(
+                    STREAMED_APP_PACKAGE, RECORD_AUDIO, PERSISTENT_DEVICE_ID_DEFAULT, null);
+            if (mPersistentDeviceId != null) {
+                mPermissionManager.revokeRuntimePermission(
+                        STREAMED_APP_PACKAGE, RECORD_AUDIO, mPersistentDeviceId, null);
+            }
+            mAudioManager.permissionUpdateBarrier();
         }
     }
 
@@ -418,21 +458,38 @@ public class VirtualAudioPermissionTest {
         mAudioPolicy = new AudioPolicy.Builder(deviceContext).addMix(audioMix).build();
         int res = audioManager.registerAudioPolicy(mAudioPolicy);
         assertThat(res).isEqualTo(AudioManager.SUCCESS);
-        AudioTrack audioTrackSource = mAudioPolicy.createAudioTrackSource(audioMix);
+        mAudioTrackSource = mAudioPolicy.createAudioTrackSource(audioMix);
 
-        Thread audioTrackThread = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                byte[] buffer = new byte[AudioInjector.BUFFER_SIZE_IN_BYTES];
-                audioTrackSource.play();
-                mIsRecording = true;
-                while (mIsRecording) {
-                    audioTrackSource.write(buffer, 0, AudioInjector.BUFFER_SIZE_IN_BYTES);
-                }
-            }
-        });
+        mIsRecording = true;
+        mAudioTrackThread =
+                new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                AudioTrack track = mAudioTrackSource;
+                                if (track == null) {
+                                    return;
+                                }
+                                byte[] buffer = new byte[AudioInjector.BUFFER_SIZE_IN_BYTES];
+                                try {
+                                    track.play();
+                                    while (mIsRecording) {
+                                        int written =
+                                                track.write(
+                                                        buffer,
+                                                        0,
+                                                        AudioInjector.BUFFER_SIZE_IN_BYTES);
+                                        if (written < 0) {
+                                            break;
+                                        }
+                                    }
+                                } catch (IllegalStateException e) {
+                                    Log.w(TAG, "AudioTrack error during playback", e);
+                                }
+                            }
+                        });
 
-        audioTrackThread.start();
+        mAudioTrackThread.start();
     }
 
     private void grantPermission(int deviceId) {

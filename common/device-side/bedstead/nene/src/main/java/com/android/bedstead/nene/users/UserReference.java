@@ -288,7 +288,7 @@ public final class UserReference implements AutoCloseable {
      */
     @CanIgnoreReturnValue
     public UserReference startVisibleOnDisplay(int displayId) {
-        if (!TestApis.users().isVisibleBackgroundUsersSupported()) {
+        if (!TestApis.users().isVisibleBackgroundFullUsersSupported()) {
             throw new UnsupportedOperationException("Cannot start user " + mId + " on display "
                     + displayId + " as device doesn't support that");
         }

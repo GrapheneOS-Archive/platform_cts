@@ -41,7 +41,6 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
 
 import org.junit.After;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -120,7 +119,6 @@ public class TextClassificationHintFlowTest extends ContextHintFlowTestBase {
                 "android.view.textclassifier.TextClassifier#classifyText"
             })
     @Test
-    @Ignore("b/545254895")
     public void testTextClassificationInsight_suggestionRendered() throws Exception {
         final TextClassificationContext classificationContext =
                 new TextClassificationContext.Builder(

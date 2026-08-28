@@ -130,7 +130,7 @@ JCA_VIDEO_STABILIZATION_MODES_RES_ID = {
     STABILIZATION_DESC_OPTICAL: 'btn_dialog_video_stabilization_option_optical_tag',
 }
 JCA_CAPTURE_MODE_STANDARD_TEXT = 'Standard'
-JCA_CAPTURE_MODE_IMAGE_ONLY_TEXT = 'Image only'
+JCA_CAPTURE_MODE_IMAGE_ONLY_TEXT = 'Image Only'
 JCA_VIDEO_QUALITY_AUTO = 'Auto'
 JCA_VIDEO_QUALITY_SD = 'SD'
 JCA_VIDEO_QUALITY_HD = 'HD'
@@ -950,7 +950,16 @@ def launch_and_take_capture(dut, pkg_name, camera_facing, log_path,
   try:
     logging.debug('Launching app: %s', pkg_name)
     launch_cmd = f'monkey -p {pkg_name} 1'
-    its_device_utils.run_adb_shell_command(device_id, launch_cmd)
+    output = its_device_utils.run_adb_shell_command(device_id, launch_cmd)
+    if 'No activities found to run' in output.stdout.decode('utf-8', errors='ignore'):
+      logging.warning(
+          'Failed to launch via monkey for %s (no launcher activity). '
+          'Falling back to STILL_IMAGE_CAMERA intent.', pkg_name
+      )
+      launch_cmd = (
+          f'am start -a android.media.action.STILL_IMAGE_CAMERA -p {pkg_name}'
+      )
+      its_device_utils.run_adb_shell_command(device_id, launch_cmd)
 
     logging.debug('disable auto rotate')
     its_device_utils.run_adb_shell_command(
@@ -1068,7 +1077,6 @@ def _ensure_jca_can_take_photo(dut, log_path):
     dut: An Android controller device object.
     log_path: str; log path to save screenshots.
   """
-  entered_sub_menu = False
   success = False
   dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()  # Open QS
 
@@ -1079,14 +1087,13 @@ def _ensure_jca_can_take_photo(dut, log_path):
         JCA_CAPTURE_MODE_STANDARD_TEXT,
         JCA_CAPTURE_MODE_IMAGE_ONLY_TEXT,
     )
-    if any(capture_mode_quick_setting_button.has(text=mode) for mode in supports_photo_capture_texts):
+    if any(dut.ui(text=mode).wait.exists(UI_OBJECT_WAIT_TIME_SECONDS) for mode in supports_photo_capture_texts):
       logging.debug('Photo capture supported in current capture mode.')
       success = True
 
     elif capture_mode_quick_setting_button.enabled:
       logging.debug('Attempting to switch to capture mode that supports photo capture...')
       dut.ui(res=QUICK_SET_CAPTURE_MODE_RESOURCE_ID).click()
-      entered_sub_menu = True
       # List of capture modes that support photo capture, in order of precedence
       supports_photo_capture_resource_ids = (
           QUICK_SET_FOCUSED_CAPTURE_MODE_STANDARD_RESOURCE_ID,
@@ -1106,8 +1113,7 @@ def _ensure_jca_can_take_photo(dut, log_path):
     dut.take_screenshot(log_path, prefix='no_supported_photo_capture_mode')
     raise AssertionError('Camera does not support a photo capture mode')
 
-  if entered_sub_menu:
-    dut.ui.press.back()
+  dut.ui.press.back()
 
 
 def launch_jca_and_capture(dut, log_path, camera_facing, zoom_ratio=None,

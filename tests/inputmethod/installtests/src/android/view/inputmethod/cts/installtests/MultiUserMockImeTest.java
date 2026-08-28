@@ -1229,7 +1229,7 @@ public final class MultiUserMockImeTest {
     static boolean isConcurrentMultiUserMode() {
         final Context context = InstrumentationRegistry.getInstrumentation().getContext();
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
-                && TestApis.users().isVisibleBackgroundUsersSupported()
+                && TestApis.users().isVisibleBackgroundFullUsersSupported()
                 && context.getResources().getBoolean(android.R.bool.config_perDisplayFocusEnabled);
     }
 

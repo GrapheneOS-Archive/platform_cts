@@ -19,12 +19,14 @@ package android.service.personalcontext.cts.embedded;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.intThat;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.Manifest;
@@ -39,6 +41,7 @@ import android.app.personalcontext.understander.FeedbackRequest;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
+import android.os.OutcomeReceiver;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.RemoteException;
@@ -46,13 +49,14 @@ import android.personalcontext.cts.testapp.UnderstanderTestServiceClient.EventLi
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.PersonalContextManager;
+import android.service.personalcontext.embedded.ClientUpdateException;
 import android.service.personalcontext.embedded.InsightSurfaceClient;
+import android.service.personalcontext.embedded.InsightSurfaceClientUpdate;
 import android.service.personalcontext.embedded.InsightSurfaceSession;
 import android.service.personalcontext.embedded.InsightSurfaceSessionException;
 import android.service.personalcontext.embedded.InsightVisualizerSession;
 import android.service.personalcontext.embedded.VisualizerViewAction;
 import android.service.personalcontext.hint.ChatMessageData;
-import android.service.personalcontext.hint.ContextHint;
 import android.service.personalcontext.hint.MessagesHint;
 import android.service.personalcontext.insight.ContextInsight;
 import android.service.personalcontext.insight.DisplayInsight;
@@ -94,6 +98,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
     private static final String TAG = "EmbeddedVisualizerWorkflowTest";
     private static final String TEST_VISUALIZER_TEXT = "CTS Visualizer Content";
+    private static final String DEFAULT_HINT_MESSAGE_TEXT = "cts_embedded_hint";
     private static final long TIMEOUT_MS = 5000;
 
     private static final int MEASURE_SPEC_WIDTH_PX_1 = 150;
@@ -279,30 +284,7 @@ public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
                         .setExtras(clientExtras)
                         .addReceiver(mockReceiver)
                         .build()) {
-            final String messageText = "cts_embedded_hint";
-            final ContextHint testHint =
-                    new MessagesHint.Builder(mContext.getPackageName())
-                            .setChatMessages(
-                                    List.of(
-                                            new ChatMessageData.Builder()
-                                                    .setText(messageText)
-                                                    .setAuthor("user")
-                                                    .setReferenceTime(Instant.now())
-                                                    .setOutgoingMessage(true)
-                                                    .build()))
-                            .build();
-
-            // Register client and publish hints
-            client.register(mContext.getMainExecutor(), mClientCallback);
-            client.publishHints(Set.of(testHint));
-
-            // Verify onSessionCreated callback & SurfacePackage is received
-            final ArgumentCaptor<InsightSurfaceSession> sessionCaptor =
-                    ArgumentCaptor.forClass(InsightSurfaceSession.class);
-            verify(mClientCallback, timeout(TIMEOUT_MS)).onSessionCreated(sessionCaptor.capture());
-
-            final InsightSurfaceSession surfaceSession = sessionCaptor.getValue();
-            assertThat(surfaceSession).isNotNull();
+            final InsightSurfaceSession surfaceSession = registerAndAwaitSession(client);
             assertThat(surfaceSession.getSurfacePackage()).isNotNull();
             assertThat(surfaceSession.getClient()).isEqualTo(client);
 
@@ -326,7 +308,7 @@ public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
                     (android.app.personalcontext.hint.MessagesHint) receivedHint;
             assertThat(receivedMessagesHint.getChatMessages()).hasSize(1);
             assertThat(receivedMessagesHint.getChatMessages().get(0).getText())
-                    .isEqualTo(messageText);
+                    .isEqualTo(DEFAULT_HINT_MESSAGE_TEXT);
 
             // Verify visualizer receives onVisualizerCreateRemoteViews with matching extras
             // values from client
@@ -340,9 +322,108 @@ public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
             assertThat(extrasCaptor.getValue().getString(clientExtraKey))
                     .isEqualTo(clientExtraValue);
 
-            // TODO(b/543472350): Test InsightSurfaceSession.update() when update functionality
-            //  is implemented.
+            // Test InsightSurfaceSession.update()
+            final OutcomeReceiver<InsightSurfaceClientUpdate, ClientUpdateException>
+                    mockOutcomeReceiver = mock(OutcomeReceiver.class);
+            final int expectedColor = Color.GREEN;
+            final InsightSurfaceClientUpdate update =
+                    new InsightSurfaceClientUpdate.Builder()
+                            .setMeasureSpecWidth(
+                                    View.MeasureSpec.makeMeasureSpec(
+                                            MEASURE_SPEC_WIDTH_PX_2, View.MeasureSpec.EXACTLY))
+                            .setMeasureSpecHeight(
+                                    View.MeasureSpec.makeMeasureSpec(
+                                            MEASURE_SPEC_HEIGHT_PX_2, View.MeasureSpec.EXACTLY))
+                            .setBackgroundColor(Color.valueOf(expectedColor))
+                            .build();
+
+            surfaceSession.update(update, mockOutcomeReceiver);
+
+            verify(mockOutcomeReceiver, timeout(TIMEOUT_MS)).onResult(eq(update));
+            verify(mEventListener, timeout(TIMEOUT_MS))
+                    .onVisualizerCreateRemoteViews(
+                            eq(MEASURE_SPEC_WIDTH_PX_2),
+                            eq(MEASURE_SPEC_HEIGHT_PX_2),
+                            eq(expectedColor),
+                            any());
         }
+        // Verify close is received by visualizer
+        verify(mEventListener, timeout(TIMEOUT_MS))
+                .onVisualizerClose(eq(InsightVisualizerSession.CLOSE_REASON_CLIENT_DISCONNECTED));
+    }
+
+    @ApiTest(
+            apis = {
+                "android.service.personalcontext.embedded.InsightSurfaceClient.Builder"
+                        + "#setMeasureSpecs",
+                "android.service.personalcontext.embedded.InsightSurfaceClient.Builder"
+                        + "#setBackgroundColor",
+                "android.service.personalcontext.embedded.InsightSurfaceClient.Builder"
+                        + "#setNestedScrollAxes",
+                "android.service.personalcontext.embedded.InsightSurfaceClient#register",
+                "android.service.personalcontext.embedded.InsightSurfaceClient#publishHints",
+                "android.service.personalcontext.embedded.InsightSurfaceClient#close",
+                "android.service.personalcontext.embedded.InsightSurfaceSession#update",
+                "android.service.personalcontext.embedded.InsightSurfaceClientUpdate.Builder"
+                        + "#setBackgroundColor",
+                "android.service.personalcontext.embedded.InsightSurfaceClientUpdate.Builder"
+                        + "#setNestedScrollAxes",
+                "android.service.personalcontext.embedded.InsightSurfaceClientUpdate.Builder#build",
+            })
+    @Test
+    public void testVisualization_inPlaceClientUpdate() throws Exception {
+        final int widthSpec =
+                View.MeasureSpec.makeMeasureSpec(MEASURE_SPEC_WIDTH_PX_1, View.MeasureSpec.EXACTLY);
+        final int heightSpec =
+                View.MeasureSpec.makeMeasureSpec(
+                        MEASURE_SPEC_HEIGHT_PX_1, View.MeasureSpec.EXACTLY);
+        @ColorInt final int initialBgColor = Color.BLUE;
+        @ColorInt final int updatedBgColor = Color.RED;
+
+        final RemoteViews visualizerRemoteViews =
+                new RemoteViews(mContext.getPackageName(), android.R.layout.simple_list_item_1);
+        visualizerRemoteViews.setTextViewText(android.R.id.text1, TEST_VISUALIZER_TEXT);
+        visualizerRemoteViews.setTextColor(android.R.id.text1, Color.BLACK);
+        mTestServiceClient.setVisualizerRemoteViews(visualizerRemoteViews);
+        mTestServiceClient.registerEventListener(mEventListener);
+
+        try (InsightSurfaceClient client =
+                new InsightSurfaceClient.Builder(mContext)
+                        .setMeasureSpecs(widthSpec, heightSpec)
+                        .setBackgroundColor(Color.valueOf(initialBgColor))
+                        .setNestedScrollAxes(View.SCROLL_AXIS_NONE)
+                        .build()) {
+            final InsightSurfaceSession surfaceSession = registerAndAwaitSession(client);
+            assertThat(surfaceSession).isNotNull();
+            assertThat(surfaceSession.getSurfacePackage()).isNotNull();
+
+            // Verify visualizer receives initial onVisualizerCreateRemoteViews
+            verify(mEventListener, timeout(TIMEOUT_MS))
+                    .onVisualizerCreateRemoteViews(
+                            eq(MEASURE_SPEC_WIDTH_PX_1),
+                            eq(MEASURE_SPEC_HEIGHT_PX_1),
+                            eq(initialBgColor),
+                            any());
+
+            // Perform in-place update (background color and nested scroll axes only)
+            final OutcomeReceiver<InsightSurfaceClientUpdate, ClientUpdateException>
+                    mockOutcomeReceiver = mock(OutcomeReceiver.class);
+            final InsightSurfaceClientUpdate update =
+                    new InsightSurfaceClientUpdate.Builder()
+                            .setBackgroundColor(Color.valueOf(updatedBgColor))
+                            .setNestedScrollAxes(View.SCROLL_AXIS_VERTICAL)
+                            .build();
+
+            surfaceSession.update(update, mockOutcomeReceiver);
+
+            // Verify onResult is received immediately
+            verify(mockOutcomeReceiver, timeout(TIMEOUT_MS)).onResult(eq(update));
+
+            // Verify visualizer did NOT receive a second createRemoteViews call
+            verify(mEventListener, times(1))
+                    .onVisualizerCreateRemoteViews(anyInt(), anyInt(), anyInt(), any());
+        }
+
         // Verify close is received by visualizer
         verify(mEventListener, timeout(TIMEOUT_MS))
                 .onVisualizerClose(eq(InsightVisualizerSession.CLOSE_REASON_CLIENT_DISCONNECTED));
@@ -516,20 +597,68 @@ public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
         }
     }
 
+    @ApiTest(
+            apis = {
+                "android.service.personalcontext.embedded.InsightSurfaceClient#register",
+                "android.service.personalcontext.embedded.InsightSurfaceClient#publishHints",
+                "android.service.personalcontext.embedded.InsightSurfaceClient.ClientCallback"
+                        + "#onSessionCreated",
+                "android.service.personalcontext.embedded.InsightSurfaceClient.ClientCallback"
+                        + "#onSessionDestroyed",
+                "android.service.personalcontext.embedded.InsightVisualizerSession"
+                        + "#createRemoteViewsForHints",
+                "android.service.personalcontext.embedded.InsightVisualizerSession#close",
+            })
+    @Test
+    public void testVisualization_nullRemoteViewsEndsSession() throws Exception {
+        // Set visualizer to return null from createRemoteViewsForHints
+        mTestServiceClient.setVisualizerRemoteViews(null);
+        mTestServiceClient.registerEventListener(mEventListener);
+
+        try (InsightSurfaceClient client =
+                new InsightSurfaceClient.Builder(mContext)
+                        .setMeasureSpecs(
+                                View.MeasureSpec.makeMeasureSpec(
+                                        MEASURE_SPEC_WIDTH_PX_1, View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(
+                                        MEASURE_SPEC_HEIGHT_PX_1, View.MeasureSpec.EXACTLY))
+                        .setBackgroundColor(Color.valueOf(Color.BLUE))
+                        .build()) {
+            final InsightSurfaceSession surfaceSession = registerAndAwaitSession(client);
+
+            // Verify visualizer received onVisualizerCreateRemoteViews
+            verify(mEventListener, timeout(TIMEOUT_MS))
+                    .onVisualizerCreateRemoteViews(
+                            eq(MEASURE_SPEC_WIDTH_PX_1),
+                            eq(MEASURE_SPEC_HEIGHT_PX_1),
+                            eq(Color.BLUE),
+                            any(Bundle.class));
+
+            // Verify visualizer received close callback with CLOSE_REASON_VISUALIZER_DECISION
+            verify(mEventListener, timeout(TIMEOUT_MS))
+                    .onVisualizerClose(
+                            eq(InsightVisualizerSession.CLOSE_REASON_VISUALIZER_DECISION));
+
+            // Verify client callback received onSessionDestroyed because returning null ends the
+            // session
+            verify(mClientCallback, timeout(TIMEOUT_MS)).onSessionDestroyed(eq(surfaceSession));
+        }
+    }
+
     private InsightSurfaceSession registerAndAwaitSession(InsightSurfaceClient client) {
-        final ContextHint defaultHint =
-                new MessagesHint.Builder(mContext.getPackageName())
-                        .setChatMessages(
-                                List.of(
-                                        new ChatMessageData.Builder()
-                                                .setText("cts_embedded_hint")
-                                                .setAuthor("user")
-                                                .setReferenceTime(Instant.now())
-                                                .setOutgoingMessage(true)
-                                                .build()))
-                        .build();
         client.register(mContext.getMainExecutor(), mClientCallback);
-        client.publishHints(Set.of(defaultHint));
+        client.publishHints(
+                Set.of(
+                        new MessagesHint.Builder(mContext.getPackageName())
+                                .setChatMessages(
+                                        List.of(
+                                                new ChatMessageData.Builder()
+                                                        .setText(DEFAULT_HINT_MESSAGE_TEXT)
+                                                        .setAuthor("user")
+                                                        .setReferenceTime(Instant.now())
+                                                        .setOutgoingMessage(true)
+                                                        .build()))
+                                .build()));
 
         final ArgumentCaptor<InsightSurfaceSession> sessionCaptor =
                 ArgumentCaptor.forClass(InsightSurfaceSession.class);

@@ -38,6 +38,7 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.cts.R;
 import android.graphics.cts.Utils;
+import android.graphics.cts.utils.DecoderUtils;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -56,6 +57,8 @@ import com.google.testing.junit.testparameterinjector.TestParameter;
 import com.google.testing.junit.testparameterinjector.TestParameterInjector;
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -80,6 +83,20 @@ public class AnimatedImageDrawableTest {
     private static final int NUM_FRAMES = 4;
     private static final int FRAME_DURATION = 250; // in milliseconds
     private static final int DURATION = NUM_FRAMES * FRAME_DURATION;
+
+    @TestParameter boolean mSandbox;
+
+    @Before
+    public void enableSandboxing() {
+        if (mSandbox) {
+            DecoderUtils.forceSandboxing();
+        }
+    }
+
+    @After
+    public void disableSandboxing() {
+        DecoderUtils.disableSandboxing();
+    }
 
     @Rule(order = 1)
     public ActivityTestRule<AnimatedImageActivity> mActivityRule =

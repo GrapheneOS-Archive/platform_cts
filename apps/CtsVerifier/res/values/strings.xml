@@ -554,22 +554,9 @@
     <string name="bluetooth_test_info">
         The Bluetooth Control tests check whether or not the device
         can disable and enable Bluetooth properly.
-        \n\nThe Bluetooth tests require two devices, and Bluetooth data is exchanged between them.
-        \nThere are two types of connections: Insecure and Secure. There are two types of roles: Server and Client. You must pass all connection and role combinations.
-        \nThis is a list of the tests:
-        \nThis Device x Other Device
-        \n\n\"Bluetooth LE Insecure Client Test\" x \"Bluetooth LE Insecure Server Test\"
-        \n\n\"Bluetooth LE Insecure Server Test\" x \"Bluetooth LE Insecure Client Test\"
-        \n\n\"Bluetooth LE Secure Client Test\" x \"Bluetooth LE Secure Server Test\"
-        \n\n\"Bluetooth LE Secure Server Test\" x \"Bluetooth LE Secure Client Test\"
-        \n\n\"Bluetooth LE CoC Insecure Server Test\" x \"Bluetooth LE CoC Insecure Client Test\"
-        \n\n\"Bluetooth LE CoC Insecure Client Test\" x \"Bluetooth LE CoC Insecure Server Test\"
-        \n\n\"Bluetooth LE CoC Secure Server Test\" x \"Bluetooth LE CoC Secure Client Test\"
-        \n\n\"Bluetooth LE CoC Secure Client Test\" x \"Bluetooth LE CoC Secure Server Test\"
-        \n\nThe Device Communication tests require two
-        devices to pair and exchange messages. The two devices must be:
-        \n\n1. a candidate device implementation running the software build to be tested
-        \n\n2. a separate device implementation already known to be compatible
+        \n\nThe "Bluetooth LE Advertiser Test" and "Bluetooth LE Scanner Test"
+        should be run together using two devices: one acting as the advertiser
+        and the other as the scanner.
     </string>
 
     <string name="bt_control">Bluetooth Control</string>
@@ -7505,7 +7492,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="pinned_layer_pip_missing_title">Picture-in-Picture Permission Required</string>
     <string name="pinned_layer_pip_missing_desc">Picture-in-Picture permission is required. Please go to the system app settings for CtsVerifier and find the Picture-in-Picture setting to enable it. Press \'Acknowledge\' when done to re-run the check.</string>
     <string name="pinned_layer_close_affordance_title">Close Action Verification</string>
-    <string name="pinned_layer_close_affordance_desc">1. Tap <b>\'Launch Pinned Window\'</b>.\n2. Tap <b>\'Enter Pinned Mode\'</b>.\n3. If the request is rejected, try switching the window to a different windowing mode (e.g., Split screen, Desktop, Fullscreen, etc.) and repeat step 2.\n   <i>(Tip: On many devices, you can switch modes by opening the Recents screen and tapping the app icon above the window.)</i>\n4. If it fails to enter pinned mode in all available windowing modes, mark the test as \'Pass\' (feature unsupported).\n5. If it successfully enters pinned mode, confirm the following:\n   - The window floats on top of other windows.\n   - The window has a gear (settings) button.\n   - The window has an \'X\' button to close the window.\n6. Use the system-provided close button to dismiss the window.\n7. If successfully closed, return here and tap \'Acknowledge\'. If no close option exists, tap \'Fail\'.</string>
+    <string name="pinned_layer_close_affordance_desc">1. Tap <b>\'Launch Pinned Window\'</b>.\n2. Tap <b>\'Enter Pinned Mode\'</b>.\n3. If the request is rejected, try switching the window to a different windowing mode (e.g., Split screen, Desktop, Fullscreen, etc.) and repeat step 2.\n   <i>(Tip #1: On many devices, you can switch modes by opening the Recents screen and tapping the app icon above the window. Tip #2: Use other apps such as Photos, Files, YouTube, etc. when testing split-screen an other windowing modes.)</i>\n4. If it fails to enter pinned mode in all available windowing modes, mark the test as \'Pass\' (feature unsupported).\n5. If it successfully enters pinned mode, confirm the following:\n   - The window floats on top of other windows.\n   - The window has a gear (settings) button.\n   - The window has an \'X\' button to close the window.\n6. Use the system-provided close button to dismiss the window.\n7. If successfully closed, return here and tap \'Acknowledge\'. If no close option exists, tap \'Fail\'.</string>
     <string name="pinned_layer_disable_affordance_title">Disable Action Verification</string>
     <string name="pinned_layer_disable_affordance_desc">1. Tap <b>\'Launch Pinned Window\'</b> (or reuse the existing window if it is already open).\n2. Tap <b>\'Enter Pinned Mode\'</b>.\n3. If the request is rejected, try switching the window to a different windowing mode (e.g., Split screen, Desktop, Fullscreen, etc.) and repeat step 2.\n   <i>(Tip: On many devices, you can switch modes by opening the Recents screen and tapping the app icon above the window.)</i>\n4. If it fails to enter pinned mode in all available windowing modes, mark the test as \'Pass\' (feature unsupported).\n5. If it successfully enters pinned mode, confirm the following:\n   - The window floats on top of other windows.\n   - The window has a gear (settings) button.\n   - The window has an \'X\' button to close the window.\n6. Use a settings button or action in the system UI that leads to Picture-in-Picture settings.\n7. Disable the feature and verify the window is dismissed. If successful, tap \'Pass\'. Otherwise, tap \'Fail\'.</string>
     <string name="pinned_layer_launch_sample_button">Launch Pinned Test Window</string>

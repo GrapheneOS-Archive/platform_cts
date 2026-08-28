@@ -60,6 +60,127 @@ class RuntimeShaderTests : ActivityTestBase() {
         RuntimeShader(Nulls.type<String>())
     }
 
+    @Test(expected = NullPointerException::class)
+    @RequiresFlagsEnabled(Flags.FLAG_RUNTIME_SHADER_COPY_CONSTRUCTOR)
+    fun createWithNullShaderCopy() {
+        RuntimeShader(Nulls.type<RuntimeShader>())
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RUNTIME_SHADER_COPY_CONSTRUCTOR)
+    fun testCopyConstructorCopiesUniforms() {
+        val orig = RuntimeShader(simpleColorShader)
+        orig.setColorUniform("inputColor", Color.RED)
+        orig.setIntUniform("useNonColor", 0)
+
+        // Copy should inherit orig's uniforms
+        val copy = RuntimeShader(orig)
+
+        val rect = Rect(10, 10, 80, 80)
+
+        // Verify copy renders with the inherited uniforms (RED)
+        createTest().addCanvasClient(
+            CanvasClient
+                { canvas: Canvas, width: Int, height: Int ->
+                    val paint = Paint()
+                    paint.shader = copy
+                    canvas.drawRect(rect, paint)
+                },
+            true
+        ).runWithVerifier(RectVerifier(Color.WHITE, Color.RED, rect))
+
+        // Mutating copy should not affect orig
+        copy.setColorUniform("inputColor", Color.BLUE)
+
+        createTest().addCanvasClient(
+            CanvasClient
+                { canvas: Canvas, width: Int, height: Int ->
+                    val paint = Paint()
+                    paint.shader = orig
+                    canvas.drawRect(rect, paint)
+                },
+            true
+        ).runWithVerifier(RectVerifier(Color.WHITE, Color.RED, rect))
+
+        createTest().addCanvasClient(
+            CanvasClient
+                { canvas: Canvas, width: Int, height: Int ->
+                    val paint = Paint()
+                    paint.shader = copy
+                    canvas.drawRect(rect, paint)
+                },
+            true
+        ).runWithVerifier(RectVerifier(Color.WHITE, Color.BLUE, rect))
+
+        // Mutating orig should not affect copy
+        orig.setColorUniform("inputColor", Color.GREEN)
+
+        createTest().addCanvasClient(
+            CanvasClient
+                { canvas: Canvas, width: Int, height: Int ->
+                    val paint = Paint()
+                    paint.shader = orig
+                    canvas.drawRect(rect, paint)
+                },
+            true
+        ).runWithVerifier(RectVerifier(Color.WHITE, Color.GREEN, rect))
+
+        createTest().addCanvasClient(
+            CanvasClient
+                { canvas: Canvas, width: Int, height: Int ->
+                    val paint = Paint()
+                    paint.shader = copy
+                    canvas.drawRect(rect, paint)
+                },
+            true
+        ).runWithVerifier(RectVerifier(Color.WHITE, Color.BLUE, rect))
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RUNTIME_SHADER_COPY_CONSTRUCTOR)
+    fun testCopyConstructorCopiesChildShader() {
+        val orig = RuntimeShader(samplingShader)
+        orig.setInputShader("inputShader", RuntimeShader(simpleRedShader))
+
+        val copy = RuntimeShader(orig)
+
+        val rect = Rect(10, 10, 80, 80)
+
+        createTest().addCanvasClient(
+            CanvasClient
+                { canvas: Canvas, width: Int, height: Int ->
+                    val paint = Paint()
+                    paint.shader = copy
+                    canvas.drawRect(rect, paint)
+                },
+            true
+        ).runWithVerifier(RectVerifier(Color.WHITE, Color.RED, rect))
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RUNTIME_SHADER_COPY_CONSTRUCTOR)
+    fun testCopyConstructorCopiesLocalMatrix() {
+        val orig = RuntimeShader(simpleColorShader)
+        val matrix = Matrix()
+        matrix.setScale(2.0f, 3.0f)
+        orig.setLocalMatrix(matrix)
+
+        val copy = RuntimeShader(orig)
+
+        val retrievedMatrix = Matrix()
+        Assert.assertTrue(copy.getLocalMatrix(retrievedMatrix))
+        Assert.assertEquals(matrix, retrievedMatrix)
+
+        // Mutating matrix on copy should not affect orig
+        val newMatrix = Matrix()
+        newMatrix.setScale(4.0f, 5.0f)
+        copy.setLocalMatrix(newMatrix)
+
+        val origMatrix = Matrix()
+        Assert.assertTrue(orig.getLocalMatrix(origMatrix))
+        Assert.assertEquals(matrix, origMatrix)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun createWithEmptyInput() {
         RuntimeShader("")

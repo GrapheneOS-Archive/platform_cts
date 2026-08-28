@@ -47,6 +47,7 @@ import androidx.test.uiautomator.UiDevice;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
 import com.android.compatibility.common.util.TestUtils;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -431,9 +432,8 @@ public class UsageReportingTest {
 
     private boolean isAutomotiveWithVisibleBackgroundUser() {
         PackageManager packageManager = mContext.getPackageManager();
-        UserManager userManager = mContext.getSystemService(UserManager.class);
         return packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
-                && userManager.isVisibleBackgroundUsersSupported();
+                && new UserHelper(mContext).isVisibleBackgroundUserSupported();
     }
 
 }

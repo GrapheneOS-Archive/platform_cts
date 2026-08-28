@@ -418,25 +418,25 @@ class MultiUserAnnotationExecutorTest {
     @Test
     @RequireVisibleBackgroundUsersSupported(reason = "Test")
     fun requireVisibleBackgroundUsersAnnotation_supported() {
-        assertThat(users().isVisibleBackgroundUsersSupported).isTrue()
+        assertThat(users().isVisibleBackgroundFullUsersSupported).isTrue()
     }
 
     @Test
     @RequireVisibleBackgroundUsersNotSupported(reason = "Test")
     fun requireNotVisibleBackgroundUsersAnnotation_notSupported() {
-        assertThat(users().isVisibleBackgroundUsersSupported).isFalse()
+        assertThat(users().isVisibleBackgroundFullUsersSupported).isFalse()
     }
 
     @Test
     @RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported(reason = "Test")
     fun requireVisibleBackgroundUsersOnDefaultDisplayAnnotation_supported() {
-        assertThat(users().isVisibleBackgroundUsersOnDefaultDisplaySupported).isTrue()
+        assertThat(users().isVisibleBackgroundFullUsersOnDefaultDisplaySupported).isTrue()
     }
 
     @Test
     @RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported(reason = "Test")
     fun requireNotVisibleBackgroundUsersOnDefaultDisplayAnnotation_notSupported() {
-        assertThat(users().isVisibleBackgroundUsersOnDefaultDisplaySupported).isFalse()
+        assertThat(users().isVisibleBackgroundFullUsersOnDefaultDisplaySupported).isFalse()
     }
 
     @Test

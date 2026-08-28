@@ -719,11 +719,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             waitForAccessRestrictionReason(subId,
                     SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_ENTITLEMENT);
             waitForSatelliteDisabledForCarrier(SLOT_ID_0);
-            // Verify that the PLMN list come from carrier config.
-            String satellitePlmn = sMockModemManager.getSimInfo(SLOT_ID_0, SIM_INFO_TYPE_MCC_MNC);
+            // Verify that telephony does not fall back to carrier config when satellite entitlement is supported.
             List<String> expectedTelephonyCarrierPlmnList = new ArrayList<>();
             List<String> expectedConfiguredCarrierPlmnList = new ArrayList<>();
-            expectedTelephonyCarrierPlmnList.add(satellitePlmn);
             waitForCarrierPlmnListConfigured(SLOT_ID_0, expectedConfiguredCarrierPlmnList);
             waitForCarrierPlmnListAvailableInTelephony(subId, expectedTelephonyCarrierPlmnList);
 
@@ -734,8 +732,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             expectedConfiguredCarrierPlmnList.clear();
             expectedConfiguredCarrierPlmnList.add("00101");
             expectedConfiguredCarrierPlmnList.add("10101");
-            expectedTelephonyCarrierPlmnList.add("00101");
-            expectedTelephonyCarrierPlmnList.add("10101");
             enableEmergencyAndDisasterServicesSupport(SLOT_ID_0,
                     ImmutableMap.of("00101", ImmutableList.of(
                             NetworkRegistrationInfo.SERVICE_TYPE_EMERGENCY_SMS)),

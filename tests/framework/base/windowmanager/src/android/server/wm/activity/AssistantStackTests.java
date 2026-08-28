@@ -63,7 +63,6 @@ import android.server.wm.settings.SettingsSession;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 
 /** Build/Install/Run: atest CtsWindowManagerDeviceActivity:AssistantStackTests */
@@ -130,8 +129,7 @@ public class AssistantStackTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @Ignore("b/77272253#comment10")
-    public void testAssistantStackLaunchNewTaskWithDockedStack() throws Exception {
+    public void testAssistantStackLaunchNewTaskWithMultiWindow() throws Exception {
         assumeTrue(assistantRunsOnPrimaryDisplay());
         assumeTrue(supportsSplitScreenMultiWindow());
 
@@ -140,7 +138,7 @@ public class AssistantStackTests extends ActivityManagerTestBase {
                 getLaunchActivityBuilder().setTargetActivity(DOCKED_ACTIVITY),
                 getLaunchActivityBuilder().setTargetActivity(TEST_ACTIVITY));
 
-        //assertAssistantStackCanLaunchAndReturnFromNewTask(WINDOWING_MODE_SPLIT_SCREEN_SECONDARY);
+        assertAssistantStackCanLaunchAndReturnFromNewTask();
     }
 
     private void assertAssistantStackCanLaunchAndReturnFromNewTask()

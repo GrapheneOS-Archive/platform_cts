@@ -16,6 +16,8 @@
 
 package android.service.personalcontext.cts;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import android.content.Context;
 import android.service.personalcontext.PersonalContextManager;
 
@@ -28,7 +30,11 @@ import org.junit.rules.TestRule;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 public final class EnablePersonalContextTestRule implements TestRule {
+    private static final long TIMEOUT_MS = 5000;
     private final Context mContext;
 
     public EnablePersonalContextTestRule() {
@@ -49,10 +55,25 @@ public final class EnablePersonalContextTestRule implements TestRule {
                     final PersonalContextManager personalContextManager =
                             mContext.getSystemService(PersonalContextManager.class);
                     final boolean wasEnabled = personalContextManager.isEnabled();
+                    final CountDownLatch enabledLatch = new CountDownLatch(1);
+                    final Runnable enabledListener =
+                            () -> {
+                                if (personalContextManager.isEnabled()) {
+                                    enabledLatch.countDown();
+                                }
+                            };
+                    personalContextManager.registerOnPersonalContextEnabledChangedListener(
+                            mContext.getMainExecutor(), enabledListener);
                     try {
                         personalContextManager.setEnabled(true);
+                        if (!personalContextManager.isEnabled()) {
+                            assertThat(enabledLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                                    .isTrue();
+                        }
                         base.evaluate();
                     } finally {
+                        personalContextManager.unregisterOnPersonalContextEnabledChangedListener(
+                                enabledListener);
                         personalContextManager.setEnabled(wasEnabled);
                     }
                 }

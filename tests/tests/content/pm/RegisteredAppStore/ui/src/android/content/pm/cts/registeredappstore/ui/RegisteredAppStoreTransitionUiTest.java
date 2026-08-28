@@ -27,7 +27,9 @@ import static com.google.common.truth.Truth.assertThat;
 import android.app.role.OnRoleHoldersChangedListener;
 import android.app.role.RoleManager;
 import android.content.ComponentName;
+import android.os.Bundle;
 import android.os.allowlist.AllowlistManager;
+import android.os.allowlist.AllowlistRequest;
 import android.permission.flags.Flags;
 import android.platform.test.annotations.Presubmit;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -42,6 +44,7 @@ import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -242,6 +245,74 @@ public class RegisteredAppStoreTransitionUiTest extends ActivityManagerTestBase 
         assertThat(mWmState.isWindowSurfaceShown(LOST_DIALOG_WINDOW)).isFalse();
     }
 
+    @Test
+    public void testTransitionGainedDialog_suppressedWhenRegionNotSupported() throws Exception {
+        // 1. Install package first (unallowlisted)
+        installPackage();
+
+        // 2. Allowlist the package and wait for role status to update
+        executeAndWaitForRoleHolderStatus(
+                () -> allowlistPackage(ALLOWLIST_DEV_NAME, ALLOWLIST_STORE_URL), true);
+
+        // 3. Set region support to false
+        setRegionSupported(false);
+
+        // 4. Launch activity and assert NO warning dialog is displayed
+        launchActivity(TEST_ACTIVITY);
+        mWmState.assertActivityDisplayed(TEST_ACTIVITY);
+        assertThat(mWmState.isWindowSurfaceShown(GAINED_DIALOG_WINDOW)).isFalse();
+
+        // 5. Restore region support to true
+        setRegionSupported(true);
+
+        // 6. Force stop and relaunch, assert GAINED warning dialog is now displayed
+        forceStopPackage();
+        launchActivityAndAssertWindowDisplayed(GAINED_DIALOG_WINDOW);
+
+        // 7. Dismiss the dialog and verify state cleared on subsequent launch
+        pressBackButton();
+        mWmState.waitForWindowSurfaceShown(GAINED_DIALOG_WINDOW, false);
+        forceStopPackage();
+        launchActivity(TEST_ACTIVITY);
+        mWmState.assertActivityDisplayed(TEST_ACTIVITY);
+        assertThat(mWmState.isWindowSurfaceShown(GAINED_DIALOG_WINDOW)).isFalse();
+    }
+
+    @Test
+    public void testTransitionLostDialog_suppressedWhenRegionNotSupported() throws Exception {
+        // 1. Allowlist the package first (before installation)
+        allowlistPackage(ALLOWLIST_DEV_NAME, ALLOWLIST_STORE_URL);
+
+        // 2. Install package and wait for role status to update
+        executeAndWaitForRoleHolderStatus(this::installPackage, true);
+
+        // 3. Disallowlist the package and wait for role status to update
+        executeAndWaitForRoleHolderStatus(this::removeTestPackageFromAllowlist, false);
+
+        // 4. Set region support to false
+        setRegionSupported(false);
+
+        // 5. Launch activity and assert NO warning dialog is displayed
+        launchActivity(TEST_ACTIVITY);
+        mWmState.assertActivityDisplayed(TEST_ACTIVITY);
+        assertThat(mWmState.isWindowSurfaceShown(LOST_DIALOG_WINDOW)).isFalse();
+
+        // 6. Restore region support to true
+        setRegionSupported(true);
+
+        // 7. Force stop and relaunch, assert LOST warning dialog is now displayed
+        forceStopPackage();
+        launchActivityAndAssertWindowDisplayed(LOST_DIALOG_WINDOW);
+
+        // 8. Dismiss the dialog and verify state cleared on subsequent launch
+        pressBackButton();
+        mWmState.waitForWindowSurfaceShown(LOST_DIALOG_WINDOW, false);
+        forceStopPackage();
+        launchActivity(TEST_ACTIVITY);
+        mWmState.assertActivityDisplayed(TEST_ACTIVITY);
+        assertThat(mWmState.isWindowSurfaceShown(LOST_DIALOG_WINDOW)).isFalse();
+    }
+
     private void allowlistPackage(String devName, String devUrl) {
         String devNameKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME;
         String devUrlKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL;
@@ -296,7 +367,7 @@ public class RegisteredAppStoreTransitionUiTest extends ActivityManagerTestBase 
         executeShellCommand("pm uninstall " + TEST_PACKAGE_NAME);
     }
 
-    private static void ensurePlaceholderAllowlistEntry() {
+    private void ensurePlaceholderAllowlistEntry() {
         String devNameKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME;
         String devUrlKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL;
         executeShellCommand(
@@ -309,6 +380,51 @@ public class RegisteredAppStoreTransitionUiTest extends ActivityManagerTestBase 
                         + ":string:PlaceholderDev\\;"
                         + devUrlKey
                         + ":string:https://placeholder.example.com");
+        setRegionSupported(true);
+    }
+
+    private void setRegionSupported(boolean supported) {
+        final String regionKey = AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED;
+        executeShellCommand(
+                "cmd allowlist add-metadata "
+                        + AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE
+                        + " "
+                        + regionKey
+                        + ":boolean:"
+                        + supported);
+
+        AllowlistManager allowlistManager = mContext.getSystemService(AllowlistManager.class);
+        AllowlistRequest request =
+                new AllowlistRequest(AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE, Bundle.EMPTY);
+
+        Condition.waitFor(
+                "Wait for AllowlistManager region supported metadata to be " + supported,
+                () -> {
+                    CompletableFuture<Boolean> future = new CompletableFuture<>();
+                    runWithShellPermissionIdentity(
+                            () -> {
+                                allowlistManager.queryAllowlist(
+                                        request,
+                                        mContext.getMainExecutor(),
+                                        response -> {
+                                            if (response != null && response.getData() != null) {
+                                                boolean isSupported =
+                                                        response.getData()
+                                                                .getBoolean(regionKey, false);
+                                                future.complete(isSupported == supported);
+                                            } else {
+                                                future.complete(false);
+                                            }
+                                        });
+                            },
+                            android.Manifest.permission.QUERY_ALLOWLIST);
+                    try {
+                        return future.get(1, TimeUnit.SECONDS);
+                    } catch (Exception e) {
+                        return false;
+                    }
+                });
+
         executeShellCommand("pm wait-for-handler --timeout 2000");
     }
 

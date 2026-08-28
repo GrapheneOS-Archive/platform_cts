@@ -18,19 +18,18 @@ package android.service.personalcontext.cts;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
-
 import android.app.personalcontext.PersonalContextManager;
+import android.app.role.OnRoleHoldersChangedListener;
 import android.app.role.RoleManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.os.UserHandle;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.roles.RoleContext;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.SettingsStateChangerRule;
 
 import org.junit.rules.RuleChain;
@@ -43,6 +42,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Aggregate test rule that sets up an Understander component for testing:
@@ -139,9 +140,17 @@ public final class EnableUnderstanderRule implements TestRule {
                                         new Statement() {
                                             @Override
                                             public void evaluate() throws Throwable {
-                                                final Runnable mockListener = mock(Runnable.class);
+                                                final CountDownLatch enabledLatch =
+                                                        new CountDownLatch(1);
+                                                final Runnable enabledListener =
+                                                        () -> {
+                                                            if (pcm.getEnabledUnderstanders()
+                                                                    .contains(mComponentName)) {
+                                                                enabledLatch.countDown();
+                                                            }
+                                                        };
                                                 pcm.registerUnderstanderCallback(
-                                                        context.getMainExecutor(), mockListener);
+                                                        context.getMainExecutor(), enabledListener);
 
                                                 try {
                                                     UnderstanderTestUtils.setUnderstanderEnabled(
@@ -150,12 +159,15 @@ public final class EnableUnderstanderRule implements TestRule {
                                                             mType,
                                                             true);
 
-                                                    verify(
-                                                                    mockListener,
-                                                                    timeout(CALLBACK_TIMEOUT_MS))
-                                                            .run();
-                                                    assertThat(pcm.getEnabledUnderstanders())
-                                                            .contains(mComponentName);
+                                                    if (!pcm.getEnabledUnderstanders()
+                                                            .contains(mComponentName)) {
+                                                        assertThat(
+                                                                        enabledLatch.await(
+                                                                                CALLBACK_TIMEOUT_MS,
+                                                                                TimeUnit
+                                                                                        .MILLISECONDS))
+                                                                .isTrue();
+                                                    }
 
                                                     try {
                                                         innerBase.evaluate();
@@ -169,18 +181,13 @@ public final class EnableUnderstanderRule implements TestRule {
                                                     }
                                                 } finally {
                                                     pcm.unregisterUnderstanderCallback(
-                                                            mockListener);
+                                                            enabledListener);
                                                 }
                                             }
                                         };
 
                                 if (mType == PersonalContextManager.UNDERSTANDER_TYPE_AGENT) {
-                                    try (RoleContext unusedRole =
-                                            TestApis.packages()
-                                                    .find(mPackageName)
-                                                    .setAsRoleHolder(RoleManager.ROLE_ASSISTANT)) {
-                                        innerExecution.evaluate();
-                                    }
+                                    setupAgentRoleAndEvaluate(context, innerExecution);
                                 } else {
                                     innerExecution.evaluate();
                                 }
@@ -188,5 +195,43 @@ public final class EnableUnderstanderRule implements TestRule {
                         };
 
         return outerRules.apply(understanderSetupRule.apply(base, description), description);
+    }
+
+    private void setupAgentRoleAndEvaluate(Context context, Statement innerExecution)
+            throws Throwable {
+        final RoleManager roleManager = context.getSystemService(RoleManager.class);
+        final UserHandle user = context.getUser();
+        final CountDownLatch roleChangedLatch = new CountDownLatch(1);
+        final OnRoleHoldersChangedListener roleListener =
+                (roleName, userHandle) -> {
+                    if (RoleManager.ROLE_ASSISTANT.equals(roleName) && userHandle.equals(user)) {
+                        roleChangedLatch.countDown();
+                    }
+                };
+
+        try (PermissionContext ignored =
+                TestApis.permissions()
+                        .withPermission(
+                                android.Manifest.permission.OBSERVE_ROLE_HOLDERS,
+                                android.Manifest.permission.MANAGE_ROLE_HOLDERS,
+                                android.Manifest.permission.INTERACT_ACROSS_USERS_FULL,
+                                android.Manifest.permission.BYPASS_ROLE_QUALIFICATION)) {
+            roleManager.addOnRoleHoldersChangedListenerAsUser(
+                    context.getMainExecutor(), roleListener, user);
+            try (RoleContext unusedRole =
+                    TestApis.packages()
+                            .find(mPackageName)
+                            .setAsRoleHolder(RoleManager.ROLE_ASSISTANT)) {
+                if (!roleManager
+                        .getRoleHoldersAsUser(RoleManager.ROLE_ASSISTANT, user)
+                        .contains(mPackageName)) {
+                    assertThat(roleChangedLatch.await(CALLBACK_TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                            .isTrue();
+                }
+                innerExecution.evaluate();
+            } finally {
+                roleManager.removeOnRoleHoldersChangedListenerAsUser(roleListener, user);
+            }
+        }
     }
 }

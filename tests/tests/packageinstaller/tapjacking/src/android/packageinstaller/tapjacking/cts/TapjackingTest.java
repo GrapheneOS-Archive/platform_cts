@@ -56,6 +56,7 @@ import androidx.test.uiautomator.Until;
 
 import com.android.compatibility.common.util.AppOpsUtils;
 import com.android.compatibility.common.util.TestUtils;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -106,12 +107,7 @@ public class TapjackingTest {
         mWindowManager = mContext.getSystemService(WindowManager.class);
         DisplayManager displayManager = mContext.getSystemService(DisplayManager.class);
 
-        int displayId = Display.DEFAULT_DISPLAY;
-        UserManager userManager = mContext.getSystemService(UserManager.class);
-        if (userManager.isVisibleBackgroundUsersSupported()) {
-            // This fetches the display assigned to the current background user (e.g. passenger)
-            displayId = userManager.getMainDisplayIdAssignedToUser();
-        }
+        int displayId = new UserHelper(mContext).getMainDisplayId();
         Display targetDisplay = displayManager.getDisplay(displayId);
 
         if (targetDisplay != null) {
