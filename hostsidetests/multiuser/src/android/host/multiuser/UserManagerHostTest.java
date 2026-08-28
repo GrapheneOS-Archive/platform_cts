@@ -22,10 +22,10 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.platform.test.annotations.LargeTest;
-import android.platform.test.flag.junit.host.DeviceFlags;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.tradefed.device.DeviceNotAvailableException;
+import com.android.tradefed.device.UserInfo;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.junit4.DeviceTestRunOptions;
 import com.android.tradefed.util.RunUtil;
@@ -66,42 +66,52 @@ public final class UserManagerHostTest extends BaseMultiUserTest {
     public void getPreviousForegroundUser_interactiveHsum_correctAfterReboot() throws Exception {
         assumeInteractiveHsum();
         assumeSecondaryUsersCanBeAdded(2);
-        assertSwitchToUser(USER_SYSTEM);
+        try {
+            // Without this, restoreHsumStateIfNeeded() will switch to full user after reboot.
+            getDevice().setExpectedCurrentUserType(null);
+            assertSwitchToUser(USER_SYSTEM);
 
-        int userId1 = getDevice().createUser("test_user_1");
-        assertSwitchToUser(userId1);
-        assertPreviousUserIs(USER_SYSTEM);
+            int userId1 = getDevice().createUser("test_user_1");
+            assertSwitchToUser(userId1);
+            assertPreviousUserIs(USER_SYSTEM);
 
-        int userId2 = getDevice().createUser("test_user_2");
-        assertSwitchToUser(userId2);
-        assertPreviousUserIs(userId1);
-
-        // Wait to allow user xml to be written.
-        RunUtil.getDefault().sleep(5000);
-
-        reboot();
-
-        // The foreground user right after reboot differs depending on HSUM boot strategy.
-        // TODO(b/411696141): Directly check HSUM boot strategy instead of the current hard-coded
-        // check on automotive.
-        if (isAutomotive()) {
-            assertCurrentUser("after reboot", userId2);
+            int userId2 = getDevice().createUser("test_user_2");
+            assertSwitchToUser(userId2);
             assertPreviousUserIs(userId1);
-        } else {
-            assertCurrentUser("after reboot", USER_SYSTEM);
+
+            // Wait to allow user xml to be written.
+            RunUtil.getDefault().sleep(5000);
+
+            reboot();
+
+            // The foreground user right after reboot differs depending on HSUM boot strategy.
+            // TODO(b/411696141): Directly check HSUM boot strategy instead of the current
+            // hard-coded check on automotive.
+            if (isAutomotive()) {
+                assertCurrentUser("after reboot", userId2);
+                assertPreviousUserIs(userId1);
+            } else {
+                assertCurrentUser("after reboot", USER_SYSTEM);
+                assertPreviousUserIs(userId2);
+
+                // Although previous user is 2, current user is system, so let's explicitly
+                // switch to 2 first.
+                assertSwitchToUser(userId2);
+                assertPreviousUserIs(USER_SYSTEM);
+            }
+
+            assertSwitchToUser(userId1);
             assertPreviousUserIs(userId2);
 
-            // Although previous user is 2, current user is system, so let's explicitly switch to 2
-            // first.
             assertSwitchToUser(userId2);
-            assertPreviousUserIs(USER_SYSTEM);
+            assertPreviousUserIs(userId1);
+        } finally {
+            // Rather than getting the previous user type, just set expected user type to full.
+            // TradeFed by default would use SwitchUserTargetPreparer which sets
+            // expectedCurrentUserType to full, and this test suite doesn't explicitly set it
+            // differently.
+            getDevice().setExpectedCurrentUserType(UserInfo.UserType.FULL);
         }
-
-        assertSwitchToUser(userId1);
-        assertPreviousUserIs(userId2);
-
-        assertSwitchToUser(userId2);
-        assertPreviousUserIs(userId1);
     }
 
     private boolean isAutomotive() throws DeviceNotAvailableException {
