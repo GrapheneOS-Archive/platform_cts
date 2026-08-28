@@ -54,9 +54,13 @@ import com.android.extensions.safetyevaluator.events.ExecuteAppFunctionRequestSa
 import com.android.extensions.safetyevaluator.events.ExecuteAppFunctionResponseSafetyEvent
 import com.google.common.truth.Truth.assertThat
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -502,6 +506,122 @@ class AppFunctionSafetyEvaluationCtsTest {
         }
     }
 
+    @Test
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
+    )
+    fun executeAppFunction_cancelledDuringRequestEvaluation_evaluatorReceivesCancellation() =
+        doBlocking {
+            runWithInteractionAllowlisted(
+                agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+                appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            ) {
+                appInteractionManager.setAppInteractionFlags(
+                    ACCESS_FLAG_USER_GRANTED,
+                    CtsApp.PACKAGE_NAME,
+                    HelperApp.PACKAGE_NAME,
+                )
+
+                val evaluatorReached = CompletableDeferred<Unit>()
+                val evaluatorCancelled = CompletableDeferred<Unit>()
+
+                TestSafetyEvaluatorService.withExpectations {
+                    enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
+                    enqueue<ExecuteAppFunctionRequestSafetyEvent> { _, signal, _ ->
+                        evaluatorReached.complete(Unit)
+                        signal?.setOnCancelListener { evaluatorCancelled.complete(Unit) }
+                    }
+
+                    val request = createAddAsyncRequest()
+
+                    createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
+                        val job = launch(Dispatchers.Default) {
+                            manager.executeAppFunction(request, session)
+                        }
+
+                        // 1. Wait until the request has reached the evaluator
+                        withTimeout(5000) {
+                            evaluatorReached.await()
+                        }
+
+                        // 2. Cancel in-flight execution
+                        job.cancel()
+
+                        // 3. Immediately assert that the evaluator's CancellationSignal was notified
+                        withTimeout(5000) {
+                            evaluatorCancelled.await()
+                        }
+                    }
+                }
+            }
+        }
+
+    @Test
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
+    )
+    fun executeAppFunction_cancelledDuringResponseEvaluation_evaluatorReceivesCancellation() =
+        doBlocking {
+            runWithInteractionAllowlisted(
+                agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+                appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            ) {
+                appInteractionManager.setAppInteractionFlags(
+                    ACCESS_FLAG_USER_GRANTED,
+                    CtsApp.PACKAGE_NAME,
+                    HelperApp.PACKAGE_NAME,
+                )
+
+                val evaluatorReached = CompletableDeferred<Unit>()
+                val evaluatorCancelled = CompletableDeferred<Unit>()
+
+                TestSafetyEvaluatorService.withExpectations {
+                    enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
+                    enqueueAllowedEvent<ExecuteAppFunctionRequestSafetyEvent>()
+                    enqueue<ExecuteAppFunctionResponseSafetyEvent> { _, signal, _ ->
+                        evaluatorReached.complete(Unit)
+                        signal?.setOnCancelListener { evaluatorCancelled.complete(Unit) }
+                    }
+
+                    val request = createAddAsyncRequest()
+
+                    createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
+                        val job = launch(Dispatchers.Default) {
+                            manager.executeAppFunction(request, session)
+                        }
+
+                        // 1. Wait until response evaluation has reached the evaluator
+                        withTimeout(5000) {
+                            evaluatorReached.await()
+                        }
+
+                        // 2. Cancel in-flight execution during response evaluation
+                        job.cancel()
+
+                        // 3. Immediately assert that the evaluator's CancellationSignal was notified
+                        withTimeout(5000) {
+                            evaluatorCancelled.await()
+                        }
+                    }
+                }
+            }
+        }
+
+    private fun createAddAsyncRequest(a: Long = 10L, b: Long = 20L): ExecuteAppFunctionRequest {
+        val parameters =
+            GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
+                .setPropertyLong("a", a)
+                .setPropertyLong("b", b)
+                .build()
+        return ExecuteAppFunctionRequest.Builder(
+            HelperApp.PACKAGE_NAME,
+            HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+        )
+            .setParameters(parameters)
+            .build()
+    }
 
     private fun AppInteractionManager.setAppInteractionFlags(
         flags: Int,
