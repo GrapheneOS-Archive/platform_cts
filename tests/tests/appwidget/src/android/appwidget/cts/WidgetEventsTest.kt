@@ -16,8 +16,11 @@
 
 package android.appwidget.cts
 
+import android.Manifest
 import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_IMMUTABLE
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
 import android.appwidget.AppWidgetEvent
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
@@ -252,14 +255,15 @@ class WidgetEventsTest : AppWidgetTestCase() {
     @Test
     fun periodicJobIsScheduled() = runBlocking<Unit> {
         // check for initial state with events jobs disabled
-        waitForJobSchedulerState("no events job") { dump ->
-            !isReportWidgetEventsJobRegistered(dump)
+        context.waitForJobSchedulerState("no events job") { jobInfo ->
+            jobInfo == null
         }
 
         // Set the reports interval, and check that a job is scheduled.
         setWidgetEventsReportInterval(15.minutes.inWholeMilliseconds)
-        waitForJobSchedulerState("events job present") { dump ->
-            isReportWidgetEventsJobRegistered(dump, "+15m0s0ms")
+        context.waitForJobSchedulerState("events job present") { jobInfo ->
+            jobInfo?.isPeriodic == true &&
+                jobInfo.intervalMillis == 15.minutes.inWholeMilliseconds
         }
 
         val hostView = bindWidgetWithRemoteViews(
@@ -269,9 +273,8 @@ class WidgetEventsTest : AppWidgetTestCase() {
         // Force-run the periodic job after the event is reported to app widget service.
         fun onStop() {
             SystemUtil.runShellCommandOrThrow(
-                "cmd jobscheduler run -n " +
-                    "com.android.server.appwidget.AppWidgetServiceImpl.ReportWidgetEventsJob " +
-                    "android 1"
+                "cmd jobscheduler run -n $REPORT_WIDGET_EVENTS_JOB_NAMESPACE " +
+                    "android $REPORT_WIDGET_EVENTS_JOB_ID"
             )
         }
         // onImpression will wait for the event to be present in UsageStatsService, or fail.
@@ -444,16 +447,30 @@ private fun widgetEventsForId(
         }
     }
 
-private suspend fun waitForJobSchedulerState(
+private const val REPORT_WIDGET_EVENTS_JOB_NAMESPACE =
+    "com.android.server.appwidget.AppWidgetServiceImpl.ReportWidgetEventsJob"
+private const val REPORT_WIDGET_EVENTS_JOB_ID = 1
+
+private suspend fun Context.waitForJobSchedulerState(
     debugTag: String,
     timeout: Duration = 10.seconds,
-    predicate: (String) -> Boolean,
+    predicate: (JobInfo?) -> Boolean,
 ) {
+    val jobScheduler = getSystemService(JobScheduler::class.java)!!
     val result = withTimeoutOrNull(timeout) {
         do {
-            // Restrict the dump to core package to avoid irrelevant lines.
-            val dump = SystemUtil.runShellCommand("dumpsys jobscheduler android")
-            if (predicate(dump)) break
+            val jobInfo = SystemUtil.runWithShellPermissionIdentity<JobInfo?>(
+                {
+                    jobScheduler.getPendingJobForPackage(
+                        userId,
+                        /* packageName= */ "android",
+                        REPORT_WIDGET_EVENTS_JOB_NAMESPACE,
+                        REPORT_WIDGET_EVENTS_JOB_ID,
+                    )
+                },
+                Manifest.permission.DUMP,
+            )
+            if (predicate(jobInfo)) break
             delay(250.milliseconds)
         } while (true)
         return@withTimeoutOrNull Unit
@@ -461,36 +478,6 @@ private suspend fun waitForJobSchedulerState(
     assertWithMessage(
         "Timed out while waiting for job scheduler to have expected state: $debugTag"
     ).that(result).isNotNull()
-}
-
-private fun isReportWidgetEventsJobRegistered(
-    dump: String,
-    expectedPeriodicInterval: String? = null,
-): Boolean {
-    val registeredJobsLines =
-        dump.lineSequence()
-            .dropWhile { !it.trim().startsWith("Registered ") || !it.endsWith(" jobs:") }
-            .drop(1)
-            .takeWhile { it.startsWith(" ") || it.isEmpty() }
-
-    var isTargetJob = false
-    for (line in registeredJobsLines) {
-        val trimmed = line.trimStart()
-        if (trimmed.startsWith("JOB ")) {
-            if (isTargetJob && expectedPeriodicInterval == null) {
-                return true
-            }
-            isTargetJob =
-                trimmed.contains("android/com.android.server.appwidget.ReportWidgetEventsJob")
-        } else if (
-            isTargetJob &&
-                expectedPeriodicInterval != null &&
-                trimmed.startsWith("PERIODIC: interval=$expectedPeriodicInterval")
-        ) {
-            return true
-        }
-    }
-    return isTargetJob && expectedPeriodicInterval == null
 }
 
 /** Waits for the View to have a child with the expected ID */
