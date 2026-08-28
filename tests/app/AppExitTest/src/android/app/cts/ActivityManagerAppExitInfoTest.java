@@ -1685,11 +1685,6 @@ public final class ActivityManagerAppExitInfoTest {
 
     @Test
     public void testRemoveRootTaskExitReason_DelayedKill() throws Exception {
-        assumeTrue(
-                "Test cannot run without Picture in Picture support",
-                mContext.getPackageManager()
-                        .hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE));
-
         long now = System.currentTimeMillis();
 
         // 1. Start service to get PID and keep process alive
@@ -1700,18 +1695,18 @@ public final class ActivityManagerAppExitInfoTest {
         Intent activityIntent = new Intent();
         activityIntent.setClassName(STUB_PACKAGE_NAME, STUB_PACKAGE_NAME + SIMPLE_ACTIVITY);
         activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        activityIntent.putExtra(EXTRA_ACTION, ACTION_ENTER_PIP);
         activityIntent.putExtra(EXTRA_MESSENGER, mMessenger);
         mLatch = new CountDownLatch(1);
         mContext.startActivity(activityIntent);
-        awaitForLatch(mLatch, WAITFOR_WINDOW_FOCUS_MILLIS, "App to enter PIP");
+        awaitForLatch(mLatch, WAITFOR_WINDOW_FOCUS_MILLIS, "App to gain focus");
+        mWatcher.waitFor(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_TOP);
 
-        // 3. Remove the PIP task
+        // 3. Find the task
+        final int[] taskId = {-1};
         runWithShellPermissionIdentity(
                 () -> {
-                    final int[] taskId = {-1};
                     PollingCheck.check(
-                            "Could not find pinned task",
+                            "Could not find task",
                             5000,
                             () -> {
                                 List<ActivityManager.RunningTaskInfo> tasks =
@@ -1720,26 +1715,34 @@ public final class ActivityManagerAppExitInfoTest {
                                     if (task.topActivity != null
                                             && task.topActivity
                                                     .getPackageName()
-                                                    .equals(STUB_PACKAGE_NAME)
-                                            && task.getWindowingMode()
-                                                    == WindowConfiguration.WINDOWING_MODE_PINNED) {
+                                                    .equals(STUB_PACKAGE_NAME)) {
                                         taskId[0] = task.id;
                                         return true;
                                     }
                                 }
                                 return false;
                             });
-                    ActivityTaskManager.getInstance().removeTask(taskId[0]);
                 });
 
-        // 4. Assert process is still alive (because service is running)
+        // 4. Move activity to background
+        final Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+        homeIntent.addCategory(Intent.CATEGORY_HOME);
+        homeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mContext.startActivity(homeIntent);
+        mWatcher.waitFor(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_SERVICE);
+
+        // 5. Remove the task
+        runWithShellPermissionIdentity(
+                () -> ActivityTaskManager.getInstance().removeTask(taskId[0]));
+
+        // 6. Assert process is still alive (because service is running)
         SystemClock.sleep(WAITFOR_SETTLE_DOWN);
         assertTrue("Process should still be alive", isProcessAlive(pid));
 
-        // 5. Stop the service
+        // 7. Stop the service
         startService(ACTION_FINISH, STUB_SERVICE_NAME, false, false, false, false, null);
 
-        // 6. Wait for process to die
+        // 8. Wait for process to die
         waitForGone(mWatcher);
 
         long now2 = System.currentTimeMillis();
