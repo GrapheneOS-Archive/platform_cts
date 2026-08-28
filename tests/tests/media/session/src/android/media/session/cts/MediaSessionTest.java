@@ -656,6 +656,12 @@ public class MediaSessionTest {
         ListenableFuture<Void> isMediaButtonSession =
                 SessionUtils.waitForMediaButtonSession(mSessionManager, mSession.getSessionToken());
         SessionUtils.startAudioTrack(mResourceReleaser::add);
+        // There is a different MediaSession that's created from StubMediaBrowserService class.
+        // This session takes over all the callbacks. we need to change the state of our session
+        // to STATE_PLAYING so it has higher priority.
+        // TODO(b/550469295): Remove this (and other similar workarounds in this test class) when
+        //  the StubMediaBrowserService cross-talk is resolved.
+        setPlaybackState(PlaybackState.STATE_PLAYING);
         isMediaButtonSession.get(TIME_OUT_MS, TimeUnit.MILLISECONDS);
 
         // Sets the media button receiver. Framework would try to keep the pending intent in the
@@ -987,6 +993,12 @@ public class MediaSessionTest {
         ListenableFuture<Void> isMediaButtonSession =
                 SessionUtils.waitForMediaButtonSession(mSessionManager, mSession.getSessionToken());
         SessionUtils.startAudioTrack(mResourceReleaser::add);
+        // There is a different MediaSession that's created from StubMediaBrowserService class.
+        // This session takes over all the callbacks. we need to change the state of our session
+        // to STATE_PLAYING so it has higher priority.
+        // TODO(b/550469295): Remove this (and other similar workarounds in this test class) when
+        //  the StubMediaBrowserService cross-talk is resolved.
+        setPlaybackState(PlaybackState.STATE_PLAYING);
         isMediaButtonSession.get(TIME_OUT_MS, TimeUnit.MILLISECONDS);
 
         MediaSession anotherSession = null;
