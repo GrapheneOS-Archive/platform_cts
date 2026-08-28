@@ -16,7 +16,6 @@
 
 package android.cts.statsdatom.gnss;
 
-import com.android.tradefed.util.RunUtil;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
@@ -29,6 +28,7 @@ import com.android.os.AtomsProto;
 import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.testtype.DeviceTestCase;
 import com.android.tradefed.testtype.IBuildReceiver;
+import com.android.tradefed.util.RunUtil;
 
 import java.util.List;
 
@@ -99,7 +99,10 @@ public class GnssStatsTests extends DeviceTestCase implements IBuildReceiver {
                 assertThat(state.getTimeToFirstFixReports()).isGreaterThan((long) 0);
                 assertThat(state.getTimeToFirstFixMillis()).isGreaterThan((long) 0);
                 assertThat(state.getPositionAccuracyReports()).isGreaterThan((long) 0);
-                assertThat(state.getPositionAccuracyMeters()).isGreaterThan((long) 0);
+                // Position accuracy is accumulated and reported in whole meters (int64).
+                // High-precision receivers reporting sub-meter accuracy (e.g. < 0.5m) may
+                // round to 0 meters, so 0 is a valid value when reports are present.
+                assertThat(state.getPositionAccuracyMeters()).isAtLeast((long) 0);
                 assertThat(state.getTopFourAverageCn0Reports()).isGreaterThan((long) 0);
                 assertThat(state.getTopFourAverageCn0DbMhz()).isGreaterThan((long) 0);
                 assertThat(state.getL5TopFourAverageCn0Reports()).isAtLeast((long) 0);
