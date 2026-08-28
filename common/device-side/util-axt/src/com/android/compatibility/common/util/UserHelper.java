@@ -84,12 +84,17 @@ public final class UserHelper {
             boolean supported;
             try {
                 supported = userManager.isVisibleBackgroundFullUsersSupported();
-            } catch (NoSuchMethodError e) {
+            } catch (NoSuchMethodError | Exception e) {
+                Log.d(TAG,
+                        "Failed to call isVisibleBackgroundFullUsersSupported", e);
+                // For backwards compatibility, try older naming.
                 try {
                     Method method =
                             UserManager.class.getMethod("isVisibleBackgroundUsersSupported");
                     supported = (Boolean) method.invoke(userManager);
                 } catch (Exception ex) {
+                    Log.d(TAG,
+                            "Failed to call isVisibleBackgroundUsersSupported", ex);
                     supported = false;
                 }
             }

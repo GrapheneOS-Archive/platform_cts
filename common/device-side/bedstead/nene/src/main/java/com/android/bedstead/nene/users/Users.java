@@ -577,13 +577,17 @@ public final class Users {
         if (Versions.meetsMinimumSdkVersionRequirement(UPSIDE_DOWN_CAKE)) {
             try {
                 return sUserManager.isVisibleBackgroundFullUsersSupported();
-            } catch (NoSuchMethodError e) {
+            } catch (NoSuchMethodError | Exception e) {
+                Log.d(LOG_TAG,
+                        "Failed to call isVisibleBackgroundFullUsersSupported", e);
                 // For backwards compatibility, try older naming.
                 try {
                     java.lang.reflect.Method method =
                             UserManager.class.getMethod("isVisibleBackgroundUsersSupported");
                     return (Boolean) method.invoke(sUserManager);
                 } catch (Exception ex) {
+                    Log.d(LOG_TAG,
+                            "Failed to call isVisibleBackgroundUsersSupported", ex);
                     return false;
                 }
             }
@@ -598,13 +602,17 @@ public final class Users {
         if (Versions.meetsMinimumSdkVersionRequirement(UPSIDE_DOWN_CAKE)) {
             try {
                 return getVisibleBackgroundFullUsersOnDefaultDisplaySupported(sUserManager);
-            } catch (NoSuchMethodError e) {
+            } catch (NoSuchMethodError | Exception e) {
+                Log.d(LOG_TAG, "Failed to call "
+                        + "isVisibleBackgroundFullUsersOnDefaultDisplaySupported", e);
                 // For backwards compatibility, try older naming.
                 try {
                     java.lang.reflect.Method method = UserManager.class.getMethod(
                             "isVisibleBackgroundUsersOnDefaultDisplaySupported");
                     return (Boolean) method.invoke(sUserManager);
                 } catch (Exception ex) {
+                    Log.d(LOG_TAG, "Failed to call "
+                            + "isVisibleBackgroundUsersOnDefaultDisplaySupported", ex);
                     return false;
                 }
             }
