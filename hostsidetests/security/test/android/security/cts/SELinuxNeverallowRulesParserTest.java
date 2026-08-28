@@ -352,7 +352,7 @@ public class SELinuxNeverallowRulesParserTest extends BaseHostJUnit4Test {
     @Test
     public void testCilParsingWithInlinedUserOnlyMarker() throws Exception {
         String policy =
-                "(type cts_marker_user_only)\n"
+                "(typeattribute cts_marker_user_only)\n"
                         + "(neverallow d1 d2 (c1 (p)))\n"
                         + "(neverallow (and (domain) (not (cts_marker_user_only))) d2 (c1 (p)))\n"
                         + "(neverallow d3 d4 (c2 (p2)))\n";
@@ -360,14 +360,32 @@ public class SELinuxNeverallowRulesParserTest extends BaseHostJUnit4Test {
         assertEquals(3, rules.size());
         assertFalse(rules.get(0).userOnly());
         assertTrue(rules.get(1).userOnly());
-        assertTrue(rules.get(1).mCilAttributes().contains("(type cts_marker_user_only)"));
+        assertTrue(rules.get(1).mCilAttributes().contains("(typeattribute cts_marker_user_only)"));
+        assertFalse(rules.get(2).userOnly());
+    }
+
+    @Test
+    public void testCilParsingWithInlinedUserOnlyMarkerWithoutParens() throws Exception {
+        String policy =
+                "(typeattribute cts_marker_user_only)\n"
+                        + "(neverallow d1 d2 (c1 (p)))\n"
+                        + "(neverallow (and (domain) (not cts_marker_user_only)) d2 (c1 (p)))\n"
+                        + "(neverallow d3 d4 (c2 (p2)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(3, rules.size());
+        assertEquals(
+                "(neverallow (and (domain) (not cts_marker_user_only)) d2 (c1 (p)))",
+                rules.get(1).mText());
+        assertFalse(rules.get(0).userOnly());
+        assertTrue(rules.get(1).userOnly());
+        assertTrue(rules.get(1).mCilAttributes().contains("(typeattribute cts_marker_user_only)"));
         assertFalse(rules.get(2).userOnly());
     }
 
     @Test
     public void testCilParsingWithAttributeUserOnlyMarker() throws Exception {
         String policy =
-                "(type cts_marker_user_only)\n"
+                "(typeattribute cts_marker_user_only)\n"
                         + "(typeattribute cts_typeattr_1)\n"
                         + "(typeattributeset cts_typeattr_1 (and (domain) (not"
                         + " (cts_marker_user_only))))\n"
@@ -375,8 +393,52 @@ public class SELinuxNeverallowRulesParserTest extends BaseHostJUnit4Test {
         List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
         assertEquals(1, rules.size());
         assertTrue(rules.get(0).userOnly());
-        assertTrue(rules.get(0).mCilAttributes().contains("(type cts_marker_user_only)"));
+        assertTrue(rules.get(0).mCilAttributes().contains("(typeattribute cts_marker_user_only)"));
         assertTrue(rules.get(0).mCilAttributes().contains("(typeattribute cts_typeattr_1)"));
+    }
+
+    @Test
+    public void testCilParsingWithAttributeUserOnlyMarkerWithoutParens() throws Exception {
+        String policy =
+                "(typeattribute cts_marker_user_only)\n"
+                    + "(neverallow d1 d2 (c1 (p)))\n"
+                    + "(typeattribute cts_typeattr_1)\n"
+                    + "(typeattributeset cts_typeattr_1 (and (domain) (not"
+                    + " cts_marker_user_only)))\n"
+                    + "(neverallow cts_typeattr_1 d2 (c1 (p)))\n"
+                    + "(neverallow d3 d4 (c2 (p2)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(3, rules.size());
+        assertFalse(rules.get(0).userOnly());
+        assertTrue(rules.get(1).userOnly());
+        assertTrue(rules.get(1).mCilAttributes().contains("(typeattribute cts_marker_user_only)"));
+        assertTrue(rules.get(1).mCilAttributes().contains("(typeattribute cts_typeattr_1)"));
+        assertTrue(
+                rules.get(1)
+                        .mCilAttributes()
+                        .contains(
+                                "(typeattributeset cts_typeattr_1 (and (domain) (not"
+                                        + " cts_marker_user_only)))"));
+        assertFalse(rules.get(2).userOnly());
+    }
+
+    @Test
+    public void testCilParsingNestedAttributeUserOnlyMarker() throws Exception {
+        String policy =
+                "(typeattribute cts_marker_user_only)\n"
+                    + "(typeattribute cts_typeattr_1)\n"
+                    + "(typeattributeset cts_typeattr_1 (and (domain) (not"
+                    + " cts_marker_user_only)))\n"
+                    + "(typeattribute cts_typeattr_2)\n"
+                    + "(typeattributeset cts_typeattr_2 (and (cts_typeattr_1) (not"
+                    + " (vendor_init))))\n"
+                    + "(neverallow cts_typeattr_2 d2 (c1 (p)))\n";
+        List<SELinuxNeverallowRule> rules = SELinuxNeverallowRule.parseCilPolicy(policy);
+        assertEquals(1, rules.size());
+        assertTrue(rules.get(0).userOnly());
+        assertTrue(rules.get(0).mCilAttributes().contains("(typeattribute cts_marker_user_only)"));
+        assertTrue(rules.get(0).mCilAttributes().contains("(typeattribute cts_typeattr_1)"));
+        assertTrue(rules.get(0).mCilAttributes().contains("(typeattribute cts_typeattr_2)"));
     }
 
     @Test
