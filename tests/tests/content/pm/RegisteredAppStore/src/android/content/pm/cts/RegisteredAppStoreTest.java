@@ -77,6 +77,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @RunWith(AndroidJUnit4.class)
 @AppModeFull
@@ -136,6 +137,7 @@ public class RegisteredAppStoreTest {
     private static final String EXTRA_UNARCHIVE_PACKAGE_NAME = "extra_unarchive_package_name";
     private static final String PERMISSION_INSTALL_PACKAGES_AS_REGISTERED_APP_STORE =
             "android.permission.INSTALL_PACKAGES_AS_REGISTERED_APP_STORE";
+    private static final String EXTRA_USE_INTENT_INSTALL = "extra_use_intent_install";
 
     private static final String ALLOWLIST_DEVELOPER_NAME = "CTS_Developer";
     private static final String ALLOWLIST_STORE_URL = "https://example.com/store";
@@ -180,6 +182,8 @@ public class RegisteredAppStoreTest {
         uninstallPackage(ARCHIVE_TEST_APP_PACKAGE_NAME);
         uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
         runShellCommand("cmd appops reset " + REGISTERED_APP_STORE_PACKAGE_NAME);
+        runShellCommand("am force-stop com.android.packageinstaller");
+        TestApis.ui().device().pressBack();
     }
 
     /**
@@ -1315,6 +1319,101 @@ public class RegisteredAppStoreTest {
             assertThat(receivedPackageName[0]).isEqualTo(packageName);
         } finally {
             mContext.unregisterReceiver(unarchiveReceiver);
+        }
+    }
+
+    @Test
+    public void testIntentInstall_fromRegisteredAppStore_bypassesUnknownSourcesDialog()
+            throws Exception {
+        // 1. Allowlist and install the registered app store package, waiting for role grant
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        executeAndWaitForRoleHolderStatus(() -> installPackage(TEST_APK_PATH), true);
+        assertThat(hasRegisteredAppStoreRoleAndPermission(REGISTERED_APP_STORE_PACKAGE_NAME))
+                .isTrue();
+
+        int uid = mContext.getPackageManager().getPackageUid(REGISTERED_APP_STORE_PACKAGE_NAME, 0);
+        int initialMode =
+                mAppOpsManager.unsafeCheckOpRawNoThrow(
+                        AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES,
+                        uid,
+                        REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertWithMessage(
+                        "Initial OP_REQUEST_INSTALL_PACKAGES mode for registered app store before"
+                                + " intent install should not be MODE_ALLOWED")
+                .that(initialMode)
+                .isNotEqualTo(AppOpsManager.MODE_ALLOWED);
+
+        // 2. Launch the Registered App Store's MainActivity to bring it to foreground
+        Intent launchIntent = new Intent();
+        launchIntent.setComponent(
+                new ComponentName(
+                        REGISTERED_APP_STORE_PACKAGE_NAME,
+                        "android.packageinstaller.cts.cuj.app.MainActivity"));
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        TestApis.activities().startActivity(launchIntent);
+
+        // 3. Register OnOpChangedListener to detect if OPSTR_REQUEST_INSTALL_PACKAGES ever gets
+        // switched to MODE_ERRORED (which handleUnknownSources does when prompting unknown sources)
+        final AtomicBoolean opChangedToErrored = new AtomicBoolean(false);
+        AppOpsManager.OnOpChangedListener listener =
+                (op, pkgName) -> {
+                    if (AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES.equals(op)
+                            && REGISTERED_APP_STORE_PACKAGE_NAME.equals(pkgName)) {
+                        int mode =
+                                mAppOpsManager.unsafeCheckOpRawNoThrow(
+                                        AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES, uid, pkgName);
+                        if (mode == AppOpsManager.MODE_ERRORED) {
+                            opChangedToErrored.set(true);
+                        }
+                    }
+                };
+        mAppOpsManager.startWatchingMode(
+                AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES,
+                REGISTERED_APP_STORE_PACKAGE_NAME,
+                listener);
+
+        // 4. Initiate intent-based install via the Registered App Store
+        Uri apkUri = Uri.parse("content://" + TestFileProvider.AUTHORITY + TEST_EMPTY_APK_PATH);
+        mContext.grantUriPermission(
+                REGISTERED_APP_STORE_PACKAGE_NAME, apkUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            Intent intent = new Intent(ACTION_INSTALL_PACKAGE);
+            intent.setComponent(
+                    new ComponentName(
+                            REGISTERED_APP_STORE_PACKAGE_NAME,
+                            "android.packageinstaller.cts.cuj.app.InstallReceiver"));
+            intent.setData(apkUri);
+            intent.putExtra(EXTRA_PACKAGE_NAME, EMPTY_TEST_APP_PACKAGE_NAME);
+            intent.putExtra(EXTRA_USE_INTENT_INSTALL, true);
+            intent.addFlags(
+                    Intent.FLAG_RECEIVER_FOREGROUND
+                            | Intent.FLAG_INCLUDE_STOPPED_PACKAGES
+                            | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            mContext.sendBroadcast(intent);
+
+            // Wait for PackageInstaller to receive intent and idle
+            runShellCommand("pm wait-for-handler --timeout 2000");
+
+            assertWithMessage(
+                            "OP_REQUEST_INSTALL_PACKAGES should not be set to MODE_ERRORED for"
+                                    + " registered app store during intent install")
+                    .that(opChangedToErrored.get())
+                    .isFalse();
+            int finalMode =
+                    mAppOpsManager.unsafeCheckOpRawNoThrow(
+                            AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES,
+                            uid,
+                            REGISTERED_APP_STORE_PACKAGE_NAME);
+            assertWithMessage(
+                            "OP_REQUEST_INSTALL_PACKAGES should not be MODE_ERRORED for"
+                                    + " registered app store during intent install")
+                    .that(finalMode)
+                    .isNotEqualTo(AppOpsManager.MODE_ERRORED);
+        } finally {
+            mAppOpsManager.stopWatchingMode(listener);
+            mContext.revokeUriPermission(apkUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            TestApis.ui().device().pressBack();
         }
     }
 }

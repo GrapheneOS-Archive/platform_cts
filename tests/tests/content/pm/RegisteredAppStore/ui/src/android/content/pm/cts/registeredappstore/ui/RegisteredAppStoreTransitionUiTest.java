@@ -27,7 +27,9 @@ import static com.google.common.truth.Truth.assertThat;
 import android.app.role.OnRoleHoldersChangedListener;
 import android.app.role.RoleManager;
 import android.content.ComponentName;
+import android.os.Bundle;
 import android.os.allowlist.AllowlistManager;
+import android.os.allowlist.AllowlistRequest;
 import android.permission.flags.Flags;
 import android.platform.test.annotations.Presubmit;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -42,6 +44,7 @@ import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -364,7 +367,7 @@ public class RegisteredAppStoreTransitionUiTest extends ActivityManagerTestBase 
         executeShellCommand("pm uninstall " + TEST_PACKAGE_NAME);
     }
 
-    private static void ensurePlaceholderAllowlistEntry() {
+    private void ensurePlaceholderAllowlistEntry() {
         String devNameKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME;
         String devUrlKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL;
         executeShellCommand(
@@ -378,17 +381,50 @@ public class RegisteredAppStoreTransitionUiTest extends ActivityManagerTestBase 
                         + devUrlKey
                         + ":string:https://placeholder.example.com");
         setRegionSupported(true);
-        executeShellCommand("pm wait-for-handler --timeout 2000");
     }
 
-    private static void setRegionSupported(boolean supported) {
+    private void setRegionSupported(boolean supported) {
+        final String regionKey = AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED;
         executeShellCommand(
                 "cmd allowlist add-metadata "
                         + AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE
                         + " "
-                        + AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED
+                        + regionKey
                         + ":boolean:"
                         + supported);
+
+        AllowlistManager allowlistManager = mContext.getSystemService(AllowlistManager.class);
+        AllowlistRequest request =
+                new AllowlistRequest(AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE, Bundle.EMPTY);
+
+        Condition.waitFor(
+                "Wait for AllowlistManager region supported metadata to be " + supported,
+                () -> {
+                    CompletableFuture<Boolean> future = new CompletableFuture<>();
+                    runWithShellPermissionIdentity(
+                            () -> {
+                                allowlistManager.queryAllowlist(
+                                        request,
+                                        mContext.getMainExecutor(),
+                                        response -> {
+                                            if (response != null && response.getData() != null) {
+                                                boolean isSupported =
+                                                        response.getData()
+                                                                .getBoolean(regionKey, false);
+                                                future.complete(isSupported == supported);
+                                            } else {
+                                                future.complete(false);
+                                            }
+                                        });
+                            },
+                            android.Manifest.permission.QUERY_ALLOWLIST);
+                    try {
+                        return future.get(1, TimeUnit.SECONDS);
+                    } catch (Exception e) {
+                        return false;
+                    }
+                });
+
         executeShellCommand("pm wait-for-handler --timeout 2000");
     }
 
