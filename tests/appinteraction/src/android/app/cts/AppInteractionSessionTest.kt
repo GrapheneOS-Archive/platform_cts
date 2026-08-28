@@ -38,7 +38,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
-import com.android.bedstead.harrier.annotations.RequireNotAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotTv
 import com.android.bedstead.harrier.annotations.RequireNotWatch
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
@@ -393,7 +392,6 @@ class AppInteractionSessionTest {
     }
 
     @Test
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -429,7 +427,6 @@ class AppInteractionSessionTest {
     }
 
     @Test
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -455,7 +452,6 @@ class AppInteractionSessionTest {
             }
     }
 
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
@@ -501,7 +497,6 @@ class AppInteractionSessionTest {
     }
 
     @Test
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -540,7 +535,6 @@ class AppInteractionSessionTest {
     }
 
     @Test
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -568,7 +562,6 @@ class AppInteractionSessionTest {
             }
     }
 
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test

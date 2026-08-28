@@ -33,7 +33,6 @@ import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.harrier.BedsteadJUnit4
-import com.android.bedstead.harrier.annotations.RequireNotAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotTv
 import com.android.bedstead.harrier.annotations.RequireNotWatch
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
@@ -94,7 +93,6 @@ class ExecuteAppFunctionWithUserControlTest {
         }
     }
 
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test

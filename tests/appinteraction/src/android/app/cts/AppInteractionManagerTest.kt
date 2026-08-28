@@ -54,7 +54,6 @@ import com.android.bedstead.enterprise.workProfile
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.bedstead.harrier.annotations.RequireNotAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotTv
 import com.android.bedstead.harrier.annotations.RequireNotWatch
 import com.android.bedstead.multiuser.additionalUser
@@ -964,7 +963,6 @@ class AppInteractionManagerTest {
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
@@ -997,7 +995,6 @@ class AppInteractionManagerTest {
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
@@ -1031,7 +1028,6 @@ class AppInteractionManagerTest {
         }
     }
 
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
@@ -1070,7 +1066,6 @@ class AppInteractionManagerTest {
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
-    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
     @RequireNotTv(reason = "User consent UI is not supported on TV")
     @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
