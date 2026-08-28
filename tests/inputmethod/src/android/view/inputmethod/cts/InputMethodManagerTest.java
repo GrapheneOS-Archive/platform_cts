@@ -89,7 +89,6 @@ import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
 import org.junit.After;
-import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
@@ -142,14 +141,7 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
 
     @BeforeClass
     public static void setUpClass() {
-        enableVerboseImeTrackerLogging();
-
         ValueAnimator.setDurationScale(1);
-    }
-
-    @AfterClass
-    public static void tearDownClass() {
-        revertVerboseImeTrackerLogging();
     }
 
     @Before
