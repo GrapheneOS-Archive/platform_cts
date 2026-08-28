@@ -32,6 +32,7 @@ import android.app.appfunctions.testutils.AppFunctionUtils.isSafetyEvaluatorEnab
 import android.app.appfunctions.testutils.AppFunctionUtils.resetTemporarySafetyEvaluatorService
 import android.app.appfunctions.testutils.AppFunctionUtils.runWithInteractionAllowlisted
 import android.app.appfunctions.testutils.AppFunctionUtils.setTemporarySafetyEvaluatorService
+import android.app.appfunctions.testutils.DisabledSafetyEvaluatorService
 import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appfunctions.testutils.TestSafetyEvaluatorService
 import android.app.appsearch.GenericDocument
@@ -56,6 +57,9 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -399,6 +403,105 @@ class AppFunctionSafetyEvaluationCtsTest {
             }
         }
     }
+
+    @Test
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
+    )
+    fun executeAppFunction_serviceMissing_failsOpenAndSucceeds() = doBlocking {
+        val missingComponent = ComponentName(
+            context.packageName,
+            "${context.packageName}.NonExistentSafetyEvaluatorService",
+        ).flattenToString()
+        setTemporarySafetyEvaluatorService(userId, missingComponent)
+
+        runWithInteractionAllowlisted(
+            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            appInteractionManager.setAppInteractionFlags(
+                ACCESS_FLAG_USER_GRANTED,
+                CtsApp.PACKAGE_NAME,
+                HelperApp.PACKAGE_NAME,
+            )
+
+            val parameters =
+                GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
+                    .setPropertyLong("a", 10L)
+                    .setPropertyLong("b", 20L)
+                    .build()
+            val request =
+                ExecuteAppFunctionRequest.Builder(
+                    HelperApp.PACKAGE_NAME,
+                    HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                )
+                    .setParameters(parameters)
+                    .build()
+
+            createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
+                val response = manager.executeAppFunction(request, session)
+
+                assertThat(response.exceptionOrNull()).isNull()
+                assertThat(
+                    response
+                        .getOrNull()!!
+                        .resultDocument
+                        .getPropertyLong(ExecuteAppFunctionResponse.PROPERTY_RETURN_VALUE)
+                ).isEqualTo(30L)
+            }
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
+    )
+    fun executeAppFunction_serviceDisabled_failsOpenAndSucceeds() = doBlocking {
+        val disabledComponent = ComponentName(
+            context.packageName,
+            DisabledSafetyEvaluatorService::class.java.name,
+        ).flattenToString()
+        setTemporarySafetyEvaluatorService(userId, disabledComponent)
+
+        runWithInteractionAllowlisted(
+            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
+            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            appInteractionManager.setAppInteractionFlags(
+                ACCESS_FLAG_USER_GRANTED,
+                CtsApp.PACKAGE_NAME,
+                HelperApp.PACKAGE_NAME,
+            )
+
+            val parameters =
+                GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
+                    .setPropertyLong("a", 10L)
+                    .setPropertyLong("b", 20L)
+                    .build()
+            val request =
+                ExecuteAppFunctionRequest.Builder(
+                    HelperApp.PACKAGE_NAME,
+                    HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                )
+                    .setParameters(parameters)
+                    .build()
+
+            createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
+                val response = manager.executeAppFunction(request, session)
+
+                assertThat(response.exceptionOrNull()).isNull()
+                assertThat(
+                    response
+                        .getOrNull()!!
+                        .resultDocument
+                        .getPropertyLong(ExecuteAppFunctionResponse.PROPERTY_RETURN_VALUE)
+                ).isEqualTo(30L)
+            }
+        }
+    }
+
 
     private fun AppInteractionManager.setAppInteractionFlags(
         flags: Int,
