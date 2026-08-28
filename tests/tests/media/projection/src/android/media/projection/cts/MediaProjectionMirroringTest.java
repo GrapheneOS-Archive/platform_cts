@@ -15,8 +15,6 @@
  */
 package android.media.projection.cts;
 
-import static android.content.pm.PackageManager.FEATURE_SCREEN_LANDSCAPE;
-import static android.content.pm.PackageManager.FEATURE_SCREEN_PORTRAIT;
 import static android.server.wm.CtsWindowInfoUtils.waitForStableWindowGeometry;
 import static android.view.Surface.ROTATION_270;
 import static android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateScaledMirroredActivitySize;
@@ -33,9 +31,9 @@ import android.app.Activity;
 import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.cts.MediaProjectionRule;
 import android.media.projection.MediaProjection;
@@ -44,7 +42,9 @@ import android.os.UserHandle;
 import android.server.wm.RotationSession;
 import android.server.wm.WindowManagerStateHelper;
 import android.util.Log;
+import android.view.Display;
 import android.view.Surface;
+import android.view.WindowManager;
 import android.view.WindowMetrics;
 
 import androidx.test.core.app.ActivityScenario;
@@ -57,6 +57,7 @@ import org.junit.Rule;
 import org.junit.Test;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * Test {@link MediaProjection} successfully mirrors the display contents.
@@ -96,16 +97,22 @@ public class MediaProjectionMirroringTest {
         // Start full screen capture.
         mMediaProjectionRule.startMediaProjection();
 
-        final WindowMetrics maxWindowMetrics =
-                mMediaProjectionRule.getActivity().getWindowManager().getMaximumWindowMetrics();
+        Display display = getLaunchDisplay();
+        final Context windowContext =
+                mContext.createWindowContext(
+                        display, WindowManager.LayoutParams.TYPE_APPLICATION, null);
+        final WindowManager wm = windowContext.getSystemService(WindowManager.class);
+        final WindowMetrics maxWindowMetrics = wm.getMaximumWindowMetrics();
 
         VirtualDisplay virtualDisplay =
                 mMediaProjectionRule.createVirtualDisplay(
                         maxWindowMetrics.getBounds().width(),
                         maxWindowMetrics.getBounds().height());
 
+        ActivityOptions options = ActivityOptions.makeBasic();
+        options.setLaunchDisplayId(display.getDisplayId());
         try (ActivityScenario<Activity> activityScenario =
-                ActivityScenario.launch(testActivityIntent)) {
+                ActivityScenario.launch(testActivityIntent, options.toBundle())) {
             activityScenario.onActivity(
                     activity -> {
                         // Get the bounds of the activity on screen - use getGlobalVisibleRect to
@@ -113,10 +120,20 @@ public class MediaProjectionMirroringTest {
                         // possible insets caused by DisplayCutout
                         final Rect activityRect = new Rect();
                         activity.getWindow().getDecorView().getGlobalVisibleRect(activityRect);
+                        // On multi-display/Automotive environments, the task container may report
+                        // wider virtual bounds than the physical display bounds.
+                        // Clamp to maxWindowMetrics.
+                        final int expectedWidth =
+                                Math.min(
+                                        activityRect.width(), maxWindowMetrics.getBounds().width());
+                        final int expectedHeight =
+                                Math.min(
+                                        activityRect.height(),
+                                        maxWindowMetrics.getBounds().height());
                         validateMirroredHierarchy(
                                 activity,
                                 virtualDisplay.getDisplay().getDisplayId(),
-                                new Point(activityRect.width(), activityRect.height()));
+                                new Point(expectedWidth, expectedHeight));
                     });
         }
     }
@@ -225,13 +242,23 @@ public class MediaProjectionMirroringTest {
 
     // TODO (b/284968776): test single app capture in split screen
 
-    /**
-     * Returns ActivityOptions with the given launch cookie set.
-     */
-    private static Bundle createActivityScenarioWithLaunchCookie(
+    private Display getLaunchDisplay() {
+        int displayId = mMediaProjectionRule.getLaunchDisplayId();
+        Display display = mContext.getSystemService(DisplayManager.class).getDisplay(displayId);
+        if (display == null) {
+            display =
+                    mContext.getSystemService(DisplayManager.class)
+                            .getDisplay(Display.DEFAULT_DISPLAY);
+        }
+        return Objects.requireNonNull(display, "Launch display must not be null");
+    }
+
+    /** Returns ActivityOptions with the given launch cookie set. */
+    private Bundle createActivityScenarioWithLaunchCookie(
             @NonNull ActivityOptions.LaunchCookie launchCookie) {
         ActivityOptions activityOptions = ActivityOptions.makeBasic();
         activityOptions.setLaunchCookie(launchCookie);
+        activityOptions.setLaunchDisplayId(getLaunchDisplay().getDisplayId());
         return activityOptions.toBundle();
     }
 
