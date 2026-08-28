@@ -309,14 +309,14 @@ public class PackageInstallerCujTestBase {
             // the outer container (which cannot scroll if its direct child fits inside it).
             final String customPanelId = getPackageInstallerPackageName() + ":id/custom_view_panel";
             UiScrollable scrollable = new UiScrollable(new UiSelector().resourceId(customPanelId));
-            scrollable.setSwipeDeadZonePercentage(getSwipeDeadZonePercentage(scrollable));
+            scrollable.setSwipeDeadZonePercentage(computeSwipeDeadZonePercentage(scrollable));
             scrollable.scrollForward();
             return;
         } catch (Exception ignored) {
             // Fallback to scrolling the first scrollable container found
         }
         UiScrollable scrollable = new UiScrollable(new UiSelector().scrollable(true));
-        scrollable.setSwipeDeadZonePercentage(getSwipeDeadZonePercentage(scrollable));
+        scrollable.setSwipeDeadZonePercentage(computeSwipeDeadZonePercentage(scrollable));
         scrollable.scrollForward();
     }
 
@@ -324,10 +324,7 @@ public class PackageInstallerCujTestBase {
      * Compute a safe swipe dead zone percentage for a specific UiScrollable object dynamically.
      * This prevents UiAutomator swipes from starting inside the system gesture navigation bars.
      */
-    private static double getSwipeDeadZonePercentage(UiScrollable scrollable) throws Exception {
-        if (sSwipeDeadZonePercentage != 0f) {
-            return sSwipeDeadZonePercentage;
-        }
+    private static double computeSwipeDeadZonePercentage(UiScrollable scrollable) throws Exception {
         Rect bounds = scrollable.getVisibleBounds();
         DisplayMetrics displayMetrics = getContext().getResources().getDisplayMetrics();
         int gapBuffer = (int) (24 * displayMetrics.density);
@@ -345,8 +342,7 @@ public class PackageInstallerCujTestBase {
         double percentage = (double) requiredDeadZonePixels / bounds.height();
 
         // Ensure at least an inherent 10% deadzone buffer, and cap at 30% to keep swipeable area
-        sSwipeDeadZonePercentage = Math.min(Math.max(percentage, 0.1), 0.3);
-        return sSwipeDeadZonePercentage;
+        return Math.min(Math.max(percentage, 0.1), 0.3);
     }
 
     /**
