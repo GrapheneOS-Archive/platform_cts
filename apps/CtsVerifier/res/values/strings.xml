@@ -554,22 +554,9 @@
     <string name="bluetooth_test_info">
         The Bluetooth Control tests check whether or not the device
         can disable and enable Bluetooth properly.
-        \n\nThe Bluetooth tests require two devices, and Bluetooth data is exchanged between them.
-        \nThere are two types of connections: Insecure and Secure. There are two types of roles: Server and Client. You must pass all connection and role combinations.
-        \nThis is a list of the tests:
-        \nThis Device x Other Device
-        \n\n\"Bluetooth LE Insecure Client Test\" x \"Bluetooth LE Insecure Server Test\"
-        \n\n\"Bluetooth LE Insecure Server Test\" x \"Bluetooth LE Insecure Client Test\"
-        \n\n\"Bluetooth LE Secure Client Test\" x \"Bluetooth LE Secure Server Test\"
-        \n\n\"Bluetooth LE Secure Server Test\" x \"Bluetooth LE Secure Client Test\"
-        \n\n\"Bluetooth LE CoC Insecure Server Test\" x \"Bluetooth LE CoC Insecure Client Test\"
-        \n\n\"Bluetooth LE CoC Insecure Client Test\" x \"Bluetooth LE CoC Insecure Server Test\"
-        \n\n\"Bluetooth LE CoC Secure Server Test\" x \"Bluetooth LE CoC Secure Client Test\"
-        \n\n\"Bluetooth LE CoC Secure Client Test\" x \"Bluetooth LE CoC Secure Server Test\"
-        \n\nThe Device Communication tests require two
-        devices to pair and exchange messages. The two devices must be:
-        \n\n1. a candidate device implementation running the software build to be tested
-        \n\n2. a separate device implementation already known to be compatible
+        \n\nThe "Bluetooth LE Advertiser Test" and "Bluetooth LE Scanner Test"
+        should be run together using two devices: one acting as the advertiser
+        and the other as the scanner.
     </string>
 
     <string name="bt_control">Bluetooth Control</string>
