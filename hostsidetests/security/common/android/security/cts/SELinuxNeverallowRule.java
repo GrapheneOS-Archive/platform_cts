@@ -307,12 +307,6 @@ record SELinuxNeverallowRule(
                     String name = parts[1].replace(")", "");
                     attrDecls.put(name, item);
                 }
-            } else if (item.startsWith("(type ") && item.contains("cts_marker_user_only")) {
-                String[] parts = item.split("\\s+");
-                if (parts.length >= 2) {
-                    String name = parts[1].replace(")", "");
-                    attrDecls.put(name, item);
-                }
             } else if (item.startsWith("(typeattributeset ")) {
                 String[] parts = item.split("\\s+", 3);
                 if (parts.length >= 2) {
@@ -393,8 +387,8 @@ record SELinuxNeverallowRule(
     }
 
     /**
-     * Recursively resolves synthetic attributes ({@code cts_typeattr_*}) and marker types (e.g.
-     * {@code cts_marker_user_only}) required by a neverallow rule.
+     * Recursively resolves synthetic attributes ({@code cts_typeattr_*}) and markers (e.g. {@code
+     * cts_marker_user_only}) required by a neverallow rule.
      *
      * <p>Recursion is needed when attribute definitions reference other attributes or markers (e.g.
      * {@code (typeattributeset cts_typeattr_89 (and (domain) (not (cts_marker_user_only ...))))}).
