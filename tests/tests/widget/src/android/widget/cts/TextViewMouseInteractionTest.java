@@ -30,6 +30,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.hamcrest.CoreMatchers.allOf;
 
 import android.Manifest;
+import android.content.res.Configuration;
 import android.view.ActionMode;
 import android.view.InputDevice;
 import android.view.Menu;
@@ -123,9 +124,15 @@ public class TextViewMouseInteractionTest {
         }
     };
 
+    private boolean isWatch() {
+        return (ApplicationProvider.getApplicationContext().getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_WATCH;
+    }
+
     @Test
     @ApiTest(apis = {"android.widget.TextView#setCustomSelectionActionModeCallback"})
     public void testFloatingToolbarByTouch() {
+        Assume.assumeFalse(isWatch());
         final String text = "Android";
         rule.getScenario().onActivity(activity -> {
             final TextView textView = activity.findViewById(R.id.textView);
