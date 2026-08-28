@@ -49,6 +49,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
+import com.android.extensions.safetyevaluator.SafetyEvaluatorExtensions
 import com.android.extensions.safetyevaluator.events.AppInteractionSessionCreateSafetyEvent
 import com.android.extensions.safetyevaluator.events.ExecuteAppFunctionRequestSafetyEvent
 import com.android.extensions.safetyevaluator.events.ExecuteAppFunctionResponseSafetyEvent
@@ -92,6 +93,10 @@ class AppFunctionSafetyEvaluationCtsTest {
             "SafetyEvaluator is not enabled on this device",
             isSafetyEvaluatorEnabled(context),
         )
+        assumeTrue(
+            "SafetyEvaluator version is not 1",
+            SafetyEvaluatorExtensions.getVersion() == 1,
+        )
 
         TestSafetyEvaluatorService.reset()
         manager = checkNotNull(context.getSystemService(AppFunctionManager::class.java))
@@ -116,7 +121,9 @@ class AppFunctionSafetyEvaluationCtsTest {
 
     @After
     fun tearDown() {
-        if (!isSafetyEvaluatorEnabled(context)) {
+        if (!isSafetyEvaluatorEnabled(context) ||
+            SafetyEvaluatorExtensions.getVersion() != 1
+        ) {
             return
         }
         resetTemporarySafetyEvaluatorService(userId)
