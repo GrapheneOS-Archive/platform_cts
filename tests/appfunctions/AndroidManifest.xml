@@ -27,6 +27,9 @@
         <uses-library
             android:name="com.android.extensions.appfunctions"
             android:required="false" />
+        <uses-library
+            android:name="com.android.extensions.safetyevaluator"
+            android:required="false" />
 
         <property
             android:name="android.app.appfunctions.schema"
@@ -72,6 +75,15 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.app.appfunctions.AppFunctionProxyManagerService"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="android.app.appfunctions.testutils.TestSafetyEvaluatorService"
+            android:permission="android.permission.BIND_SAFETY_EVALUATOR_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action
+                    android:name="com.android.extensions.safetyevaluator.SafetyEvaluatorService" />
             </intent-filter>
         </service>
     </application>

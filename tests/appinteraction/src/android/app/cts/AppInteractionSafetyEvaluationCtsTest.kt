@@ -123,93 +123,100 @@ class AppInteractionSafetyEvaluationCtsTest {
 
     @Test
     fun testSessionCreation_allowed() = runTest {
-        TestSafetyEvaluatorService
-            .enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent> { event ->
+        TestSafetyEvaluatorService.withExpectations {
+            enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent> { event ->
                 assertThat(event.callingPackageName).isEqualTo(context.packageName)
                 assertThat(event.requestedTargetPackages).containsExactly(TARGET_PACKAGE)
             }
 
-        val session = createSession(listOf(TARGET_PACKAGE))
-
-        assertThat(session).isNotNull()
-        session.close()
+            createSession(listOf(TARGET_PACKAGE)).use { session ->
+                assertThat(session).isNotNull()
+            }
+        }
     }
 
     @Test
     fun testSessionCreation_denied() = runTest {
-        TestSafetyEvaluatorService.enqueueDeniedEvent<AppInteractionSessionCreateSafetyEvent>()
+        TestSafetyEvaluatorService.withExpectations {
+            enqueueDeniedEvent<AppInteractionSessionCreateSafetyEvent>()
 
-        val exception = assertFailsWith<AppInteractionException> {
-            createSession(listOf(TARGET_PACKAGE))
+            val exception = assertFailsWith<AppInteractionException> {
+                createSession(listOf(TARGET_PACKAGE))
+            }
+
+            assertThat(exception.message).contains("blocked by safety policy")
         }
-
-        assertThat(exception.message).contains("blocked by safety policy")
     }
 
     @Test
     fun testSessionCreation_evaluatorFails_failsOpen() = runTest {
-        TestSafetyEvaluatorService.enqueueFailedEvent<AppInteractionSessionCreateSafetyEvent>()
+        TestSafetyEvaluatorService.withExpectations {
+            enqueueFailedEvent<AppInteractionSessionCreateSafetyEvent>()
 
-        val session = createSession(listOf(TARGET_PACKAGE))
-
-        assertThat(session).isNotNull()
-        session.close()
+            createSession(listOf(TARGET_PACKAGE)).use { session ->
+                assertThat(session).isNotNull()
+            }
+        }
     }
 
     @Test
     fun testSessionUpdate_allowed() = runTest {
-        TestSafetyEvaluatorService.enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
-        TestSafetyEvaluatorService
-            .enqueueAllowedEvent<AppInteractionSessionUpdateSafetyEvent> { event ->
+        TestSafetyEvaluatorService.withExpectations {
+            enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
+            enqueueAllowedEvent<AppInteractionSessionUpdateSafetyEvent> { event ->
                 assertThat(event.callingPackageName).isEqualTo(context.packageName)
                 assertThat(event.requestedAdditionalTargetPackages)
                     .containsExactly(ADDITIONAL_PACKAGE)
             }
-        val session = createSession(listOf(TARGET_PACKAGE))
+            createSession(listOf(TARGET_PACKAGE)).use { session ->
+                val result = runCatching { updateSession(session, listOf(ADDITIONAL_PACKAGE)) }
 
-        val result = runCatching { updateSession(session, listOf(ADDITIONAL_PACKAGE)) }
-
-        assertThat(result.isSuccess).isTrue()
-        session.close()
+                assertThat(result.isSuccess).isTrue()
+            }
+        }
     }
 
     @Test
     fun testSessionUpdate_denied() = runTest {
-        TestSafetyEvaluatorService.enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
-        TestSafetyEvaluatorService.enqueueDeniedEvent<AppInteractionSessionUpdateSafetyEvent>()
-        val session = createSession(listOf(TARGET_PACKAGE))
+        TestSafetyEvaluatorService.withExpectations {
+            enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
+            enqueueDeniedEvent<AppInteractionSessionUpdateSafetyEvent>()
+            createSession(listOf(TARGET_PACKAGE)).use { session ->
+                val exception = assertFailsWith<AppInteractionException> {
+                    updateSession(session, listOf(ADDITIONAL_PACKAGE))
+                }
 
-        val exception = assertFailsWith<AppInteractionException> {
-            updateSession(session, listOf(ADDITIONAL_PACKAGE))
+                assertThat(exception.message).contains("blocked by safety policy")
+            }
         }
-
-        assertThat(exception.message).contains("blocked by safety policy")
-        session.close()
     }
 
     @Test
     fun testSessionUpdate_evaluatorFails_failsOpen() = runTest {
-        TestSafetyEvaluatorService.enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
-        TestSafetyEvaluatorService.enqueueFailedEvent<AppInteractionSessionUpdateSafetyEvent>()
-        val session = createSession(listOf(TARGET_PACKAGE))
+        TestSafetyEvaluatorService.withExpectations {
+            enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
+            enqueueFailedEvent<AppInteractionSessionUpdateSafetyEvent>()
+            createSession(listOf(TARGET_PACKAGE)).use { session ->
+                val result = runCatching { updateSession(session, listOf(ADDITIONAL_PACKAGE)) }
 
-        val result = runCatching { updateSession(session, listOf(ADDITIONAL_PACKAGE)) }
-
-        assertThat(result.isSuccess).isTrue()
-        session.close()
+                assertThat(result.isSuccess).isTrue()
+            }
+        }
     }
 
     @Test
     fun testSessionUpdate_whenClosed_failsWithoutEvaluating() = runTest {
-        TestSafetyEvaluatorService.enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
-        val session = createSession(listOf(TARGET_PACKAGE))
-        session.close()
+        TestSafetyEvaluatorService.withExpectations {
+            enqueueAllowedEvent<AppInteractionSessionCreateSafetyEvent>()
+            val session = createSession(listOf(TARGET_PACKAGE))
+            session.close()
 
-        val exception = assertFailsWith<AppInteractionException> {
-            updateSession(session, listOf(ADDITIONAL_PACKAGE))
+            val exception = assertFailsWith<AppInteractionException> {
+                updateSession(session, listOf(ADDITIONAL_PACKAGE))
+            }
+
+            assertThat(exception.message).contains("already closed")
         }
-
-        assertThat(exception.message).contains("already closed")
     }
 
     private fun AppInteractionManager.setAppInteractionFlags(

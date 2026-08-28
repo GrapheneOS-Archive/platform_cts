@@ -86,6 +86,33 @@ class TestSafetyEvaluatorService : SafetyEvaluatorService() {
             expectations.clear()
         }
 
+        /** Asserts that all expectations have been consumed. */
+        fun assertAllExpectationsConsumed() {
+            if (expectations.isNotEmpty()) {
+                throw AssertionError(
+                    "Expected all safety events to be evaluated, but ${expectations.size} " +
+                        "expectation(s) remained unconsumed."
+                )
+            }
+        }
+
+        /**
+         * Scopes safety event expectations for a block of test code.
+         *
+         * Within [block], expectations can be enqueued. Upon completion of [block],
+         * this method verifies that all enqueued expectations were consumed and resets the service.
+         */
+        inline fun <R> withExpectations(block: Companion.() -> R): R {
+            reset()
+            try {
+                val result = block()
+                assertAllExpectationsConsumed()
+                return result
+            } finally {
+                reset()
+            }
+        }
+
         /** Enqueues an expectation that allows the next event of type [T]. */
         inline fun <reified T : SafetyEvent> enqueueAllowedEvent(
             noinline onEvent: ((T) -> Unit)? = null
