@@ -32,14 +32,15 @@ import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.android.bedstead.harrier.annotations.AfterClass;
-import com.android.bedstead.harrier.annotations.BeforeClass;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Rule;
+import org.junit.rules.ExternalResource;
+import org.junit.rules.TestRule;
 import org.junit.rules.TestName;
 
 import java.util.List;
@@ -48,6 +49,30 @@ public abstract class EndToEndImeTestBase {
 
     @Rule
     public TestName mTestName = new TestName();
+
+    // Use JUnit @ClassRule (ExternalResource) to set up and tear down verbose ImeTracker logging.
+    // This is a unified mechanism that works for:
+    // 1. Subclasses that use Bedstead's DeviceState runner (which bans standard JUnit
+    //    @BeforeClass/@AfterClass annotations, but fully supports @ClassRule).
+    // 2. Subclasses that use standard JUnit runners (which do not support Bedstead-specific
+    //    @BeforeClass/@AfterClass annotations).
+    @ClassRule
+    public static final TestRule sImeTrackerLoggingRule = new ExternalResource() {
+        @Override
+        protected void before() {
+            sWasVerboseImeTrackerLoggingEnabled = getVerboseImeTrackerLogging();
+            if (!sWasVerboseImeTrackerLoggingEnabled) {
+                setVerboseImeTrackerLogging(true);
+            }
+        }
+
+        @Override
+        protected void after() {
+            if (!sWasVerboseImeTrackerLoggingEnabled) {
+                setVerboseImeTrackerLogging(false);
+            }
+        }
+    };
 
     /** Command to get verbose ImeTracker logging state. */
     private static final String GET_VERBOSE_IME_TRACKER_LOGGING_CMD =
@@ -186,27 +211,6 @@ public abstract class EndToEndImeTestBase {
         } catch (Resources.NotFoundException e) {
             // Assume this is not enabled.
             return false;
-        }
-    }
-
-    /**
-     * Enables verbose logging in {@link android.view.inputmethod.ImeTracker}.
-     */
-    @BeforeClass
-    public static void enableVerboseImeTrackerLogging() {
-        sWasVerboseImeTrackerLoggingEnabled = getVerboseImeTrackerLogging();
-        if (!sWasVerboseImeTrackerLoggingEnabled) {
-            setVerboseImeTrackerLogging(true);
-        }
-    }
-
-    /**
-     * Reverts verbose logging in {@link android.view.inputmethod.ImeTracker} to the previous value.
-     */
-    @AfterClass
-    public static void revertVerboseImeTrackerLogging() {
-        if (!sWasVerboseImeTrackerLoggingEnabled) {
-            setVerboseImeTrackerLogging(false);
         }
     }
 
