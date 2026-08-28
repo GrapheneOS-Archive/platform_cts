@@ -63,16 +63,17 @@ class TestSafetyEvaluatorService : SafetyEvaluatorService() {
                     return
                 }
 
-                expectation.handler(event, callback)
+                expectation.handler(event, cancellationSignal, callback)
             }
         }
     }
 
     @PublishedApi
-    internal data class Expectation(
+    internal class Expectation(
         val expectedClass: Class<out SafetyEvent>,
         val handler: (
             SafetyEvent,
+            CancellationSignal?,
             OutcomeReceiver<SafetyEvaluationResult, SafetyEvaluatorException>
         ) -> Unit
     )
@@ -113,36 +114,48 @@ class TestSafetyEvaluatorService : SafetyEvaluatorService() {
             }
         }
 
+        /** Enqueues custom handling for the next event of type [T]. */
+        inline fun <reified T : SafetyEvent> enqueue(
+            noinline handler: (
+                event: T,
+                cancellationSignal: CancellationSignal?,
+                callback: OutcomeReceiver<SafetyEvaluationResult, SafetyEvaluatorException>
+            ) -> Unit
+        ) {
+            expectations.add(
+                Expectation(T::class.java) { event, signal, callback ->
+                    @Suppress("UNCHECKED_CAST")
+                    handler(event as T, signal, callback)
+                }
+            )
+        }
+
         /** Enqueues an expectation that allows the next event of type [T]. */
         inline fun <reified T : SafetyEvent> enqueueAllowedEvent(
             noinline onEvent: ((T) -> Unit)? = null
         ) {
-            expectations.add(
-                Expectation(T::class.java) { event, callback ->
-                    onEvent?.invoke(event as T)
-                    callback.onResult(
-                        SafetyEvaluationResult.Builder(
-                            SafetyEvaluationResult.DECISION_ALLOW
-                        ).build()
-                    )
-                }
-            )
+            enqueue<T> { event, _, callback ->
+                onEvent?.invoke(event)
+                callback.onResult(
+                    SafetyEvaluationResult.Builder(
+                        SafetyEvaluationResult.DECISION_ALLOW
+                    ).build()
+                )
+            }
         }
 
         /** Enqueues an expectation that denies the next event of type [T]. */
         inline fun <reified T : SafetyEvent> enqueueDeniedEvent(
             noinline onEvent: ((T) -> Unit)? = null
         ) {
-            expectations.add(
-                Expectation(T::class.java) { event, callback ->
-                    onEvent?.invoke(event as T)
-                    callback.onResult(
-                        SafetyEvaluationResult.Builder(
-                            SafetyEvaluationResult.DECISION_DENY
-                        ).build()
-                    )
-                }
-            )
+            enqueue<T> { event, _, callback ->
+                onEvent?.invoke(event)
+                callback.onResult(
+                    SafetyEvaluationResult.Builder(
+                        SafetyEvaluationResult.DECISION_DENY
+                    ).build()
+                )
+            }
         }
 
         /** Enqueues an expectation that fails with an exception on the next event of type [T]. */
@@ -150,11 +163,9 @@ class TestSafetyEvaluatorService : SafetyEvaluatorService() {
             errorCode: Int = SafetyEvaluatorException.ERROR_INTERNAL,
             errorMessage: String = "Simulated evaluation failure"
         ) {
-            expectations.add(
-                Expectation(T::class.java) { _, callback ->
-                    callback.onError(SafetyEvaluatorException(errorCode, errorMessage))
-                }
-            )
+            enqueue<T> { _, _, callback ->
+                callback.onError(SafetyEvaluatorException(errorCode, errorMessage))
+            }
         }
     }
 }
