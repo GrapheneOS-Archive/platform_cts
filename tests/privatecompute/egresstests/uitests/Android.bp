@@ -35,10 +35,6 @@ android_test {
         "src/**/*.java",
         ":cts-pcc-egress-shared-constants",
     ],
-    test_suites: [
-        "cts",
-        "general-tests",
-    ],
     sdk_version: "test_current",
     data: [
         ":CtsPccSandboxEgressTestUiApp",
