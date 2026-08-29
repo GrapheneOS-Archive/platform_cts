@@ -160,6 +160,11 @@ sealed class CompanionService<T : CompanionService<T>>(
         super.onTrustPairingCanceledFromRemote(associationInfo, cancelIntentSender)
         Log.i(TAG, "$this.onTrustPairingCanceledFromRemote() associationId=${associationInfo.id}")
         receivedTrustPairingCanceledFromRemote.offer(associationInfo.id)
+        try {
+            startIntentSender(cancelIntentSender, null, 0, 0, 0)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to launch cancel trust pairing: ${e.message}")
+        }
     }
 
     override fun onDeviceTrusted(associationInfo: AssociationInfo) {
