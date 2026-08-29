@@ -94,6 +94,127 @@ class RunAllUnitTests(unittest.TestCase):
         run_all_tests._GROUPED_SCENES.values()))
     self._scene_folders_exist(scene_folders)
 
+  def test_scene_gen2_chart_syntax(self):
+    """Ensures _SCENE_GEN2_CHART is a 1-tuple."""
+    self.assertIsInstance(run_all_tests._SCENE_GEN2_CHART, tuple)
+    self.assertEqual(run_all_tests._SCENE_GEN2_CHART, ('scene_gen2_chart',))
+
+  def test_manual_scenes_excluded_from_tablet_scenes(self):
+    """Ensures manual scenes are not in automated _TABLET_SCENES."""
+    self.assertNotIn('scene5', run_all_tests._TABLET_SCENES)
+    self.assertNotIn('scene_wide_gamut', run_all_tests._TABLET_SCENES)
+
+  def test_all_scenes_unique(self):
+    """Ensures _ALL_SCENES contains no duplicates."""
+    self.assertEqual(
+        len(run_all_tests._ALL_SCENES),
+        len(set(run_all_tests._ALL_SCENES)),
+        msg='_ALL_SCENES contains duplicate entries!',
+    )
+
+  def test_grouped_scenes_has_all_aliases(self):
+    """Ensures _GROUPED_SCENES contains all required scene aliases."""
+    expected_aliases = (
+        'scene1', 'scene2', 'scene_extensions', 'scene_tele',
+        run_all_tests._GEN2_SCENES_ALIAS, 'scene_wide_gamut'
+    )
+    for alias in expected_aliases:
+      self.assertIn(alias, run_all_tests._GROUPED_SCENES)
+
+  def test_normalize_and_expand_scenes_prefix_number(self):
+    """Ensures numeric scenes get prefixed with scene."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(['0', '5']),
+        ['scene0', 'scene5'],
+    )
+
+  def test_normalize_and_expand_scenes_prefix_flash_and_ip(self):
+    """Ensures flash and ip scenes get prefixed with scene_."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(['flash', 'ip']),
+        ['scene_flash', 'scene_ip'],
+    )
+
+  def test_normalize_and_expand_scenes_extensions_alias(self):
+    """Ensures extensions alias expands to _EXTENSIONS_SCENES."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(['extensions']),
+        list(run_all_tests._EXTENSIONS_SCENES),
+    )
+
+  def test_normalize_and_expand_scenes_tele_alias(self):
+    """Ensures scene_tele alias expands to _TELE_SCENES."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(['scene_tele']),
+        list(run_all_tests._TELE_SCENES),
+    )
+
+  def test_normalize_and_expand_scenes_tele_individual(self):
+    """Ensures individual tele scenes normalize to full tele path."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(['scene6_tele']),
+        ['scene_tele/scene6_tele'],
+    )
+
+  def test_normalize_and_expand_scenes_grouped_scenes(self):
+    """Ensures scene1 and scene2 group aliases expand correctly."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(['scene1']),
+        ['scene1_1', 'scene1_2', 'scene1_3'],
+    )
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(['scene2']),
+        ['scene2_a', 'scene2_b', 'scene2_c', 'scene2_d', 'scene2_e',
+         'scene2_f', 'scene2_g'],
+    )
+
+  def test_normalize_and_expand_scenes_gen2_scenes_alias(self):
+    """Ensures gen2_scenes alias expands to _GEN2_RIG_SCENES."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(['gen2_scenes']),
+        list(run_all_tests._GEN2_RIG_SCENES),
+    )
+
+  def test_normalize_and_expand_scenes_wide_gamut_alias(self):
+    """Ensures scene_wide_gamut alias expands to _SCENES_WIDE_GAMUT."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(['scene_wide_gamut']),
+        list(run_all_tests._SCENES_WIDE_GAMUT),
+    )
+
+  def test_normalize_and_expand_scenes_multi_scenes_preserved(self):
+    """Ensures multi-scene input preserves all requested scenes."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(
+            ['scene_ip', 'scene_gen2_chart']
+        ),
+        ['scene_ip', 'scene_gen2_chart'],
+    )
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(
+            ['scene_flash', 'sensor_fusion']
+        ),
+        ['scene_flash', 'sensor_fusion'],
+    )
+
+  def test_normalize_and_expand_scenes_deduplication(self):
+    """Ensures duplicate scenes are removed while preserving order."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(
+            ['scene0', 'scene1', 'scene0']
+        ),
+        ['scene0', 'scene1_1', 'scene1_2', 'scene1_3'],
+    )
+
+  def test_normalize_and_expand_scenes_non_prefixed_patterns(self):
+    """Ensures non-prefixed keywords are preserved as-is."""
+    self.assertEqual(
+        run_all_tests.normalize_and_expand_scenes(
+            ['checkerboard', 'sensor_fusion', '<scene-name>']
+        ),
+        ['checkerboard', 'sensor_fusion', '<scene-name>'],
+    )
+
   def test_blank_config_file_contents_invalid_with_all_tablet_scenes(self):
     """Ensures invalid blank config raises error with all tablet scenes."""
     with self.assertRaises(AssertionError):
@@ -271,10 +392,54 @@ class RunAllUnitTests(unittest.TestCase):
     self.assertIn('TEST_BED_MANUAL', str(config_file_contents))
     self.assertEqual(len(config_file_contents['TestBeds']), 1)
 
+  def test_tablet_config_file_contents_valid_with_scene2_group(self):
+    """Ensures tablet config is valid with grouped scene2."""
+    expanded_scenes = run_all_tests.normalize_and_expand_scenes(['scene2'])
+    config_file_contents = run_all_tests.get_config_file_contents_for_scenes(
+        self.tablet_scenes_config_file_contents, expanded_scenes
+    )
+    self.assertIn('TEST_BED_TABLET_SCENES', str(config_file_contents))
+    self.assertEqual(len(config_file_contents['TestBeds']), 1)
+
+  def test_tablet_config_file_contents_valid_with_scene_wide_gamut(self):
+    """Ensures tablet config is valid with scene_wide_gamut."""
+    config_file_contents = run_all_tests.get_config_file_contents_for_scenes(
+        self.tablet_scenes_config_file_contents, ['scene_wide_gamut']
+    )
+    self.assertIn('TEST_BED_TABLET_SCENES', str(config_file_contents))
+    self.assertEqual(len(config_file_contents['TestBeds']), 1)
+
+  def test_sf_gen2_config_valid_with_scene_ip_and_gen2_chart(self):
+    """Ensures Gen2 config is valid with scene_ip and scene_gen2_chart."""
+    config_file_contents = run_all_tests.get_config_file_contents_for_scenes(
+        self.sensor_fusion_and_gen2_config_file_contents,
+        ['scene_ip', 'scene_gen2_chart']
+    )
+    self.assertIn('TEST_BED_GEN2', str(config_file_contents))
+    self.assertEqual(len(config_file_contents['TestBeds']), 1)
+
+  def test_sf_gen2_config_invalid_with_scene5(self):
+    """Ensures Gen2 and SF config is invalid with manual scene5."""
+    with self.assertRaises(AssertionError):
+      run_all_tests.get_config_file_contents_for_scenes(
+          self.sensor_fusion_and_gen2_config_file_contents,
+          run_all_tests.normalize_and_expand_scenes(['5'])
+      )
+
+  def test_tablet_sf_config_invalid_with_scene_ip_and_gen2_chart(self):
+    """Ensures tablet and SF config is invalid with scene_ip and gen2_chart."""
+    with self.assertRaises(AssertionError):
+      run_all_tests.get_config_file_contents_for_scenes(
+          self.tablet_and_sensor_fusion_config_file_contents,
+          ['scene_ip', 'scene_gen2_chart']
+      )
+
 
 if __name__ == '__main__':
   suite = unittest.TestSuite()
-  suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(RunAllUnitTests))
+  suite.addTests(
+      unittest.defaultTestLoader.loadTestsFromTestCase(RunAllUnitTests)
+  )
   suite.addTests(
       unittest.defaultTestLoader.discover(
           os.path.dirname(__file__), pattern='*_test.py'

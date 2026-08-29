@@ -23,6 +23,9 @@ public final class HomeTestConstants {
     /** The message displayed by the home app and verified by the test. */
     public static final String HOME_APP_MESSAGE = "Home, Sweet Home!";
 
+    /** Name of the helper home app. */
+    public static final String HELPER_APP_NAME = "CtsVerifierHomeApp";
+
     /** Package name of the helper home app. */
     public static final String HELPER_APP_PKG = "com.android.cts.verifierhomeapp";
 

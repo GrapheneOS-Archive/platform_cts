@@ -55,13 +55,18 @@ public final class HomeScreenFeatureTestActivity extends PassFailButtons.Activit
                 hasHomeFeature
                         ? getString(
                                 R.string.home_screen_feature_test_instructions_positive,
-                                HomeTestConstants.HOME_APP_MESSAGE)
-                        : getString(R.string.home_screen_feature_test_instructions_negative);
+                                HomeTestConstants.HOME_APP_MESSAGE,
+                                HomeTestConstants.HELPER_APP_NAME)
+                        : getString(
+                                R.string.home_screen_feature_test_instructions_negative,
+                                HomeTestConstants.HELPER_APP_NAME,
+                                HomeTestConstants.HELPER_APP_PKG);
         instructions.setText(instructionText);
 
         if (!hasHomeFeature) {
-            launchSettingsButton.setVisibility(View.GONE);
+            launchSettingsButton.setText(R.string.home_screen_verify_home_settings);
             triggerAutoVerification();
+            launchSettingsButton.setOnClickListener(v -> triggerAutoVerification());
         } else {
             launchSettingsButton.setOnClickListener(
                     v -> {

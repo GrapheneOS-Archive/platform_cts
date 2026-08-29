@@ -974,9 +974,8 @@ def launch_and_take_capture(dut, pkg_name, camera_facing, log_path,
     more_obj = dut.ui(text=MORE_BUTTON_TXT)
     if more_obj.wait.exists(timeout=WAIT_INTERVAL_FIVE_SECONDS):
       # Exclude the mode scroll text which is not the pop-up we want
-      resource_name = more_obj.resource_id
-      if 'scroll' not in resource_name:
-        logging.debug('Clicking pop-up More button (resource: %s)', resource_name)
+      if not dut.ui(scrollable=True).child(text=MORE_BUTTON_TXT).exists:
+        logging.debug('Clicking pop-up More button')
         more_obj.click.wait()
       else:
         logging.debug('Skipping scroll menu More button')

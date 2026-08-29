@@ -19,6 +19,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.app.AppOpEnum;
+import android.app.ProcessStateEnum;
 import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
@@ -175,6 +176,12 @@ public class UidAtomTests extends DeviceTestCase implements IBuildReceiver {
             assertThat(atoms.get(0).getProcessName())
                     .isEqualTo(DeviceUtils.STATSD_ATOM_TEST_PKG + ":lmk_victim");
             assertThat(atoms.get(0).getOomAdjScore()).isGreaterThan(0);
+            assertThat(atoms.get(0).getProcessState())
+                    .isNotEqualTo(ProcessStateEnum.PROCESS_STATE_UNKNOWN);
+            assertThat(atoms.get(0).getProcessState())
+                    .isNotEqualTo(ProcessStateEnum.PROCESS_STATE_UNSPECIFIED);
+            assertThat(atoms.get(0).getProcessState())
+                    .isNotEqualTo(ProcessStateEnum.PROCESS_STATE_NONEXISTENT);
         }
     }
 

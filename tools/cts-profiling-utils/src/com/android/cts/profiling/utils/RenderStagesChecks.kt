@@ -107,8 +107,8 @@ fun checkQueueSubmitsStrictlyMonotonicallyIncreasing(
         queueSubmits.stream().map(QueueSubmitEvent::submissionId).toList()
     errorCollector.checkThat(
         "The queue submit IDs are not strictly monotonically increasing.",
-        queueSubmissionIds.stream().sorted().distinct().toList(),
-        Is(queueSubmissionIds),
+        queueSubmissionIds,
+        Is(queueSubmissionIds.stream().sorted().distinct().toList()),
     )
 }
 

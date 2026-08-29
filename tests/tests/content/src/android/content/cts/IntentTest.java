@@ -57,7 +57,6 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.platform.test.ravenwood.RavenwoodRule;
-import android.security.Flags;
 import android.test.mock.MockContext;
 import android.util.AttributeSet;
 import android.util.Xml;
@@ -2282,7 +2281,6 @@ public class IntentTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_PREVENT_INTENT_REDIRECT)
     public void testRemoveLaunchSecurityProtection() {
         Intent intent = new Intent(TEST_ACTION);
         intent.setCreatorToken(new Binder());
