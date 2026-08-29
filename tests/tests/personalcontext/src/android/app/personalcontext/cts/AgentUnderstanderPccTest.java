@@ -31,6 +31,7 @@ import android.os.Process;
 import android.personalcontext.cts.testapp.UnderstanderTestServiceClient;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.service.personalcontext.Flags;
+import android.service.personalcontext.cts.EnableComponentRule;
 import android.service.personalcontext.cts.EnableUnderstanderRule.ExcludeEnableUnderstander;
 import android.service.personalcontext.cts.UnderstanderTestUtils;
 
@@ -40,6 +41,7 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -66,6 +68,14 @@ public class AgentUnderstanderPccTest extends ContextHintFlowTestBase {
             new ComponentName(
                     TEST_APP_PACKAGE_NAME,
                     "android.personalcontext.cts.testapp.components.NonPccTestUnderstanderService");
+
+    @Rule
+    public final EnableComponentRule mEnableNonPccUnderstanderComponentRule =
+            new EnableComponentRule(NON_PCC_UNDERSTANDER_COMPONENT);
+
+    @Rule
+    public final EnableComponentRule mEnablePccUnderstanderComponentRule =
+            new EnableComponentRule(UNDERSTANDER_COMPONENT);
 
     private PersonalContextManager mPersonalContextManager;
 
@@ -224,17 +234,21 @@ public class AgentUnderstanderPccTest extends ContextHintFlowTestBase {
 
             // 1. Attempt to enable the non-PCC understander (lacks
             // android:privateComputeCore="true")
-            UnderstanderTestUtils.setUnderstanderEnabled(NON_PCC_UNDERSTANDER_COMPONENT, true);
+            UnderstanderTestUtils.setUnderstanderEnabled(
+                    mContext.getUserId(), NON_PCC_UNDERSTANDER_COMPONENT, true);
 
             // 2. Enable the PCC-enabled understander (has android:privateComputeCore="true")
-            UnderstanderTestUtils.setUnderstanderEnabled(UNDERSTANDER_COMPONENT, true);
+            UnderstanderTestUtils.setUnderstanderEnabled(
+                    mContext.getUserId(), UNDERSTANDER_COMPONENT, true);
 
             // 3. Await callback triggering when UNDERSTANDER_COMPONENT becomes enabled
             assertThat(latch.await(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
         } finally {
             mPersonalContextManager.unregisterUnderstanderCallback(callback);
-            UnderstanderTestUtils.setUnderstanderEnabled(NON_PCC_UNDERSTANDER_COMPONENT, false);
-            UnderstanderTestUtils.setUnderstanderEnabled(UNDERSTANDER_COMPONENT, false);
+            UnderstanderTestUtils.setUnderstanderEnabled(
+                    mContext.getUserId(), NON_PCC_UNDERSTANDER_COMPONENT, false);
+            UnderstanderTestUtils.setUnderstanderEnabled(
+                    mContext.getUserId(), UNDERSTANDER_COMPONENT, false);
             setAssistantRole(false, /* awaitUnderstanderChange= */ false);
         }
     }

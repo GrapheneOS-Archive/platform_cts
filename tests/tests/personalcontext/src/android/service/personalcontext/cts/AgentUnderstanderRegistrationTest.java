@@ -59,6 +59,7 @@ import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.RuleChain;
 import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
 import org.junit.runners.model.Statement;
@@ -120,19 +121,26 @@ public class AgentUnderstanderRegistrationTest {
                         }
                     };
 
-    @Rule
-    public final SettingsStateChangerRule mEnabledUnderstandersRule =
-            new SettingsStateChangerRule(
-                    InstrumentationRegistry.getInstrumentation().getTargetContext(),
-                    "personal_context_enabled_understander_components",
-                    null);
+    private static final String SETTINGS_KEY_ENABLED_UNDERSTANDERS =
+            "personal_context_enabled_understander_components";
+    private static final String SETTINGS_KEY_PREVIOUSLY_ENABLED_UNDERSTANDERS =
+            "personal_context_previously_enabled_understander_components";
 
     @Rule
-    public final SettingsStateChangerRule mPreviouslyEnabledUnderstandersRule =
-            new SettingsStateChangerRule(
-                    InstrumentationRegistry.getInstrumentation().getTargetContext(),
-                    "personal_context_previously_enabled_understander_components",
-                    null);
+    public final TestRule mSettingsRule =
+            (base, description) -> {
+                final Context context =
+                        InstrumentationRegistry.getInstrumentation().getTargetContext();
+                return RuleChain.outerRule(
+                                new SettingsStateChangerRule(
+                                        context, SETTINGS_KEY_ENABLED_UNDERSTANDERS, null))
+                        .around(
+                                new SettingsStateChangerRule(
+                                        context,
+                                        SETTINGS_KEY_PREVIOUSLY_ENABLED_UNDERSTANDERS,
+                                        null))
+                        .apply(base, description);
+            };
 
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
     private Context mContext;
