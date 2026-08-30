@@ -22,6 +22,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.SearchCondition
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -89,17 +90,21 @@ open class CompanionDeviceManagerUi(private val ui: UiDevice) {
     fun clickNegativeButton() = click(NEGATIVE_BUTTON, "Negative button")
 
     fun clickNegativeButtonMultipleDevices() {
-        ui.wait(Until.findObject(CONFIRMATION_UI), 2.seconds.inWholeMilliseconds)?.let {
-            // swipe up (or scroll down) until cancel button is enabled
-            val startTime = SystemClock.uptimeMillis()
-            var elapsedTime = 0L
-            // UiDevice.hasObject() takes a long time for some reason so wait at least 10 seconds
-            while (!ui.hasObject(NEGATIVE_BUTTON_MULTIPLE_DEVICES) &&
-                elapsedTime < 10.seconds.inWholeMilliseconds
-            ) {
-                it.swipe(Direction.UP, 1.0F)
-                elapsedTime = SystemClock.uptimeMillis() - startTime
+        ui.wait(Until.findObject(CONFIRMATION_UI), 2.seconds.inWholeMilliseconds)
+        // swipe up (or scroll down) until cancel button is enabled
+        val startTime = SystemClock.uptimeMillis()
+        var elapsedTime = 0L
+        // UiDevice.hasObject() takes a long time for some reason so wait at least 10 seconds
+        while (!ui.hasObject(NEGATIVE_BUTTON_MULTIPLE_DEVICES) &&
+            elapsedTime < 10.seconds.inWholeMilliseconds
+        ) {
+            try {
+                ui.findObject(CONFIRMATION_UI)?.swipe(Direction.UP, 1.0F)
+            } catch (e: StaleObjectException) {
+                // Ignore stale node during animation; next iteration will re-query
             }
+            sleep(0.2.seconds.inWholeMilliseconds)
+            elapsedTime = SystemClock.uptimeMillis() - startTime
         }
         click(NEGATIVE_BUTTON_MULTIPLE_DEVICES, "Negative button for multiple devices")
     }
@@ -116,37 +121,41 @@ open class CompanionDeviceManagerUi(private val ui: UiDevice) {
 
     fun scrollToBottom(selector: BySelector = CONFIRMATION_UI) {
         // Perform the swipe and check for the button.
-        fun scrollAndCheckButton(scrollableObject: UiObject2?, positiveButtonCheck: () -> Boolean) {
-            scrollableObject?.let {
-                val startTime = SystemClock.uptimeMillis()
-                var elapsedTime = 0L
-                while (elapsedTime < 5.seconds.inWholeMilliseconds) {
-                    it.swipe(Direction.UP, 1.0F)
-                    if (positiveButtonCheck()) {
-                        break
-                    }
-                    sleep(0.2.seconds.inWholeMilliseconds)
-                    elapsedTime = SystemClock.uptimeMillis() - startTime
+        fun scrollAndCheckButton(targetSelector: BySelector, positiveButtonCheck: () -> Boolean) {
+            val startTime = SystemClock.uptimeMillis()
+            var elapsedTime = 0L
+            while (elapsedTime < 5.seconds.inWholeMilliseconds) {
+                val isDone = try {
+                    positiveButtonCheck()
+                } catch (e: StaleObjectException) {
+                    false
                 }
+                if (isDone) {
+                    break
+                }
+                try {
+                    ui.findObject(targetSelector)?.swipe(Direction.UP, 1.0F)
+                } catch (e: StaleObjectException) {
+                    // Ignore stale node during animation; next iteration will re-query
+                }
+                sleep(0.2.seconds.inWholeMilliseconds)
+                elapsedTime = SystemClock.uptimeMillis() - startTime
             }
         }
 
         // First, swipe the CDM dialog down to ensure reached the end.
-        scrollAndCheckButton(
-            ui.wait(Until.findObject(selector), 2.seconds.inWholeMilliseconds)
-        ) {
+        ui.wait(Until.findObject(selector), 2.seconds.inWholeMilliseconds)
+        scrollAndCheckButton(selector) {
             ui.hasObject(POSITIVE_BUTTON) && ui.hasObject(NEGATIVE_BUTTON)
         }
 
-        // Can return here since no permission list in system transfer dialog.
-        if (selector == SYSTEM_DATA_TRANSFER_CONFIRMATION_UI) return
-
         // Second, scroll the permission list until both the Allow and Deny buttons are enabled.
-        scrollAndCheckButton(
-            ui.wait(Until.findObject(SCROLLABLE_PERMISSION_LIST), 2.seconds.inWholeMilliseconds)
-        ) {
+        if (!ui.hasObject(SCROLLABLE_PERMISSION_LIST)) return
+
+        scrollAndCheckButton(SCROLLABLE_PERMISSION_LIST) {
             ui.hasObject(POSITIVE_BUTTON) &&
-                    ui.hasObject(NEGATIVE_BUTTON) && waitUntilNegativeButtonAppeared().isEnabled
+                    ui.hasObject(NEGATIVE_BUTTON) &&
+                    ui.findObject(NEGATIVE_BUTTON)?.isEnabled == true
         }
     }
 

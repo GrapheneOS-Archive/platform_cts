@@ -132,10 +132,10 @@ public class AgentUnderstanderRegistrationTest {
                 final Context context =
                         InstrumentationRegistry.getInstrumentation().getTargetContext();
                 return RuleChain.outerRule(
-                                new SettingsStateChangerRule(
+                                new SafeSettingsStateChangerRule(
                                         context, SETTINGS_KEY_ENABLED_UNDERSTANDERS, null))
                         .around(
-                                new SettingsStateChangerRule(
+                                new SafeSettingsStateChangerRule(
                                         context,
                                         SETTINGS_KEY_PREVIOUSLY_ENABLED_UNDERSTANDERS,
                                         null))

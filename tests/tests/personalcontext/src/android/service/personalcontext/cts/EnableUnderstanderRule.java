@@ -104,10 +104,10 @@ public final class EnableUnderstanderRule implements TestRule {
                 RuleChain.outerRule(
                                 // Reset settings state as this is commonly modified during
                                 // development.
-                                new SettingsStateChangerRule(
+                                new SafeSettingsStateChangerRule(
                                         context, SECURE_SETTINGS_KEY_ENABLED_UNDERSTANDERS, null))
                         .around(
-                                new SettingsStateChangerRule(
+                                new SafeSettingsStateChangerRule(
                                         context,
                                         SECURE_SETTINGS_KEY_PREVIOUSLY_ENABLED_UNDERSTANDERS,
                                         null))

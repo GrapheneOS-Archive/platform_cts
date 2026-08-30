@@ -57,6 +57,7 @@ import com.google.common.collect.Range;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -75,6 +76,10 @@ import java.util.concurrent.Executors;
 public class VibratorTest {
     private static final String SYSTEM_VIBRATOR_LABEL = "SystemVibrator";
     private static final float TEST_TOLERANCE = 1e-5f;
+
+    @ClassRule
+    public static final XrVibrationSettingsRule sXrVibrationSettingsRule =
+            new XrVibrationSettingsRule();
 
     @Rule(order = 0)
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
