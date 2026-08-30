@@ -72,7 +72,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -224,7 +223,6 @@ class AgentTaskInteractiveTest {
     }
 
     @Test
-    @Ignore("b/535146596")
     @Interactive
     @ApiTest(
         apis = [
