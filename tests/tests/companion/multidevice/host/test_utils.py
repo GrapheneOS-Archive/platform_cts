@@ -34,6 +34,13 @@ def assume_not_watch(device: android_device.AndroidDevice):
     asserts.skip_if(device.cdm.isWatch(), 'Cannot create association as a watch.')
 
 
+def assume_not_automotive(device: android_device.AndroidDevice):
+    """
+    Check if device is automotive
+    """
+    asserts.skip_if(device.cdm.isAutomotive(), 'Cannot create association as an automotive device.')
+
+
 def assert_build_types_match(primary: android_device.AndroidDevice, secondary: android_device.AndroidDevice):
     """
     Check if both devices are on the same build type (debuggable vs prod)
