@@ -1355,6 +1355,7 @@ class VirtualDeviceMirroringTest {
                     .setMirroringDisplayConfig(mirroringConfig)
 
             val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+            rule.assumeActivityLaunchSupported(virtualDisplay.display.displayId)
 
             // Verify activity is initially on the default display, but mirrored.
             assertActivityOnDisplay(activityComponent, userHelper.mainDisplayId)
@@ -1482,6 +1483,7 @@ class VirtualDeviceMirroringTest {
                 )
 
         val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+        rule.assumeActivityLaunchSupported(virtualDisplay.display.displayId)
 
         assertThrows(IllegalArgumentException::class.java) {
             virtualDevice.transferMirroredTasksToVirtualDisplay(virtualDisplay.display.displayId)
