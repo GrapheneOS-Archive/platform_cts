@@ -224,6 +224,8 @@ class AppInteractionSessionExecutionTest {
     }
 
     @Test
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
         Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
