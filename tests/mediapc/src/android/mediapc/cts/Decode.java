@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.concurrent.Callable;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.LockSupport;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -136,6 +137,7 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
            boolean secureMode) {
         super(mediaType, testFile, codecName, secureMode);
         mIsAsync = isAsync;
+        mInitialFramesToIgnoreCount = mediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1) ? 8 : 1;
         mSurface = MediaCodec.createPersistentInputSurface();
         mOwnsSurface = true;
     }
@@ -147,6 +149,7 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
     Decode(String mediaType, String testFile, String codecName, Surface surface, boolean isAsync) {
         super(mediaType, testFile, codecName, false);
         mIsAsync = isAsync;
+        mInitialFramesToIgnoreCount = mediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1) ? 8 : 1;
         mSurface = surface;
         mOwnsSurface = false;
     }
@@ -207,21 +210,24 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
             mCodec.releaseOutputBuffer(bufferIndex, false);
             return;
         }
-
         long nowUs = System.nanoTime() / 1000;
-        int initialDelay = mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1) ? 8 : 0;
 
-        if (outputCount == 0) {
-            // delay rendering the first frame by the specific delay
-            mRenderedStartTimeUs = nowUs + initialDelay * EACH_FRAME_TIME_INTERVAL_US;
+        if (outputCount < mInitialFramesToIgnoreCount) {
+            mCodec.releaseOutputBuffer(bufferIndex, true);
+            return;
         }
 
-        if (nowUs > getRenderedTimeUs(outputCount + 1)) {
+        if (outputCount == mInitialFramesToIgnoreCount) {
+            mRenderedStartTimeUs = nowUs;
+        }
+
+        int frameIndex = outputCount - mInitialFramesToIgnoreCount;
+        if (nowUs > getRenderedTimeUs(frameIndex + 1)) {
             // If the current sample timeStamp is greater than the actual presentation timeStamp
             // of the next sample, we will consider it as a frame drop and don't render.
             mFrameDrops++;
             mCodec.releaseOutputBuffer(bufferIndex, false);
-        } else if (nowUs > getRenderedTimeUs(outputCount)) {
+        } else if (nowUs > getRenderedTimeUs(frameIndex)) {
             // If the current sample timeStamp is greater than the actual presentation timeStamp
             // of the current sample, we can render it.
             mCodec.releaseOutputBuffer(bufferIndex, true);
@@ -230,13 +236,10 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
             // We are okay with directly rendering the sample if we are less by not more than
             // half of one sample duration. Otherwise we sleep for how much more we are less
             // than the half of one sample duration.
-            if ((getRenderedTimeUs(outputCount) - nowUs) > (EACH_FRAME_TIME_INTERVAL_US / 2)) {
-                try {
-                    Thread.sleep(((getRenderedTimeUs(outputCount) - nowUs)
-                            - (EACH_FRAME_TIME_INTERVAL_US / 2)) / 1000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
+            long waitUs = (getRenderedTimeUs(frameIndex) - nowUs)
+                    - (EACH_FRAME_TIME_INTERVAL_US / 2);
+            if (waitUs > 0) {
+                LockSupport.parkNanos(waitUs * 1000);
             }
             mCodec.releaseOutputBuffer(bufferIndex, true);
         }
@@ -244,7 +247,7 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
 
     @Override
     protected void resetContext(boolean isAsync, boolean signalEOSWithLastFrame) {
-        mInitialFramesToIgnoreCount = 1;
+        mInitialFramesToIgnoreCount = mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1) ? 8 : 1;
         mStartTimeMillis = 0;
         mEndTimeMillis = 0;
         mFrameDrops = 0;
