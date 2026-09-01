@@ -32,8 +32,10 @@ import android.util.Pair;
 
 import androidx.annotation.NonNull;
 
-import com.android.compatibility.common.util.ShellIdentityUtils;
+import android.app.UiAutomation;
+import androidx.test.platform.app.InstrumentationRegistry;
 
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -120,6 +122,52 @@ public class MockCentralizedNetworkAgent {
         }
     }
 
+    private static interface ThrowingSupplier<T> {
+        T get() throws Exception;
+    }
+
+    private static interface ThrowingRunnable {
+        void run() throws Exception;
+    }
+
+    private static <T> T invokeWithShellPermissions(ThrowingSupplier<T> supplier) {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        Set<String> adopted = uiAutomation.getAdoptedShellPermissions();
+        try {
+            uiAutomation.adoptShellPermissionIdentity();
+            return supplier.get();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            if (adopted == UiAutomation.ALL_PERMISSIONS) {
+                uiAutomation.adoptShellPermissionIdentity();
+            } else if (adopted != null && !adopted.isEmpty()) {
+                uiAutomation.adoptShellPermissionIdentity(adopted.toArray(new String[0]));
+            } else {
+                uiAutomation.dropShellPermissionIdentity();
+            }
+        }
+    }
+
+    private static void invokeWithShellPermissionsNoReturn(ThrowingRunnable runnable) {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        Set<String> adopted = uiAutomation.getAdoptedShellPermissions();
+        try {
+            uiAutomation.adoptShellPermissionIdentity();
+            runnable.run();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            if (adopted == UiAutomation.ALL_PERMISSIONS) {
+                uiAutomation.adoptShellPermissionIdentity();
+            } else if (adopted != null && !adopted.isEmpty()) {
+                uiAutomation.adoptShellPermissionIdentity(adopted.toArray(new String[0]));
+            } else {
+                uiAutomation.dropShellPermissionIdentity();
+            }
+        }
+    }
+
     public static void setNetworkAgentInfo(
             Context context, IRadioDataImpl[] iRadioDataImpls, int numOfPhone) throws Exception {
         Log.e(TAG, "setNetworkAgentInfo(): enter");
@@ -150,10 +198,7 @@ public class MockCentralizedNetworkAgent {
         // 2. Collect PreciseDataConnectionStates from TelephonyManager callbacks
         List<Pair<Integer, PreciseDataConnectionState>> connectionStates = new ArrayList<>();
         List<SubscriptionInfo> subInfos =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(
-                        sm,
-                        (subscriptionManager) ->
-                                subscriptionManager.getActiveSubscriptionInfoList());
+                invokeWithShellPermissions(() -> sm.getActiveSubscriptionInfoList());
         if (subInfos != null && !subInfos.isEmpty()) {
             LinkedBlockingQueue<Pair<Integer, PreciseDataConnectionState>> queue =
                     new LinkedBlockingQueue<>();
@@ -167,10 +212,8 @@ public class MockCentralizedNetworkAgent {
                 PreciseDataConnectionStateListener listener =
                         new PreciseDataConnectionStateListener(subId, queue, latch);
                 listeners.add(listener);
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        subTm,
-                        (tmInstance) ->
-                                tmInstance.registerTelephonyCallback(callbackExecutor, listener));
+                invokeWithShellPermissionsNoReturn(
+                        () -> subTm.registerTelephonyCallback(callbackExecutor, listener));
             }
 
             // Wait for callbacks.
@@ -186,8 +229,8 @@ public class MockCentralizedNetworkAgent {
                 int subId = subInfos.get(i).getSubscriptionId();
                 TelephonyManager subTm = tm.createForSubscriptionId(subId);
                 final PreciseDataConnectionStateListener listener = listeners.get(i);
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                        subTm, (tmInstance) -> tmInstance.unregisterTelephonyCallback(listener));
+                invokeWithShellPermissionsNoReturn(
+                        () -> subTm.unregisterTelephonyCallback(listener));
             }
 
             callbackExecutor.shutdown();
