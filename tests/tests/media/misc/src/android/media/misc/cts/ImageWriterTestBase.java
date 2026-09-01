@@ -295,6 +295,26 @@ public class ImageWriterTestBase {
         return false;
     }
 
+    protected boolean has10BitYuvEncoderForMime(String mediaType) {
+        for (MediaCodecInfo info : sMCL.getCodecInfos()) {
+            if (info.isEncoder()) {
+                try {
+                    MediaCodecInfo.CodecCapabilities caps = info.getCapabilitiesForType(mediaType);
+                    for (int colorFormat : caps.colorFormats) {
+                        if (colorFormat == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUVP010) {
+                            Log.i(TAG, "found 10-bit YUV codec " + info.getName()
+                                    + " for mime " + mediaType);
+                            return true;
+                        }
+                    }
+                } catch (IllegalArgumentException e) {
+                    // MIME not supported on this codec, continue
+                }
+            }
+        }
+        return false;
+    }
+
     protected void drawFrame(int width, int height) {
         mInputEglSurface.makeCurrent();
         generateSurfaceFrame(mInputIndex, width, height);
