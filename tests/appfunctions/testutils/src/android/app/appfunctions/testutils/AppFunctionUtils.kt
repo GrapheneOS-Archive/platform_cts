@@ -408,6 +408,24 @@ object AppFunctionUtils {
     }
 
     /**
+     * Runs [runnable] with interaction between [agentPackage] and [appPackages] allowlisted,
+     * with the given [agentMetadata].
+     */
+    suspend fun runWithInteractionAllowlistedWithAgentMetadata(
+        agentPackage: TestAllowlistPackage,
+        agentMetadata: Pair<String, Boolean>,
+        appPackages: List<TestAllowlistPackage>,
+        runnable: suspend () -> Unit,
+    ) {
+        setInteractionAllowlistWithAgentMetadata(agentPackage, agentMetadata, appPackages)
+        try {
+            runnable.invoke()
+        } finally {
+            clearInteractionAllowlist()
+        }
+    }
+
+    /**
      * The package that can be used to add to AppFunction allowlist.
      *
      * To retrieve the certificate for a test APK,
