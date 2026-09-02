@@ -23,6 +23,9 @@ import java.lang.annotation.RetentionPolicy;
 
 /** Event definitions for test app event listeners. */
 public final class TestAppEvents {
+    public static final String EXTRA_CHOSEN_ACTION_INTENT =
+            "android.personalcontext.cts.testapp.extra.CHOSEN_ACTION_INTENT";
+
     public static final int EVENT_UNKNOWN = 0;
     public static final int EVENT_CONSENT_INTRO_LAUNCHED = 1;
     public static final int EVENT_EMPTY_ACTIVITY_RESUMED = 2;

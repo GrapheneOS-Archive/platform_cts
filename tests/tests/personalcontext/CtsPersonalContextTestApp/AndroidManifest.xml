@@ -190,6 +190,16 @@
 
         <!-- Empty activity -->
         <activity android:name="android.personalcontext.cts.testapp.components.EmptyActivity"
+            android:label="Test Agent Task"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.app.action.AGENT_TASK_MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Prompt Disambiguation activity -->
+        <activity android:name="android.personalcontext.cts.testapp.components.PromptDisambiguationActivity"
             android:exported="true" />
     </application>
 </manifest>
