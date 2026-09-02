@@ -73,7 +73,7 @@ class StatsDeviceTest {
     @Before
     fun before() {
         assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS))
-        SystemUtil.runShellCommandOrThrow(
+        SystemUtil.runShellCommand(
             "appwidget grantbind --package ${context.packageName} --user ${context.user.identifier}"
         )
         TestAppWidgetProvider.updates.value = 0
@@ -82,7 +82,7 @@ class StatsDeviceTest {
 
     @After
     fun after() {
-        SystemUtil.runShellCommandOrThrow(
+        SystemUtil.runShellCommand(
             "appwidget revokebind --package ${context.packageName} " +
                 "--user ${context.user.identifier}"
         )
