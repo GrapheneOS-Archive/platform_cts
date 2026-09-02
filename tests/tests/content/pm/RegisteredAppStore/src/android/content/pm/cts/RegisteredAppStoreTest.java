@@ -25,6 +25,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.AppOpsManager;
 import android.app.PendingIntent;
@@ -48,6 +49,7 @@ import android.os.FileUtils;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
+import android.os.UserManager;
 import android.os.allowlist.AllowlistManager;
 import android.permission.flags.Flags;
 import android.platform.test.annotations.AppModeFull;
@@ -310,6 +312,8 @@ public class RegisteredAppStoreTest {
 
     @Test
     public void testIsInstallingRegisteredAppStore_crossUserSession_filtered() throws Exception {
+        assumeTrue("Device does not support multiple users", UserManager.supportsMultipleUsers());
+
         allowlistPackageWithMetadata(
                 REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
         try (var user = TestApis.users().createUser().createAndStart()) {
