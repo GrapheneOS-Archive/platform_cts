@@ -25,6 +25,7 @@
     </queries>
 
     <application
+        android:debuggable="true"
         android:testOnly="true">
 
         <!-- Control harness -->
