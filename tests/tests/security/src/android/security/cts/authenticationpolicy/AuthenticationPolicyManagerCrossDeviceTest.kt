@@ -63,7 +63,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val TIMEOUT_MS = 5000L
+// TODO(b/556845339): Improve wait time in the next release by adding a deadline parameter to
+// the API or using a new CDM API that isn't yet available, rather than waiting for the full retry
+// timeout.
+private const val TIMEOUT_MS = 15000L
 
 /**
  * Tests for AuthenticationPolicyManager's cross device authentication framework.
