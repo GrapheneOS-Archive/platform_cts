@@ -75,6 +75,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.annotations.EnsureUnlocked;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.PollingCheck;
 
@@ -95,6 +96,11 @@ import java.util.concurrent.atomic.AtomicReference;
     Flags.FLAG_SURFACE_BASED_WORKFLOWS
 })
 @EnsureUnlocked
+@EnsureHasPermission({
+    Manifest.permission.PERSONAL_CONTEXT_HOST_INSIGHT_SURFACE,
+    Manifest.permission.PERSONAL_CONTEXT_PUBLISH_HINTS,
+    Manifest.permission.PERSONAL_CONTEXT_RECEIVE_INSIGHTS
+})
 public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
     private static final String TAG = "EmbeddedVisualizerWorkflowTest";
     private static final String TEST_VISUALIZER_TEXT = "CTS Visualizer Content";
@@ -116,15 +122,6 @@ public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
     @Override
     public void setUp() throws Exception {
         super.setUp();
-        // Use adoptShellPermissionIdentity for these privileged permissions so we don't need to
-        // pre-grant these permissions to the shell. Note that EnsureHasPermission does not work the
-        // same way and will not work without pre-grants.
-        mInstrumentation
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.PERSONAL_CONTEXT_HOST_INSIGHT_SURFACE,
-                        Manifest.permission.PERSONAL_CONTEXT_PUBLISH_HINTS,
-                        Manifest.permission.PERSONAL_CONTEXT_RECEIVE_INSIGHTS);
 
         final DisplayManager displayManager = mContext.getSystemService(DisplayManager.class);
         final Display defaultDisplay = displayManager.getDisplay(Display.DEFAULT_DISPLAY);
@@ -144,7 +141,6 @@ public class EmbeddedVisualizerWorkflowTest extends ContextHintFlowTestBase {
     @Override
     public void tearDown() throws Exception {
         mTestServiceClient.clearVisualizerRemoteViews();
-        mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
         super.tearDown();
     }
 

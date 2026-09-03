@@ -37,8 +37,9 @@ import android.service.personalcontext.cts.UnderstanderTestUtils;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
-import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -63,6 +64,7 @@ import java.util.concurrent.TimeUnit;
     Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE,
 })
 @RunWith(BedsteadJUnit4.class)
+@EnsureHasPermission(Manifest.permission.PERSONAL_CONTEXT_PUBLISH_HINTS)
 public class AgentUnderstanderPccTest extends ContextHintFlowTestBase {
     private static final ComponentName NON_PCC_UNDERSTANDER_COMPONENT =
             new ComponentName(
@@ -87,9 +89,7 @@ public class AgentUnderstanderPccTest extends ContextHintFlowTestBase {
     }
 
     private void publishHint(ContextHint hint) {
-        SystemUtil.runWithShellPermissionIdentity(
-                () -> mPersonalContextManager.publishTriggeringHint(List.of(hint)),
-                Manifest.permission.PERSONAL_CONTEXT_PUBLISH_HINTS);
+        mPersonalContextManager.publishTriggeringHint(List.of(hint));
     }
 
     private void setAssistantRole(boolean enabled) throws Exception {
@@ -98,64 +98,60 @@ public class AgentUnderstanderPccTest extends ContextHintFlowTestBase {
 
     private void setAssistantRole(boolean enabled, boolean awaitUnderstanderChange)
             throws Exception {
-        final RoleManager roleManager = mContext.getSystemService(RoleManager.class);
-        final CountDownLatch roleLatch = new CountDownLatch(1);
-        final OnRoleHoldersChangedListener roleListener =
-                (roleName, user) -> {
-                    if (RoleManager.ROLE_ASSISTANT.equals(roleName)) {
-                        roleLatch.countDown();
-                    }
-                };
-        SystemUtil.runWithShellPermissionIdentity(
-                () ->
-                        roleManager.addOnRoleHoldersChangedListenerAsUser(
-                                mContext.getMainExecutor(), roleListener, Process.myUserHandle()),
-                Manifest.permission.OBSERVE_ROLE_HOLDERS);
+        try (PermissionContext ignored =
+                TestApis.permissions()
+                        .withPermission(
+                                Manifest.permission.OBSERVE_ROLE_HOLDERS,
+                                Manifest.permission.MANAGE_ROLE_HOLDERS,
+                                Manifest.permission.INTERACT_ACROSS_USERS_FULL,
+                                Manifest.permission.BYPASS_ROLE_QUALIFICATION)) {
+            final RoleManager roleManager = mContext.getSystemService(RoleManager.class);
+            final CountDownLatch roleLatch = new CountDownLatch(1);
+            final OnRoleHoldersChangedListener roleListener =
+                    (roleName, user) -> {
+                        if (RoleManager.ROLE_ASSISTANT.equals(roleName)) {
+                            roleLatch.countDown();
+                        }
+                    };
+            roleManager.addOnRoleHoldersChangedListenerAsUser(
+                    mContext.getMainExecutor(), roleListener, Process.myUserHandle());
 
-        final CountDownLatch understanderLatch = new CountDownLatch(1);
-        final Runnable understanderCallback =
-                () -> {
-                    final List<ComponentName> enabledUnderstanders =
-                            mPersonalContextManager.getEnabledUnderstanders();
-                    if (enabledUnderstanders.contains(UNDERSTANDER_COMPONENT) == enabled) {
-                        understanderLatch.countDown();
-                    }
-                };
-        if (awaitUnderstanderChange) {
-            mPersonalContextManager.registerUnderstanderCallback(
-                    mContext.getMainExecutor(), understanderCallback);
-        }
+            final CountDownLatch understanderLatch = new CountDownLatch(1);
+            final Runnable understanderCallback =
+                    () -> {
+                        final List<ComponentName> enabledUnderstanders =
+                                mPersonalContextManager.getEnabledUnderstanders();
+                        if (enabledUnderstanders.contains(UNDERSTANDER_COMPONENT) == enabled) {
+                            understanderLatch.countDown();
+                        }
+                    };
+            if (awaitUnderstanderChange) {
+                mPersonalContextManager.registerUnderstanderCallback(
+                        mContext.getMainExecutor(), understanderCallback);
+            }
 
-        try {
-            if (enabled) {
-                SystemUtil.runWithShellPermissionIdentity(
-                        () ->
-                                TestApis.packages()
-                                        .find(TEST_APP_PACKAGE_NAME)
-                                        .setAsRoleHolder(RoleManager.ROLE_ASSISTANT),
-                        Manifest.permission.MANAGE_ROLE_HOLDERS);
-            } else {
-                SystemUtil.runWithShellPermissionIdentity(
-                        () ->
-                                TestApis.packages()
-                                        .find(TEST_APP_PACKAGE_NAME)
-                                        .removeAsRoleHolder(RoleManager.ROLE_ASSISTANT),
-                        Manifest.permission.MANAGE_ROLE_HOLDERS);
+            try {
+                if (enabled) {
+                    TestApis.packages()
+                            .find(TEST_APP_PACKAGE_NAME)
+                            .setAsRoleHolder(RoleManager.ROLE_ASSISTANT);
+                } else {
+                    TestApis.packages()
+                            .find(TEST_APP_PACKAGE_NAME)
+                            .removeAsRoleHolder(RoleManager.ROLE_ASSISTANT);
+                }
+                assertThat(roleLatch.await(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+                if (awaitUnderstanderChange) {
+                    assertThat(understanderLatch.await(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                            .isTrue();
+                }
+            } finally {
+                if (awaitUnderstanderChange) {
+                    mPersonalContextManager.unregisterUnderstanderCallback(understanderCallback);
+                }
+                roleManager.removeOnRoleHoldersChangedListenerAsUser(
+                        roleListener, Process.myUserHandle());
             }
-            assertThat(roleLatch.await(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-            if (awaitUnderstanderChange) {
-                assertThat(understanderLatch.await(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS))
-                        .isTrue();
-            }
-        } finally {
-            if (awaitUnderstanderChange) {
-                mPersonalContextManager.unregisterUnderstanderCallback(understanderCallback);
-            }
-            SystemUtil.runWithShellPermissionIdentity(
-                    () ->
-                            roleManager.removeOnRoleHoldersChangedListenerAsUser(
-                                    roleListener, Process.myUserHandle()),
-                    Manifest.permission.OBSERVE_ROLE_HOLDERS);
         }
     }
 
