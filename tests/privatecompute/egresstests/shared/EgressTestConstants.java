@@ -25,7 +25,7 @@ public final class EgressTestConstants {
     public static final String DELAY_QUERY_STRING = "delay_12000";
     public static final int WATCHDOG_DELAY_MS = 12000;
     public static final String EGRESS_REMINDER_NOTIFICATION_TAG = "EgressReminderNotifier";
-    public static final String FEATURE_PROACTIVE_ASSISTANCE = "Proactive Assistance";
+    public static final String FEATURE_PROACTIVE_ASSISTANCE = "Proactive_Assistance";
     public static final int NOTIFICATION_ID_BASE = 1000000;
 
     /** Returns the deterministic notification ID for the given feature name. */

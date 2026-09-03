@@ -17,10 +17,12 @@
 package com.android.bedstead.adb
 
 import android.util.Log
-import com.android.bedstead.nene.utils.ShellCommandUtils
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.annotations.Experimental
+import com.android.bedstead.nene.exceptions.AdbException
 import com.android.bedstead.nene.exceptions.NeneException
+import com.android.bedstead.nene.utils.ShellCommand
+import com.android.bedstead.nene.utils.ShellCommandUtils
 
 /** Helper methods related to Adb. */
 object Adb {
@@ -40,10 +42,20 @@ object Adb {
     // active adb connection over wifi rather than just if the setting is set.
     @Experimental
     fun isEnabledOverWifi(): Boolean {
-        return try {
-            TestApis.settings().global().getInt(ADB_WIFI_ENABLED) == 1
+        try {
+            if (TestApis.settings().global().getInt(ADB_WIFI_ENABLED) == 1) {
+                return true
+            }
         } catch (exception: NeneException) {
-            Log.w(LOG_TAG,"ADB_WIFI_ENABLED setting not found on the device", exception)
+            Log.w(LOG_TAG, "ADB_WIFI_ENABLED setting not found on the device", exception)
+        }
+
+        return try {
+            ShellCommand.builder("settings get global $ADB_WIFI_ENABLED")
+                .execute()
+                .trim() == "1"
+        } catch (exception: AdbException) {
+            Log.w(LOG_TAG, "fail to get ADB_WIFI_ENABLED setting on the device", exception)
             false
         }
     }

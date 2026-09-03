@@ -1373,9 +1373,9 @@ public class PccEgressTest {
                 mContext.getSystemService(PersonalContextManager.class));
         int userId = mContext.getUserId();
         SystemUtil.runShellCommand(
-                "cmd pcc_sandbox trigger-egress-reminder \""
+                "cmd pcc_sandbox trigger-egress-reminder "
                         + EgressTestConstants.FEATURE_PROACTIVE_ASSISTANCE
-                        + "\" "
+                        + " "
                         + userId);
 
         assertEgressReminderNotificationRendered();
@@ -1410,9 +1410,7 @@ public class PccEgressTest {
         simulateExpiredReminderAndEvaluate(userId);
         waitUntilReminderPending(userId);
 
-        SystemUtil.runShellCommand(
-                "am broadcast -a android.intent.action.USER_PRESENT -f 0x10000000 --user "
-                        + userId);
+        SystemUtil.runShellCommand("cmd pcc_sandbox simulate-user-present " + userId);
 
         assertEgressReminderNotificationRendered();
     }
@@ -1444,9 +1442,9 @@ public class PccEgressTest {
         long now = System.currentTimeMillis();
         long sixMonthsAgo = now - TimeUnit.DAYS.toMillis(185);
         String forgeCmd =
-                "cmd pcc_sandbox set-egress-reminder-timestamps \""
+                "cmd pcc_sandbox set-egress-reminder-timestamps "
                         + EgressTestConstants.FEATURE_PROACTIVE_ASSISTANCE
-                        + "\" "
+                        + " "
                         + sixMonthsAgo
                         + " "
                         + now
@@ -1469,9 +1467,9 @@ public class PccEgressTest {
     private EgressTestReminderState getEgressReminderState(int userId) {
         String stateOutput =
                 SystemUtil.runShellCommand(
-                                "cmd pcc_sandbox get-egress-reminder-state \""
+                                "cmd pcc_sandbox get-egress-reminder-state "
                                         + EgressTestConstants.FEATURE_PROACTIVE_ASSISTANCE
-                                        + "\" "
+                                        + " "
                                         + userId)
                         .trim();
         return EgressTestReminderState.parse(stateOutput);
