@@ -94,6 +94,10 @@ class StatusBarManagerAgentTaskTests {
     @Test
     @ApiTest(apis = ["android.app.StatusBarManager#isAgentTaskLaunchSupported"])
     fun testIsAgentTaskLaunchSupported_matchesConfig() {
+        // isAgentTaskLaunchSupported will always be false and will not utilize the config value
+        // unless isAgentTaskFeatureSupported is true.
+        assumeTrue(statusBarManager.isAgentTaskFeatureSupported())
+
         val actualResult = statusBarManager.isAgentTaskLaunchSupported()
 
         val res = Resources.getSystem()
