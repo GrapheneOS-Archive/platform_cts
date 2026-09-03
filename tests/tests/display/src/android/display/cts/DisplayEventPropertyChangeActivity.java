@@ -18,6 +18,7 @@ package android.display.cts;
 
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.Activity;
 import android.graphics.Canvas;
@@ -25,6 +26,7 @@ import android.graphics.Color;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Display;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -46,6 +48,8 @@ public class DisplayEventPropertyChangeActivity extends Activity {
     private static final long PRECONDITION_VIOLATION_WAIT_TIMEOUT_NANOSECONDS = 3 * 1_000_000_000L;
     private static final float FRAME_RATE_TOLERANCE = 0.01f;
     private static final float FPS_TOLERANCE_FOR_FRAME_RATE_OVERRIDE = 5;
+    private static final float INVALID_FRAME_RATE = -1.0f;
+    private static final float SF_MIN_SUPPORTED_FRAME_RATE = 20.0f;
 
     private DisplayManager mDisplayManager;
     private SurfaceView mSurfaceView;
@@ -191,6 +195,15 @@ public class DisplayEventPropertyChangeActivity extends Activity {
         return Math.abs(frameRate1 - frameRate2) <= FPS_TOLERANCE_FOR_FRAME_RATE_OVERRIDE;
     }
 
+    // Returns true if frameRate1 >= frameRate2
+    private static boolean frameRateGreaterOrEqual(float frameRate1, float frameRate2) {
+        return frameRate1 > frameRate2 || frameRatesEqual(frameRate1, frameRate2);
+    }
+
+    private static boolean frameRateLessThan(float frameRate1, float frameRate2) {
+        return !frameRateGreaterOrEqual(frameRate1, frameRate2);
+    }
+
     // Waits until our SurfaceHolder has a surface and the activity is resumed.
     private void waitForPreconditions() throws InterruptedException {
         assertNotSame(
@@ -314,13 +327,24 @@ public class DisplayEventPropertyChangeActivity extends Activity {
     }
 
     private void changeFrameRate(float initialRefreshRate) throws InterruptedException {
-        float halfFrameRate = initialRefreshRate / 2;
+        Display.Mode activeDisplayMode = getDisplay().getMode();
+        float targetFrameRate =
+                findAlternativeSeamlessFrameRate(activeDisplayMode, initialRefreshRate);
+
+        // Dynamically skip test if the current display mode supports no alternative seamless rates
+        assumeTrue(
+                String.format(
+                        "Skipping test: Active display mode (%s) has no valid alternative seamless"
+                                + " refresh rates",
+                        activeDisplayMode),
+                !frameRatesEqual(targetFrameRate, INVALID_FRAME_RATE));
+
         mSurface.setFrameRate(
-                halfFrameRate,
+                targetFrameRate,
                 Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                 Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
-        waitForRefreshRateChange(halfFrameRate);
-        observe(halfFrameRate, "setFrameRate(default)");
+        waitForRefreshRateChange(targetFrameRate);
+        observe(targetFrameRate, "setFrameRate(default)");
 
         mSurface.setFrameRate(
                 0,
@@ -328,6 +352,53 @@ public class DisplayEventPropertyChangeActivity extends Activity {
                 Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
         waitForRefreshRateChange(initialRefreshRate);
         observe(initialRefreshRate, "Reset");
+    }
+
+    /**
+     * Dynamically finds a valid target frame rate for seamless frame rate override testing.
+     *
+     * <p>Note: For a seamless frame rate change (using {@link
+     * Surface#CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS}), the requested alternative frame rate must be
+     * <b>strictly smaller</b> than the current active refresh rate (i.e. {@code targetRate <
+     * initialRefreshRate}) and must meet or exceed SurfaceFlinger's minimum supported render frame
+     * rate ({@code SF_MIN_SUPPORTED_FRAME_RATE}). SurfaceFlinger cannot seamlessly switch to a
+     * frame rate higher than or equal to the active display mode's current refresh rate without a
+     * physical mode switch.
+     */
+    private float findAlternativeSeamlessFrameRate(
+            Display.Mode displayMode, float initialRefreshRate) {
+        float[] alternativeRates = displayMode.getAlternativeRefreshRates();
+        float halfFrameRate = initialRefreshRate / 2.0f;
+
+        // Case 0: Current refresh rate equals or is lower than the minimum supported frame rate by
+        // SurfaceFlinger. Nothing to do, we cannot go any lower in this case.
+        if (frameRateGreaterOrEqual(SF_MIN_SUPPORTED_FRAME_RATE, initialRefreshRate)) {
+            return INVALID_FRAME_RATE;
+        }
+
+        // Case 1: If halving the current refresh rate is >= than what SurfaceFlinger accepts as
+        // minimum supported frame rate, use it.
+        if (frameRateGreaterOrEqual(halfFrameRate, SF_MIN_SUPPORTED_FRAME_RATE)) {
+            return halfFrameRate;
+        }
+
+        // Case 2: Halving the current refresh rate will not be accepted by SurfaceFlinger
+        if (alternativeRates.length == 0) {
+            // We have no alternative frame rates to chose from, so we'll just return the minimum
+            // supported value by SurfaceFlinger
+            return SF_MIN_SUPPORTED_FRAME_RATE;
+        }
+
+        // Look at all alternatives and pick one that is strictly lower than the current refresh
+        // rate and will also be accepted by SurfaceFlinger
+        for (float alternativeRate : alternativeRates) {
+            if (frameRateLessThan(alternativeRate, initialRefreshRate)
+                    && frameRateGreaterOrEqual(alternativeRate, SF_MIN_SUPPORTED_FRAME_RATE)) {
+                return alternativeRate;
+            }
+        }
+
+        return INVALID_FRAME_RATE;
     }
 
     // The activity being intermittently paused/resumed has been observed to
