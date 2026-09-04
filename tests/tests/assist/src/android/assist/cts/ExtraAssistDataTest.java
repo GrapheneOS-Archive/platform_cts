@@ -310,42 +310,4 @@ public class ExtraAssistDataTest extends AssistTestBase {
     private void assumeIsNotLowRamDevice() {
         assumeFalse("Test not supported for low-RAM devices", mActivityManager.isLowRamDevice());
     }
-
-    private static void waitForAppSearchToBeReady() throws Exception {
-        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        AppSearchManager appSearchManager =
-                context.getSystemService(AppSearchManager.class);
-        CountDownLatch latch = new CountDownLatch(1);
-        AtomicBoolean ready = new AtomicBoolean(false);
-
-        AtomicReference<String> error = new AtomicReference<>();
-        try {
-            appSearchManager.createSearchSession(
-                    new AppSearchManager.SearchContext.Builder("test").build(),
-                    Runnable::run,
-                    result -> {
-                        if (result.isSuccess()) {
-                            ready.set(true);
-                            result.getResultValue().close();
-                        } else {
-                            error.set(result.getErrorMessage());
-                            Log.w(
-                                    TAG,
-                                    "AppSearch session creation failed: "
-                                            + result.getErrorMessage());
-                        }
-                        latch.countDown();
-                    });
-        } catch (Exception e) {
-            error.set(e.getMessage());
-            Log.w(TAG, "Failed to call createSearchSession: " + e.getMessage());
-            latch.countDown();
-        }
-
-        latch.await();
-        if (ready.get()) {
-            return;
-        }
-        throw new AssertionError("AppSearch did not become ready: " + error.get());
-    }
 }

@@ -311,8 +311,11 @@ public class AvifWriterTest extends ImageWriterTestBase {
         doTest(builder.setNumImages(1).build());
         doTest(builder.setNumImages(8).build());
 
-        // 10-bit surface encoding requires androidx.heifwriter:1.2.0-alpha02+ (b/550650342)
-        if (builder.mInputMode == INPUT_MODE_BUFFER) {
+        boolean is10BitSupported = (builder.mInputMode == INPUT_MODE_BUFFER)
+                ? has10BitYuvEncoderForMime(MediaFormat.MIMETYPE_VIDEO_AV1)
+                : is10BitEglSupported();
+
+        if (is10BitSupported) {
             builder.setHighBitDepthEnabled(true);
             builder.setNumImages(4);
             doTest(builder.setRotation(270).build());
@@ -322,7 +325,8 @@ public class AvifWriterTest extends ImageWriterTestBase {
             doTest(builder.setNumImages(1).build());
             doTest(builder.setNumImages(8).build());
         } else {
-            Log.i(TAG, "Skipping 10-bit surface tests until androidx.heifwriter:1.2.0-alpha02");
+            Log.i(TAG, "Skipping 10-bit tests as 10-bit is not supported for input mode "
+                    + builder.mInputMode);
         }
     }
 

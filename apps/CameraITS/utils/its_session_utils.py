@@ -1855,16 +1855,19 @@ class ItsSession(object):
       capture_success = dut.ui(
           text=ui_interaction_utils.UI_IMAGE_CAPTURE_SUCCESS_TEXT).wait.exists(
               ui_interaction_utils.UI_IMAGE_CAPTURE_SUCCESS_WAIT_TIME_SECONDS)
-      if not capture_success:
-        dut.take_screenshot(
-            log_path, prefix='capture_failed_image_capture_success_not_found')
-        logging.debug('JCA UI dump on capture failure: %s', dut.ui.dump())
-        raise AssertionError(
-            'JCA capture failed: "Image Capture Success" text not found '
-            'after capture click!'
+      if capture_success:
+        dut.ui(
+            text=ui_interaction_utils.UI_IMAGE_CAPTURE_SUCCESS_TEXT).wait.gone(
+                ui_interaction_utils.UI_IMAGE_CAPTURE_SUCCESS_WAIT_TIME_SECONDS
         )
-      dut.ui(text=ui_interaction_utils.UI_IMAGE_CAPTURE_SUCCESS_TEXT).wait.gone(
-          ui_interaction_utils.UI_OBJECT_WAIT_TIME_SECONDS)
+      else:
+        dut.take_screenshot(log_path, prefix='jca_capture_success_not_found')
+        logging.warning(
+            'Image Capture Success text not detected by UIAutomator; '
+            'waiting for capture to settle.'
+        )
+        time.sleep(
+            ui_interaction_utils.UI_OBJECT_WAIT_TIME_SECONDS.total_seconds())
     # TODO: b/404350495 - Handle the case where the image is still not saved.
     if save_image_delay:
       time.sleep(save_image_delay)

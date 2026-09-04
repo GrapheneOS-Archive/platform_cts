@@ -31,12 +31,18 @@ import android.content.pm.PackageManager;
 
 import com.android.compatibility.common.util.ApiTest;
 
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 /** Test that sending KEYCODE_ASSIST starts the assistant. */
 public class AssistKeyTest extends AssistTestBase {
     private static final String TAG = "AssistKeyTest";
     private static final String TEST_CASE_TYPE = Utils.EXTRA_ASSIST;
+
+    @BeforeClass
+    public static void setUpClass() throws Exception {
+        waitForAppSearchToBeReady();
+    }
 
     @Override
     protected void customSetup() throws Exception {
