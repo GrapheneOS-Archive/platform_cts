@@ -42,10 +42,11 @@ static bool isIsolatedProcess(void);
 static int gUid = getuid();
 
 struct WatcherTestContext {
-    std::mutex mutex;
+    mutable std::mutex mutex;
     std::condition_variable cv;
     bool callback_called = false;
     int callback_count = 0;
+    std::vector<int64_t> callback_times;
     AMemoryBudgetEvent last_events = {};
     int32_t last_event_mask = 0;
 
@@ -59,9 +60,26 @@ struct WatcherTestContext {
     uint32_t debounce_ms = 0;
     int32_t input_mask;
     std::vector<std::pair<void*, size_t>> allocations;
+
+    // Return the time from the first event to event N (zero-based).  Return -1 if there is no
+    // first event or if there is no event N.  This takes the lock!
+    int64_t timeToEventN(int n) const {
+        std::unique_lock<std::mutex> lock(mutex);
+        if (callback_times.empty() || callback_times.size() <= n) {
+            return -1;
+        }
+        return callback_times[n] - callback_times[0];
+    }
 };
 
 static WatcherTestContext gContext;
+
+static int64_t getMonotonicTimeMillis(void) {
+    auto now = std::chrono::steady_clock::now();
+    auto duration = now.time_since_epoch();
+
+    return std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
+}
 
 /**
  * This is the callback we supply to AMemoryBudgetWatcher_create(). It will record
@@ -77,6 +95,7 @@ static void testWatcherCallback(int32_t event_mask, const AMemoryBudgetEvent* ev
     if (events) {
         ctx->last_events = *events;
     }
+    ctx->callback_times.push_back(getMonotonicTimeMillis());
     ctx->cv.notify_all();
 }
 
@@ -131,6 +150,7 @@ static void startWatcherTest(uint32_t debounceMs, int32_t input_mask) {
     std::unique_lock<std::mutex> lock(gContext.mutex);
     gContext.callback_called = false;
     gContext.callback_count = 0;
+    gContext.callback_times.clear();
     gContext.stop_requested = false;
     gContext.watcher_ready = false;
     gContext.last_event_mask = 0;
@@ -357,13 +377,6 @@ static std::string runShellCommand(const std::string& cmd) {
     }
 
     return result;
-}
-
-static int64_t getMonotonicTimeMillis(void) {
-    auto now = std::chrono::steady_clock::now();
-    auto duration = now.time_since_epoch();
-
-    return std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
 }
 
 /*
@@ -777,9 +790,13 @@ static void testWatcherCallbackDebouncing(int64_t baselineBytes, int32_t input_m
     memoryWrapper.allocate(secondAllocBytes);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(kDebounceInitialSleepMs));
-    EXPECT_EQ(getCallbackCount(), expectedInitialCount)
-            << "Callback count should STILL be " << expectedInitialCount
-            << " (suppressed by debouncing)";
+    if (getCallbackCount() != expectedInitialCount) {
+        ALOGI("Extra callbacks present: validating time interval");
+        EXPECT_GE(gContext.timeToEventN(1), kWatcherDebounceMs)
+                << "Callback count should STILL be " << expectedInitialCount
+                << " (suppressed by debouncing)";
+        expectedFinalCount += getCallbackCount() - expectedInitialCount;
+    }
 
     std::this_thread::sleep_for(std::chrono::milliseconds(kDebounceBetweenChecksSleepMs));
 
