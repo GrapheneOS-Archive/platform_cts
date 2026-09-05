@@ -189,10 +189,14 @@ public class MemoryLimitValidatorTest {
             }
         }
 
-        // Check for a device with very low memory capacity
+        // Exempt devices with less RAM than we have configured limits for.
         long totalRamCapacity = getTotalRamCapacity();
         Map.Entry<Long, Map<String, Map<String, Long>>> firstEntry = sSystemLimits.firstEntry();
         assumeTrue(firstEntry.getKey() <= totalRamCapacity);
+
+        // Exempt devices with more RAM than we have configured limits for.
+        Map.Entry<Long, Map<String, Map<String, Long>>> lastEntry = sSystemLimits.lastEntry();
+        assumeTrue(lastEntry.getKey() >= totalRamCapacity);
 
         String cmd = "am memory-limiter status";
         String output = runShellCommand(cmd);

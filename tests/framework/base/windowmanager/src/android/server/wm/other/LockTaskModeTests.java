@@ -53,6 +53,9 @@ public class LockTaskModeTests extends ActivityManagerTestBase {
             "android.app.ActivityTaskManager#startSystemLockTaskMode"})
     public void
             startAllowedPackageIntoLockTaskMode_anotherAppPinned_exitsPinningEntersLockTaskMode() {
+        assumeRunNotOnVisibleBackgroundNonProfileUser(
+                "LockTaskMode is not supported on visible background users");
+
         clearLockTaskPackages();
         assertThat(mAm.getLockTaskModeState()).isEqualTo(LOCK_TASK_MODE_NONE);
 
@@ -61,7 +64,7 @@ public class LockTaskModeTests extends ActivityManagerTestBase {
             session.setFinishAfterClose(true);
             session.launchTestActivityOnDisplaySync(TestActivity.class, getMainDisplayId());
             final ComponentName activityComponent = session.getActivity().getComponentName();
-            final int taskId = mWmState.getRootTaskByActivity(activityComponent).getTaskId();
+            final int taskId = mWmState.getTaskByActivity(activityComponent).getTaskId();
 
             try (SystemLockTaskModeSession ignored = new SystemLockTaskModeSession(taskId)) {
                 waitForOrFail(

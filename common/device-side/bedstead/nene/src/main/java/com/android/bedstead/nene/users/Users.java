@@ -24,6 +24,7 @@ import static android.cts.testapisreflection.TestApisReflectionKt.getVisibleBack
 import static android.cts.testapisreflection.TestApisReflectionKt.setStopUserOnSwitch;
 import static android.os.Build.VERSION.SDK_INT;
 import static android.os.Build.VERSION_CODES.BAKLAVA;
+import static android.os.Build.VERSION_CODES.CINNAMON_BUN;
 import static android.os.Build.VERSION_CODES.S;
 import static android.os.Build.VERSION_CODES.S_V2;
 import static android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
@@ -268,7 +269,13 @@ public final class Users {
         return mCachedUserTypeValues;
     }
 
-    /** Get a {@link UserType} with the given {@code typeName}, or {@code null} */
+    /**
+     * Get a {@link UserType} with the given {@code typeName}, or {@code null}.
+     *
+     * <p>Note: Currently, a non-null return value only checks whether the user type is defined and
+     * listed in dumpsys user. It ignores actual device support criteria (such as whether the type
+     * is enabled, user limits, or device system features).
+     */
     @Nullable
     public UserType supportedType(String typeName) {
         ensureSupportedTypesCacheFilled();
@@ -551,10 +558,25 @@ public final class Users {
     }
 
     /** Checks if private profile user type is supported on the device */
+    @SuppressWarnings("NewApi")
     public boolean canAddPrivateProfile() {
-        if (Versions.meetsMinimumSdkVersionRequirement(VANILLA_ICE_CREAM)) {
-            return supportedType(UserType.PRIVATE_PROFILE_TYPE_NAME) != null;
+        if (Versions.meetsMinimumSdkVersionRequirement(CINNAMON_BUN)) {
+            try (PermissionContext p = TestApis.permissions().withPermission(CREATE_USERS)) {
+                return TestApisReflectionKt.isUserTypeSupported(
+                        sUserManager, UserType.PRIVATE_PROFILE_TYPE_NAME);
+            }
         }
+
+        if (Versions.meetsMinimumSdkVersionRequirement(VANILLA_ICE_CREAM)) {
+            try (PermissionContext p = TestApis.permissions().withPermission(CREATE_USERS)) {
+                java.lang.reflect.Method method =
+                        UserManager.class.getMethod("canAddPrivateProfile");
+                return (boolean) method.invoke(sUserManager);
+            } catch (Exception e) {
+                throw new NeneException("Error invoking canAddPrivateProfile", e);
+            }
+        }
+
         return false;
     }
 

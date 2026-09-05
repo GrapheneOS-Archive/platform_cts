@@ -212,7 +212,6 @@ object CtsTestUtil {
     fun isUnsupportedFormFactorForConsentUi(context: Context): Boolean {
         val pm = context.packageManager
         return pm.hasSystemFeature(PackageManager.FEATURE_WATCH) ||
-            pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) ||
             pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
 

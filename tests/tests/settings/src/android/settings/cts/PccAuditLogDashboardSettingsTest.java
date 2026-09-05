@@ -19,6 +19,7 @@ package android.settings.cts;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNotNull;
 
 import android.content.ComponentName;
@@ -58,11 +59,19 @@ public class PccAuditLogDashboardSettingsTest {
     private static final ComponentName EXPECTED_PCC_DASHBOARD_ACTIVITY = new ComponentName(
             SETTINGS_PACKAGE, "com.android.settings.Settings$PccDashboardActivity");
 
+    private boolean mIsAuto = SettingsTestUtils.isAutomotive();
+    private boolean mIsWatch = SettingsTestUtils.isWatch();
+    private boolean mIsTv = SettingsTestUtils.isTelevision();
+
     private Context mContext;
     private PackageManager mPackageManager;
 
     @Before
     public void setUp() {
+        assumeFalse("Skipping test: not supported on Automotive", mIsAuto);
+        assumeFalse("Skipping test: not supported on Wear", mIsWatch);
+        assumeFalse("Skipping test: not supported on TV", mIsTv);
+
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
         mPackageManager = mContext.getPackageManager();
         TestApis.packages().find(SETTINGS_PACKAGE).forceStop();
@@ -70,6 +79,9 @@ public class PccAuditLogDashboardSettingsTest {
 
     @After
     public void tearDown() {
+        if (mIsAuto || mIsWatch || mIsTv) {
+            return;
+        }
         TestApis.packages().find(SETTINGS_PACKAGE).forceStop();
     }
 

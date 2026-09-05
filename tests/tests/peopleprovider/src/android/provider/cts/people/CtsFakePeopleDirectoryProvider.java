@@ -88,7 +88,7 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
             new FakePerson(
                     "CTS Integrated Person 1",
                     "cts_person_valid",
-                    "content://cts_photo_1",
+                    "https://cts.example.com/photos/1.jpg",
                     3,
                     true,
                     "555-1234",
@@ -101,7 +101,7 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
             new FakePerson(
                     "CTS Integrated Person 2",
                     "cts_person_valid_2",
-                    "content://cts_photo_2",
+                    "https://cts.example.com/photos/2.jpg",
                     3,
                     true,
                     "555-5678",
@@ -112,7 +112,7 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
             new FakePerson(
                     "CTS Integrated Person 3",
                     "cts_person_valid_3",
-                    "content://cts_photo_3",
+                    "https://cts.example.com/photos/3.jpg",
                     3,
                     true,
                     "555-9012",
@@ -123,7 +123,7 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
             new FakePerson(
                     "CTS Integrated Person 4",
                     "cts_person_valid_4",
-                    "content://cts_photo_4",
+                    "https://cts.example.com/photos/4.jpg",
                     3,
                     true,
                     "555-3456",
@@ -188,7 +188,7 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
                 new FakePerson(
                         "CTS Person " + suffix,
                         "cts_person_" + suffix,
-                        "content://cts_photo_" + suffix,
+                        "https://cts.example.com/photos/" + suffix + ".jpg",
                         3,
                         isKnown,
                         "555-" + phoneSuffix,

@@ -973,10 +973,13 @@ public class DisplayTest extends TestBase {
                 // The alternative exists.
                 int matchingModeIdx = -1;
                 for (int j = 0; j < supportedModes.length; j++) {
-                    boolean matches = displayModeMatches(supportedModes[j],
-                            supportedMode.getPhysicalWidth(),
-                            supportedMode.getPhysicalHeight(),
-                            alternativeRate);
+                    boolean matches =
+                            displayModeMatches(
+                                    supportedModes[j],
+                                    supportedMode.getPhysicalWidth(),
+                                    supportedMode.getPhysicalHeight(),
+                                    alternativeRate,
+                                    supportedMode.getSupportedHdrTypes());
                     if (matches) {
                         matchingModeIdx = j;
                         break;
@@ -1016,11 +1019,12 @@ public class DisplayTest extends TestBase {
         }
     }
 
-    private boolean displayModeMatches(Display.Mode mode, int width, int height,
-            float refreshRate) {
-        return mode.getPhysicalWidth() == width &&
-                mode.getPhysicalHeight() == height &&
-                Float.floatToIntBits(mode.getRefreshRate()) == Float.floatToIntBits(refreshRate);
+    private boolean displayModeMatches(
+            Display.Mode mode, int width, int height, float refreshRate, int[] supportedHdrTypes) {
+        return mode.getPhysicalWidth() == width
+                && mode.getPhysicalHeight() == height
+                && Float.floatToIntBits(mode.getRefreshRate()) == Float.floatToIntBits(refreshRate)
+                && Arrays.equals(mode.getSupportedHdrTypes(), supportedHdrTypes);
     }
 
     /**

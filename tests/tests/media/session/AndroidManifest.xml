@@ -37,7 +37,7 @@
             </intent-filter>
         </activity>
         <service android:name="android.media.session.cts.StubMediaBrowserService"
-             android:exported="true">
+             android:exported="false">
             <intent-filter>
                 <action android:name="android.media.browse.MediaBrowserService"/>
             </intent-filter>
