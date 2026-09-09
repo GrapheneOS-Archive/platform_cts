@@ -21,6 +21,7 @@ import android.app.role.RoleManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Process
+import android.platform.test.annotations.AppModeFull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.SearchCondition
@@ -32,8 +33,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.runner.RunWith
 
+@AppModeFull
 @RunWith(AndroidJUnit4::class)
-class WidgetRoleIntegrationTest {
+class WidgetRoleIntegrationTest : AppWidgetTestCase() {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
