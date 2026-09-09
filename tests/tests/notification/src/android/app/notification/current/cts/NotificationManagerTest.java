@@ -54,6 +54,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.app.Notification;
@@ -62,6 +63,7 @@ import android.app.NotificationChannelGroup;
 import android.app.NotificationManager;
 import android.app.NotificationManager.CallNotificationEventListener;
 import android.app.PendingIntent;
+import android.app.StatusBarManager;
 import android.app.compat.CompatChanges;
 import android.app.role.RoleManager;
 import android.app.stubs.GetResultActivity;
@@ -1552,6 +1554,10 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     @Test
     @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUS_BAR_AGENT_ICON)
     public void testAgentTaskRankingFlag_defaultAssistant_keepsFlags() throws Exception {
+        StatusBarManager statusBarManager = mContext.getSystemService(StatusBarManager.class);
+        assumeTrue(
+                "Agent Task Feature not supported on this device",
+                statusBarManager != null && statusBarManager.isAgentTaskFeatureSupported());
         assumeFalse(
                 "NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
@@ -1592,7 +1598,13 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                                 | Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_STATUS_BAR_ICON);
     }
 
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUS_BAR_AGENT_ICON)
     public void testAgentTaskRankingFlag_nonDefaultAssistant_flagsIgnored() throws Exception {
+        StatusBarManager statusBarManager = mContext.getSystemService(StatusBarManager.class);
+        assumeTrue(
+                "Agent Task Feature not supported on this device",
+                statusBarManager != null && statusBarManager.isAgentTaskFeatureSupported());
         assumeFalse(
                 "NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
