@@ -226,6 +226,11 @@ class CompanionDeviceManagerSnippet : Snippet {
         return context.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
     }
 
+    @Rpc(description = "Check if device is automotive.")
+    fun isAutomotive(): Boolean {
+        return context.packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
+    }
+
     /**
      * Launch a test activity capable of Handoff, and return the hosted task ID of the launched
      * activity.

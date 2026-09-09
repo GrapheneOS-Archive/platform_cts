@@ -38,8 +38,9 @@ class CompanionDeviceManagerTestClass(cdm_base_test.BaseTestClass):
     def test_associate_createsAssociation_classicBluetooth(self):
         """Test that CDM can create association with another BT device"""
 
-        # Skip if device is a watch
+        # Skip if device is a watch or automotive
         test_utils.assume_not_watch(self.primary)
+        test_utils.assume_not_automotive(self.primary)
 
         # Create association
         self.secondary.cdm.btBecomeDiscoverable(cdm_base_test.BT_DISCOVERABLE_TIME)
@@ -59,9 +60,11 @@ class CompanionDeviceManagerTestClass(cdm_base_test.BaseTestClass):
     def test_permissions_sync(self):
         """Test that CDM can perform permissions sync from one device to another via BT"""
 
-        # Skip if either device is a watch
+        # Skip if either device is a watch or automotive
         test_utils.assume_not_watch(self.primary)
         test_utils.assume_not_watch(self.secondary)
+        test_utils.assume_not_automotive(self.primary)
+        test_utils.assume_not_automotive(self.secondary)
 
         # Assert both devices are on same build type (debug vs user)
         test_utils.assert_build_types_match(self.primary, self.secondary)
@@ -90,8 +93,9 @@ class CompanionDeviceManagerTestClass(cdm_base_test.BaseTestClass):
     def test_removeBond_associatedDevice_succeeds(self):
         """This tests that CDM can remove bluetooth bond from an associated device."""
 
-        # Skip if device is a watch
+        # Skip if device is a watch or automotive
         test_utils.assume_not_watch(self.primary)
+        test_utils.assume_not_automotive(self.primary)
 
         # Skip if removeBond API flag is disabled
         api_flags_utils.assume_enabled(self.primary, 'android.companion', 'unpair_associated_device')
@@ -115,8 +119,9 @@ class CompanionDeviceManagerTestClass(cdm_base_test.BaseTestClass):
     def test_association_persistence_after_reboot(self):
         """Test that association persists after a device reboot"""
 
-        # Skip if device is a watch
+        # Skip if device is a watch or automotive
         test_utils.assume_not_watch(self.primary)
+        test_utils.assume_not_automotive(self.primary)
 
         # Create association
         self.secondary.cdm.btBecomeDiscoverable(cdm_base_test.BT_DISCOVERABLE_TIME)
@@ -140,9 +145,11 @@ class CompanionDeviceManagerTestClass(cdm_base_test.BaseTestClass):
         associated devices.
         """
 
-        # Skip if either device is a watch
+        # Skip if either device is a watch or automotive
         test_utils.assume_not_watch(self.primary)
         test_utils.assume_not_watch(self.secondary)
+        test_utils.assume_not_automotive(self.primary)
+        test_utils.assume_not_automotive(self.secondary)
 
         # Skip if device presence API flag is disabled
         api_flags_utils.assume_enabled(self.primary, 'android.companion', 'device_presence')
@@ -177,9 +184,11 @@ class CompanionDeviceManagerTestClass(cdm_base_test.BaseTestClass):
         associated devices.
         """
 
-        # Skip if either device is a watch
+        # Skip if either device is a watch or automotive
         test_utils.assume_not_watch(self.primary)
         test_utils.assume_not_watch(self.secondary)
+        test_utils.assume_not_automotive(self.primary)
+        test_utils.assume_not_automotive(self.secondary)
 
         # Skip if data sync API flag is disabled
         api_flags_utils.assume_enabled(self.primary, 'android.companion', 'enable_data_sync')
@@ -231,6 +240,10 @@ class CompanionDeviceManagerTestClass(cdm_base_test.BaseTestClass):
 
     def setup_handoff_connection(self):
         """Helper to establish BT pairing, CDM association, and handoff transports."""
+        test_utils.assume_not_watch(self.primary)
+        test_utils.assume_not_watch(self.secondary)
+        test_utils.assume_not_automotive(self.primary)
+        test_utils.assume_not_automotive(self.secondary)
         test_utils.assert_build_types_match(self.primary, self.secondary)
         test_utils.assume_attestation_verifiable(self.primary, self.secondary)
         api_flags_utils.assume_enabled(self.primary, 'companion', 'task_continuity')
