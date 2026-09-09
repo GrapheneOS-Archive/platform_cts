@@ -18,7 +18,7 @@ package com.android.interactive.steps.agenticon
 
 import com.android.interactive.steps.YesNoStep
 
-/** [Step] to verify that the agent icon is visible in the status bar. */
+/** [Step] to verify that the agent icon (arrow down) is visible in the status bar. */
 class VerifyIconVisibleStep : YesNoStep(
     "Do you see the test agent icon (arrow down) in the status bar space?"
 )

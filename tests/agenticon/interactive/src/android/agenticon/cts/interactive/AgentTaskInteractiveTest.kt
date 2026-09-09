@@ -129,6 +129,9 @@ class AgentTaskInteractiveTest {
         ]
     )
     fun testComponentDisabled_cannotSetAgentTask_andIconNotVisible() {
+        Step.execute(EnableSettingStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
         val component = ComponentName(
             "android.agenticon.cts.interactive",
             "android.agenticon.cts.interactive.AgentTaskAlias"
@@ -444,6 +447,9 @@ class AgentTaskInteractiveTest {
     fun testSetAgentTaskState_getAgentStateScreenLocation_boxSurroundsIcon() {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
+        // Set to default state to have arrow down icon
+        statusBarManager.setAgentTask(null, executor, emptyReceiver)
 
         val iconVisible = Step.execute(VerifyIconVisibleStep::class.java)
         assertTrue("Tester verified that the icon is visible", iconVisible)
