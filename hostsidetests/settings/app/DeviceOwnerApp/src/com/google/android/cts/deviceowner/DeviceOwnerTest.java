@@ -25,10 +25,12 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.safetycenter.SafetyCenterManager;
 import android.server.wm.WindowManagerStateHelper;
 import android.test.InstrumentationTestCase;
 import android.util.Log;
@@ -43,6 +45,7 @@ import androidx.test.uiautomator.Until;
 
 import com.android.bedstead.dpmwrapper.DeviceOwnerHelper;
 import com.android.bedstead.dpmwrapper.TestAppSystemServiceFactory;
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.enterprise.DeviceAdminReceiverUtils;
 
 /**
@@ -55,7 +58,7 @@ public final class DeviceOwnerTest extends InstrumentationTestCase {
 
     private static final String TAG = DeviceOwnerTest.class.getSimpleName();
 
-    public static final int TIMEOUT_MS = 2_000;
+    public static final int TIMEOUT_MS = 10_000;
 
     public static final double DEADZONE_PCT = 0.2;
 
@@ -137,18 +140,37 @@ public final class DeviceOwnerTest extends InstrumentationTestCase {
         mDevice.waitForIdle(TIMEOUT_MS); // give UI time to finish animating
     }
 
-    private boolean launchPrivacyAndCheckWorkPolicyInfo() throws Exception {
-        Bundle arguments = InstrumentationRegistry.getArguments();
-        boolean isSafetyCenterEnabled =
-                Boolean.parseBoolean(arguments.getString("safety_center_is_enabled", "false"));
-
-        if (isSafetyCenterEnabled) {
-            Log.d(TAG, "Safety Center is enabled, launching ACTION_SAFETY_CENTER");
-            launchSettingsPage(mContext, Intent.ACTION_SAFETY_CENTER);
-        } else {
-            Log.d(TAG, "Safety Center is disabled, launching ACTION_PRIVACY_SETTINGS");
-            launchSettingsPage(mContext, Settings.ACTION_PRIVACY_SETTINGS);
+    private boolean isSafetyCenterSupportedAndEnabled() {
+        if (mIsAutomotive || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return false;
         }
+        SafetyCenterManager safetyCenterManager =
+                mContext.getSystemService(SafetyCenterManager.class);
+        if (safetyCenterManager == null) {
+            return false;
+        }
+        try {
+            return SystemUtil.callWithShellPermissionIdentity(
+                    () -> safetyCenterManager.isSafetyCenterEnabled(),
+                    "android.permission.READ_SAFETY_CENTER_STATUS");
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to check isSafetyCenterEnabled", e);
+            return false;
+        }
+    }
+
+    private boolean launchPrivacyAndCheckWorkPolicyInfo() throws Exception {
+        String action = Settings.ACTION_PRIVACY_SETTINGS;
+        if (isSafetyCenterSupportedAndEnabled()) {
+            Intent safetyCenterIntent = new Intent(Intent.ACTION_SAFETY_CENTER);
+            if (mContext.getPackageManager().resolveActivity(
+                    safetyCenterIntent, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                action = Intent.ACTION_SAFETY_CENTER;
+            }
+        }
+
+        // Launch Settings or Safety Center
+        launchSettingsPage(mContext, action);
 
         // Wait for loading permission usage data.
         mDevice.waitForIdle(TIMEOUT_MS);

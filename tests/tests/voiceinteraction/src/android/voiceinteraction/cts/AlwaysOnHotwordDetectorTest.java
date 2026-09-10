@@ -45,7 +45,10 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.AppOpsManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.hardware.SensorPrivacyManager;
 import android.hardware.soundtrigger.SoundTrigger;
 import android.media.soundtrigger.SoundTriggerInstrumentation;
@@ -56,8 +59,6 @@ import android.os.PersistableBundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
-
-import com.android.compatibility.common.util.ApiLevelUtil;
 import android.service.voice.AlwaysOnHotwordDetector;
 import android.service.voice.FailureSuggestedAction;
 import android.service.voice.HotwordRejectedResult;
@@ -75,6 +76,7 @@ import android.voiceinteraction.cts.testcore.VoiceInteractionServiceOverrideEnro
 import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.BatteryUtils;
 import com.android.compatibility.common.util.RequiredFeatureRule;
@@ -92,6 +94,7 @@ import org.junit.runner.RunWith;
 
 import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -771,6 +774,19 @@ public class AlwaysOnHotwordDetectorTest {
         final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
         createAndEnrollAlwaysOnHotwordDetector();
 
+        CountDownLatch batterySaverLatch = new CountDownLatch(1);
+        BroadcastReceiver receiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        batterySaverLatch.countDown();
+                    }
+                };
+        sContext.registerReceiver(
+                receiver,
+                new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                Context.RECEIVER_EXPORTED);
+
         try {
             BatteryUtils.runDumpsysBatteryUnplug();
             // enable battery saver with SOUND_TRIGGER_MODE_CRITICAL_ONLY, onRecognitionPaused
@@ -778,6 +794,7 @@ public class AlwaysOnHotwordDetectorTest {
             setSoundTriggerPowerSaveMode(powerManager,
                     PowerManager.SOUND_TRIGGER_MODE_CRITICAL_ONLY);
             BatteryUtils.enableBatterySaver(/* isEnabled= */ true);
+            assertThat(batterySaverLatch.await(3, TimeUnit.SECONDS)).isTrue();
 
             getService().initOnRecognitionPausedLatch();
             assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5}))
@@ -807,6 +824,7 @@ public class AlwaysOnHotwordDetectorTest {
             Helper.verifyDetectedResult(detectResult, Helper.DETECTED_RESULT);
 
         } finally {
+            sContext.unregisterReceiver(receiver);
             BatteryUtils.runDumpsysBatteryReset();
             BatteryUtils.resetBatterySaver();
         }

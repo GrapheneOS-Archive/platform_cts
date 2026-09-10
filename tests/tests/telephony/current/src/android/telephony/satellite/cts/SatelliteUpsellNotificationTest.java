@@ -113,9 +113,10 @@ public class SatelliteUpsellNotificationTest extends CarrierRoamingSatelliteTest
     @BeforeClass
     public static void beforeAllTests() throws Exception {
         logd("SatelliteUpsellNotificationTest: beforeAllTests");
-        assumeTrue(
-                "Device does not support satellite with mock service",
-                shouldTestSatelliteWithMockService());
+        if (!shouldTestSatelliteWithMockService()) {
+            logd("beforeAllTests: shouldTestSatelliteWithMockService() return false");
+            return;
+        }
 
         beforeAllCarrierRoamingTestsBase();
         grantSatellitePermission();

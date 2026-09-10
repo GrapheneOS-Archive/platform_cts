@@ -36,6 +36,7 @@ import android.content.IntentFilter
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.UserHandle
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -462,7 +463,8 @@ private suspend fun Context.waitForJobSchedulerState(
             val jobInfo = SystemUtil.runWithShellPermissionIdentity<JobInfo?>(
                 {
                     jobScheduler.getPendingJobForPackage(
-                        userId,
+                        // ReportWidgetEventsJob is scheduled by AppWidgetServiceImpl in system_server (User 0).
+                        UserHandle.USER_SYSTEM,
                         /* packageName= */ "android",
                         REPORT_WIDGET_EVENTS_JOB_NAMESPACE,
                         REPORT_WIDGET_EVENTS_JOB_ID,

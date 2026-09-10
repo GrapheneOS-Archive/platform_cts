@@ -7181,8 +7181,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <!-- Test titles and instructions -->
     <string name="ccfn_launch_and_add_test">Fire intent action then add screenshot</string>
     <string name="ccfn_launch_and_add_test_info">
-        1. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
-        \nadb shell am start -a android.intent.action.CREATE_NOTE
+        1. Invoke system note-taking with CtsDefaultNotesApp using any supported entry point, such as a stylus button click (or run \"adb shell input keyevent 311\" to simulate a stylus button click).
         \n2. Then tap on the Fire Intent Action button shown in the CtsDefaultNotesApp.
         \n3. Android SystemUI should show a UI with a button that lets you add the screenshot to the
         notes app, tap on this button.
@@ -7191,8 +7190,7 @@ You should be prompted to select credentials; choose the ones you just installed
     </string>
     <string name="ccfn_launch_and_cancel_test">Fire intent action then cancel screenshot</string>
     <string name="ccfn_launch_and_cancel_test_info">
-        1. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
-        \nadb shell am start -a android.intent.action.CREATE_NOTE
+        1. Invoke system note-taking with CtsDefaultNotesApp using any supported entry point, such as a stylus button click (or run \"adb shell input keyevent 311\" to simulate a stylus button click).
         \n2. Then tap on the Fire Intent Action button shown in the CtsDefaultNotesApp.
         \n3. Android SystemUI should show a UI with a button that lets you cancel, tap on this
         button.
@@ -7216,8 +7214,7 @@ You should be prompted to select credentials; choose the ones you just installed
         1. Ensure device owner is set up by running:
         \nadb shell dpm set-device-owner --user 0 com.android.cts.verifier/.capturecontentfornotes.DeviceAdminTestReceiver
         \n2. Tap on the disable screenshot button shown below.
-        \n3. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
-        \nadb shell am start -a android.intent.action.CREATE_NOTE
+        \n3. Invoke system note-taking with CtsDefaultNotesApp using any supported entry point, such as a stylus button click (or run \"adb shell input keyevent 311\" to simulate a stylus button click).
         \n4. Then tap on the Fire Intent Action button shown in the CtsDefaultNotesApp.
         \n5. Android SystemUI should not be shown, instead the CtsDefaultNotesApp should inform that
         screenshot blocked by admin.
@@ -7226,8 +7223,7 @@ You should be prompted to select credentials; choose the ones you just installed
     </string>
     <string name="ccfn_call_can_use_api_true">Trigger can all API which returns true</string>
     <string name="ccfn_call_can_use_api_true_info">
-        1. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
-        \nadb shell am start -a android.intent.action.CREATE_NOTE
+        1. Invoke system note-taking with CtsDefaultNotesApp using any supported entry point, such as a stylus button click (or run \"adb shell input keyevent 311\" to simulate a stylus button click).
         \n2. Then tap on the Call Can Use API button.
         \n3. Verify the CtsDefaultNotesApp informs can use API returned true.
         \n4. If so, pass this test else fail.
@@ -7239,8 +7235,7 @@ You should be prompted to select credentials; choose the ones you just installed
         1. Ensure device owner is set up by running:
         \nadb shell dpm set-device-owner --user 0 com.android.cts.verifier/.capturecontentfornotes.DeviceAdminTestReceiver
         \n2. Tap on the disable screenshot button shown below.
-        \n3. Open the CtsDefaultNotesApp using certain actions such as the stylus button click if available or using the ADB intent:
-        \nadb shell am start -a android.intent.action.CREATE_NOTE
+        \n3. Invoke system note-taking with CtsDefaultNotesApp using any supported entry point, such as a stylus button click (or run \"adb shell input keyevent 311\" to simulate a stylus button click).
         \n4. Tap on the Call Can Use API button.
         \n5. Verify the CtsDefaultNotesApp informs can use API returned false.
         \n6. If so, pass this test else fail.

@@ -21,6 +21,7 @@
          current user to system user on devices running on headless system user mode. Should be
          removed once tests are refactored to use the proper IPC between theses users.  -->
     <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS" />
+    <uses-permission android:name="android.permission.READ_SAFETY_CENTER_STATUS" />
 
     <application android:label="Privacy Settings for Device Owner CTS host side app"
          android:testOnly="true">
