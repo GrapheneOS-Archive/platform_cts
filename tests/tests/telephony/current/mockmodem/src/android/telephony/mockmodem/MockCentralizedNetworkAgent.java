@@ -27,6 +27,7 @@ import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
+import android.telephony.data.ApnSetting;
 import android.util.Log;
 import android.util.Pair;
 
@@ -103,8 +104,13 @@ public class MockCentralizedNetworkAgent {
         public void onPreciseDataConnectionStateChanged(@NonNull PreciseDataConnectionState state) {
             Log.d(TAG, "onPreciseDataConnectionStateChanged: subId=" + mSubId + ", state=" + state);
             mQueue.offer(new Pair<>(mSubId, state));
+            ApnSetting apnSetting = state.getApnSetting();
+            boolean isDefaultConnected =
+                    state.getState() == TelephonyManager.DATA_CONNECTED
+                            && apnSetting != null
+                            && (apnSetting.getApnTypeBitmask() & ApnSetting.TYPE_DEFAULT) != 0;
             synchronized (this) {
-                if (!mReceived) {
+                if (isDefaultConnected && !mReceived) {
                     mReceived = true;
                     mLatch.countDown();
                 }
