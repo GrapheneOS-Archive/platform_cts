@@ -21,12 +21,16 @@ import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
+import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.UiObjectNotFoundException;
+import androidx.test.uiautomator.UiScrollable;
+import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import com.android.internal.telecom.flags.Flags;
@@ -35,6 +39,8 @@ import com.android.internal.telecom.flags.Flags;
  * Tests that certain numbers make their way through to the connection service.
  */
 public class NumberDialingTest extends BaseTelecomTestWithMockServices {
+
+    private static final String TAG = "NumberDialingTest";
 
     /**
      * Amount of time to wait for an asynchronous method invocation to ConnectionService.
@@ -51,16 +57,18 @@ public class NumberDialingTest extends BaseTelecomTestWithMockServices {
     private static final long SHORT_UI_TIMEOUT_MS = 1000L;
 
     /**
-     * Selector for the "Forward calls" proceed button. In CallForwardingConfirmationDialogActivity,
-     * this secondary action uses AlertDialog.BUTTON_NEGATIVE (android.R.id.button2).
+     * Resource ID for the "Forward calls" proceed button. In
+     * CallForwardingConfirmationDialogActivity, this secondary action uses
+     * AlertDialog.BUTTON_NEGATIVE (android.R.id.button2).
      */
-    private static final BySelector PROCEED_BUTTON_SELECTOR = By.res("android:id/button2");
+    private static final String PROCEED_BUTTON_RES_ID = "android:id/button2";
 
     /**
-     * Selector for the "Cancel" button. In CallForwardingConfirmationDialogActivity,
-     * this primary safe action uses AlertDialog.BUTTON_POSITIVE (android.R.id.button1).
+     * Resource ID for the "Cancel" button. In
+     * CallForwardingConfirmationDialogActivity, this primary safe action uses
+     * AlertDialog.BUTTON_POSITIVE (android.R.id.button1).
      */
-    private static final BySelector CANCEL_BUTTON_SELECTOR = By.res("android:id/button1");
+    private static final String CANCEL_BUTTON_RES_ID = "android:id/button1";
 
     private static final Uri CALL_FORWARDING_REGISTER_USSD_URI =
             Uri.fromParts(PhoneAccount.SCHEME_TEL, "**21*1234567#", null);
@@ -114,8 +122,7 @@ public class NumberDialingTest extends BaseTelecomTestWithMockServices {
         UiDevice uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         try {
             // Wait for Telecom UI confirmation dialog and click proceed ("Forward calls")
-            UiObject2 forwardButton = uiDevice.wait(
-                    Until.findObject(PROCEED_BUTTON_SELECTOR), UI_TIMEOUT_MS);
+            UiObject2 forwardButton = findDialogButton(uiDevice, PROCEED_BUTTON_RES_ID);
             assertNotNull("Confirmation dialog proceed button should appear", forwardButton);
             forwardButton.click();
 
@@ -142,8 +149,7 @@ public class NumberDialingTest extends BaseTelecomTestWithMockServices {
         UiDevice uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         try {
             // Wait for Telecom UI confirmation dialog and click "Cancel"
-            UiObject2 cancelButton = uiDevice.wait(
-                    Until.findObject(CANCEL_BUTTON_SELECTOR), UI_TIMEOUT_MS);
+            UiObject2 cancelButton = findDialogButton(uiDevice, CANCEL_BUTTON_RES_ID);
             assertNotNull("Confirmation dialog cancel button should appear", cancelButton);
             cancelButton.click();
 
@@ -153,6 +159,31 @@ public class NumberDialingTest extends BaseTelecomTestWithMockServices {
         } finally {
             uiDevice.pressHome();
         }
+    }
+
+    /**
+     * Finds a confirmation dialog button, scrolling the dialog if necessary on small screen
+     * devices (such as watches) where the button panel may be placed below the fold.
+     */
+    private UiObject2 findDialogButton(UiDevice uiDevice, String resId) {
+        BySelector selector = By.res(resId);
+        UiObject2 button = uiDevice.wait(Until.findObject(selector), UI_TIMEOUT_MS);
+        if (button == null) {
+            // Scroll down the dialog; on a device with a small screen the elements may not be
+            // visible.
+            final UiScrollable scrollable = new UiScrollable(new UiSelector().scrollable(true));
+            try {
+                if (!scrollable.scrollIntoView(new UiSelector().resourceId(resId))) {
+                    Log.e(TAG, "Didn't find " + resId + " when scrolling");
+                } else {
+                    Log.d(TAG, "Finished scrolling down to " + resId);
+                }
+            } catch (UiObjectNotFoundException e) {
+                Log.d(TAG, "ScrollView not found or not scrollable", e);
+            }
+            button = uiDevice.wait(Until.findObject(selector), UI_TIMEOUT_MS);
+        }
+        return button;
     }
 
     /**
@@ -176,7 +207,7 @@ public class NumberDialingTest extends BaseTelecomTestWithMockServices {
 
             // Bounded wait ensuring no confirmation dialog button was posted
             UiObject2 dialogButton = uiDevice.wait(
-                    Until.findObject(CANCEL_BUTTON_SELECTOR), SHORT_UI_TIMEOUT_MS);
+                    Until.findObject(By.res(CANCEL_BUTTON_RES_ID)), SHORT_UI_TIMEOUT_MS);
             assertNull("No dialog should be shown for safe USSD codes", dialogButton);
         } finally {
             uiDevice.pressHome();
