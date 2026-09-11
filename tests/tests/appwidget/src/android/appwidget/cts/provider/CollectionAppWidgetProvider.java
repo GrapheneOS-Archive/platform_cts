@@ -45,7 +45,7 @@ public class CollectionAppWidgetProvider  extends AppWidgetProvider {
     public static final String BROADCAST_ACTION = CollectionAppWidgetProvider.class.getName();
 
     // This latch will be notified when onEnabled is called on our provider.
-    private static CountDownLatch sCountDownLatch;
+    private static CountDownLatch sCountDownLatch = new CountDownLatch(1);
     // Gating condition to be polled to proceed with setScrollPosition call.
     private static PollingCheck.PollingCheckCondition sSetScrollCondition;
     // Gating condition to be polled to proceed with setRelativeScrollPosition call.
