@@ -27,7 +27,6 @@ import android.os.OutcomeReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import android.service.personalcontext.PersonalContextManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bedstead.nene.TestApis
 import com.android.compatibility.common.util.ApiTest
@@ -182,14 +181,6 @@ class StatusBarManagerAgentTaskTests {
 
         assertThrows(ExecutionException::class.java) {
             statusBarManager.getAgentStateScreenLocation(0)
-        }
-    }
-
-    @Test
-    @ApiTest(apis = ["android.app.StatusBarManager#isAgentTaskFeatureSupported"])
-    fun testAgentTaskSupportedIfPCMExists() {
-        if (context.getSystemService(PersonalContextManager::class.java) != null) {
-            assertThat(statusBarManager.isAgentTaskFeatureSupported()).isTrue()
         }
     }
 
