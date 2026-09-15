@@ -395,6 +395,13 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
     }
 
     private static void registerNetworkCallback() {
+        synchronized (sIsOnAvailableLock) {
+            sIsOnAvailable = false;
+        }
+        synchronized (sIsValidateLock) {
+            sIsValidate = false;
+        }
+        sDefaultNetwork = null;
         sNetworkCallback = new CMNetworkCallback();
         try {
             sConnectivityManager.registerNetworkCallback(

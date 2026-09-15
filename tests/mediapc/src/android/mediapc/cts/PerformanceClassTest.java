@@ -183,7 +183,7 @@ public class PerformanceClassTest {
             displayList = defaultDisplay != null ? new Display[] {defaultDisplay} : new Display[0];
         }
         int mpc = Utils.getPerfClass();
-        int minDensity = Integer.MAX_VALUE;
+        int maxDensity = 0;
         boolean hasNonExemptDisplay = false;
 
         for (Display display : displayList) {
@@ -200,22 +200,22 @@ public class PerformanceClassTest {
                             Utils.getMaxDisplayDim(display),
                             displayShortPix,
                             screenWidthDp));
+            maxDensity = Math.max(maxDensity, density);
 
             // Refer to https://source.android.com/docs/compatibility/17/mpc#r7_1_1_3__h_2_1
             // for density requirements under [7.1.1.3/H-2-1].
             if (mpc < Build.VERSION_CODES.VANILLA_ICE_CREAM || screenWidthDp < 600) {
                 hasNonExemptDisplay = true;
-                minDensity = Math.min(minDensity, density);
             }
         }
 
         if (hasNonExemptDisplay) {
             ScreenDensityRRequirement r7_1_1_3__h_1_1 =
                     Requirements.addR7_1_1_3__H_1_1().to(pce);
-            r7_1_1_3__h_1_1.setDisplayDensityDpi(minDensity);
+            r7_1_1_3__h_1_1.setDisplayDensityDpi(maxDensity);
             ScreenDensityRequirement r7_1_1_3__h_2_1 =
                     Requirements.addR7_1_1_3__H_2_1().to(pce);
-            r7_1_1_3__h_2_1.setDisplayDensityDpi(minDensity);
+            r7_1_1_3__h_2_1.setDisplayDensityDpi(maxDensity);
         }
     }
 

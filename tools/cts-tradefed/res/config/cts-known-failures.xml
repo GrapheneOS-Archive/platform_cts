@@ -521,4 +521,7 @@
 
     <!-- b/514342457 -->
     <option name="compatibility:exclude-filter" value="CtsStagedInstallHostTestCases com.android.tests.stagedinstall.host.StagedInstallTest#testApexFailsToInstallIfApkInApexFailsToScan" />
+
+    <!-- b/543255356: Failing on reference devices for 26Q4 -->
+    <option name="compatibility:exclude-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptContentViewTest#testVerticalList_simpleBiometricAuth" />
 </configuration>

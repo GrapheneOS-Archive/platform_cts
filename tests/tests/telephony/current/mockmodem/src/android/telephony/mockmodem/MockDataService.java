@@ -472,7 +472,7 @@ public class MockDataService {
             List<RouteInfo> routes = lp.getRoutes();
             List<String> gateways = new ArrayList<>();
             for (RouteInfo route : routes) {
-                if (route.hasGateway() && route.getGateway() != null) {
+                if (route.getGateway() != null && (route.hasGateway() || route.isDefaultRoute())) {
                     gateways.add(route.getGateway().getHostAddress());
                 }
             }
