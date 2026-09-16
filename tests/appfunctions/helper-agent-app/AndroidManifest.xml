@@ -20,7 +20,7 @@
     >
 
     <uses-permission android:name="android.permission.EXECUTE_APP_FUNCTIONS" />
-    <application android:debuggable="true">
+    <application android:debuggable="true" android:label="CtsAgentApp">
         <property
             android:name="android.app.appfunctions.PROPERTY_SUPPORTS_APP_FUNCTION_USER_CONTROL"
             android:value="true"/>

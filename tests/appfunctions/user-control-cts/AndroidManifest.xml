@@ -24,7 +24,7 @@
         <package android:name="android.app.appfunctions.cts.helper" />
     </queries>
 
-    <application>
+    <application android:label="CtsUserControlApp">
         <property
             android:name="android.app.appfunctions.PROPERTY_SUPPORTS_APP_FUNCTION_USER_CONTROL"
             android:value="true"/>
