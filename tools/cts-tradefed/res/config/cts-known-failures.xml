@@ -524,7 +524,4 @@
 
     <!-- b/543255356: Failing on reference devices for 26Q4 -->
     <option name="compatibility:exclude-filter" value="CtsBiometricsTestCases android.server.biometrics.BiometricPromptContentViewTest#testVerticalList_simpleBiometricAuth" />
-
-    <!-- b/532433339: Failing on CFN4 for 26Q4 -->
-    <option name="compatibility:exclude-filter" value="CtsConnectivityMultiDevicesTestCases.ConnectivityMultiDevicesTest#test_mdns_via_hotspot" />
 </configuration>
