@@ -151,7 +151,15 @@ public class CarrierCapability {
                     "310560",
                     "310680",
                     "310950",
-                    "311180"
+                    "311180",
+                    // Chunghwa Telecom
+                    "46692",
+                    "46611",
+                    // Taiwan Mobile
+                    "46697",
+                    "46693",
+                    "46699",
+                    "46689"
             );
 
     // List of network operators that doesn't support Maltipart SMS message
@@ -188,6 +196,8 @@ public class CarrierCapability {
             Arrays.asList(
                     1, // "T-Mobile - US"
                     1839, // "Verizon Wireless"
+                    1884, // "中華電信_Chunghwa Telecom"
+                    1888, // "台灣大哥大_Taiwan Mobile"
                     1989 // "Google Fi"
                     );
 }
