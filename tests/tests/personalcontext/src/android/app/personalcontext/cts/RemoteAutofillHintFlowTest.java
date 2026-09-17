@@ -30,6 +30,7 @@ import android.service.personalcontext.Flags;
 import android.view.autofill.AutofillId;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.Test;
@@ -38,6 +39,7 @@ import org.junit.runner.RunWith;
 /** Build/Install/Run: atest CtsPersonalContextTestCases:RemoteAutofillHintFlowTest */
 @RequiresFlagsEnabled(Flags.FLAG_SURFACE_BASED_WORKFLOWS)
 @RunWith(BedsteadJUnit4.class)
+@EnsureHasPermission(android.Manifest.permission.PERSONAL_CONTEXT_PUBLISH_HINTS)
 public class RemoteAutofillHintFlowTest extends ContextHintFlowTestBase {
 
     @ApiTest(

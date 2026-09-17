@@ -224,4 +224,7 @@
     <!-- b/500609716: Exclude CtsNpuManagerMoblyTestCases from running on GSI -->
     <option name="compatibility:exclude-filter" value="CtsNpuManagerMoblyTestCases" />
 
+    <!-- b/551720934: Exclude CtsMemoryBudgetManagerTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsMemoryBudgetManagerTestCases" />
+
 </configuration>

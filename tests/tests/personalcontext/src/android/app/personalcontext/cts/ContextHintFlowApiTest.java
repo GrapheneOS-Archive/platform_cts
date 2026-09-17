@@ -18,7 +18,6 @@ package android.app.personalcontext.cts;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import android.Manifest;
 import android.app.Person;
 import android.app.personalcontext.PersonalContextManager;
 import android.app.personalcontext.hint.AttributionHint;
@@ -39,7 +38,7 @@ import android.graphics.Rect;
 import android.view.textclassifier.TextClassification;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.compatibility.common.util.SystemUtil;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -54,6 +53,7 @@ import java.util.Set;
  * received by a registered {@code AgentUnderstanderService}.
  */
 @RunWith(BedsteadJUnit4.class)
+@EnsureHasPermission(android.Manifest.permission.PERSONAL_CONTEXT_PUBLISH_HINTS)
 public class ContextHintFlowApiTest extends ContextHintFlowTestBase {
 
     private PersonalContextManager mPersonalContextManager;
@@ -66,9 +66,7 @@ public class ContextHintFlowApiTest extends ContextHintFlowTestBase {
     }
 
     private void publishHint(ContextHint hint) {
-        SystemUtil.runWithShellPermissionIdentity(
-                () -> mPersonalContextManager.publishTriggeringHint(List.of(hint)),
-                Manifest.permission.PERSONAL_CONTEXT_PUBLISH_HINTS);
+        mPersonalContextManager.publishTriggeringHint(List.of(hint));
     }
 
     @Test
