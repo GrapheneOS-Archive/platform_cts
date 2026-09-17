@@ -65,6 +65,7 @@ import java.util.concurrent.TimeUnit;
     Flags.FLAG_SURFACE_BASED_WORKFLOWS,
     Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE,
     Flags.FLAG_PUBLIC_APIS,
+    android.app.Flags.FLAG_STATUS_BAR_AGENT_ICON,
 })
 @RunWith(BedsteadJUnit4.class)
 public class ScreenWhisperHintFlowTest extends ContextHintFlowTestBase {
