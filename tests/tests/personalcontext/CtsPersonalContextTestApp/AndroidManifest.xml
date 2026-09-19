@@ -109,7 +109,7 @@
             android:enabled="false"
             android:privateComputeCore="true">
             <intent-filter>
-                <action android:name="android.service.personalcontext.UnderstanderService" />
+                <action android:name="android.service.personalcontext.understander.ContextUnderstanderService" />
             </intent-filter>
         </service>
 
@@ -118,7 +118,7 @@
             android:exported="true"
             android:enabled="false">
             <intent-filter>
-                <action android:name="android.service.personalcontext.UnderstanderService" />
+                <action android:name="android.service.personalcontext.understander.ContextUnderstanderService" />
             </intent-filter>
         </service>
 
