@@ -186,10 +186,15 @@ public class MediaProjectionRule implements TestRule {
                 .isTrue();
     }
 
+    /** Returns the display ID where activities and projections should be launched. */
+    public int getLaunchDisplayId() {
+        return mContext.getDisplayId();
+    }
+
     private ActivityScenario<android.media.cts.MediaProjectionActivity> launchConsentActivity(
             Intent intent) {
         ActivityOptions options = ActivityOptions.makeBasic();
-        options.setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+        options.setLaunchDisplayId(getLaunchDisplayId());
         return ActivityScenario.launch(intent, options.toBundle());
     }
 
@@ -208,7 +213,7 @@ public class MediaProjectionRule implements TestRule {
     /** Start a MediaProjection session on the provided display with a custom config. */
     public MediaProjection startMediaProjection(MediaProjectionConfig config, int displayId)
             throws Exception {
-        if (displayId != Display.DEFAULT_DISPLAY) {
+        if (displayId != getLaunchDisplayId()) {
             // Need to enable consent flow so the external display is selected
             enableConsentFlow();
         }
@@ -588,10 +593,10 @@ public class MediaProjectionRule implements TestRule {
         }
     }
 
-    private static boolean hasMultipleDisplays(DisplayManager displayManager) {
+    private boolean hasMultipleDisplays(DisplayManager displayManager) {
         Objects.requireNonNull(displayManager);
         for (Display display : displayManager.getDisplays()) {
-            if (display.getDisplayId() == Display.DEFAULT_DISPLAY) {
+            if (display.getDisplayId() == getLaunchDisplayId()) {
                 continue;
             }
             for (int type : RECORDABLE_DISPLAY_TYPES) {
