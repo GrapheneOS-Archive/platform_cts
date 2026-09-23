@@ -16,6 +16,7 @@
 
 package com.android.interactive.steps.agenticon
 
+import android.app.Flags
 import android.app.StatusBarManager
 import com.android.bedstead.nene.TestApis
 import com.android.interactive.Step
@@ -24,6 +25,9 @@ import java.util.Optional
 /** [Step] to check if the app can currently set a task agent. */
 class GetCanSetTaskAgentStep : Step<Boolean>() {
     override fun getValue(): Optional<Boolean> {
+        if (!Flags.statusBarAgentIcon()) {
+            return Optional.of(false)
+        }
         val sbm: StatusBarManager = TestApis.context().instrumentationContext()
             .getSystemService(StatusBarManager::class.java) ?: return Optional.of(false)
         return Optional.of(sbm.canSetAgentTask())

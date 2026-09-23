@@ -44,6 +44,7 @@ android_library {
         "InteractiveCommonAndroid",
         "bedstead-usb",
         "bedstead-adb",
+        "android.app.flags-aconfig-java",
     ],
     resource_dirs: ["src/main/res"],
     lint: {
