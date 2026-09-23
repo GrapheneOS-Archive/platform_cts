@@ -53,7 +53,6 @@ import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
-import com.android.compatibility.common.util.SettingsStateChangerRule;
 
 import org.junit.Before;
 import org.junit.ClassRule;
@@ -105,6 +104,10 @@ public class AgentUnderstanderRegistrationTest {
     @Rule
     public final AllowlistPccPackageRule mAllowlistPccRule =
             new AllowlistPccPackageRule(TEST_APP_PACKAGE_NAME);
+
+    @Rule
+    public final AllowlistAgentUnderstanderPackageRule mAllowlistAgentRule =
+            new AllowlistAgentUnderstanderPackageRule(TEST_APP_PACKAGE_NAME);
 
     @Rule
     public final TestRule mAssistantRoleRule =

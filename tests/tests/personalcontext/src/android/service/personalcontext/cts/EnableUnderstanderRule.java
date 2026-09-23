@@ -30,7 +30,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.roles.RoleContext;
 import com.android.bedstead.permissions.PermissionContext;
-import com.android.compatibility.common.util.SettingsStateChangerRule;
 
 import org.junit.rules.RuleChain;
 import org.junit.rules.TestRule;
@@ -114,6 +113,8 @@ public final class EnableUnderstanderRule implements TestRule {
                         .around(new EnableComponentRule(mComponentName));
         if (mType == PersonalContextManager.UNDERSTANDER_TYPE_OEM) {
             chain = chain.around(new AllowlistPccPackageRule(mPackageName));
+        } else if (mType == PersonalContextManager.UNDERSTANDER_TYPE_AGENT) {
+            chain = chain.around(new AllowlistAgentUnderstanderPackageRule(mPackageName));
         }
         if (!mPackageName.equals(testRunnerPackageName)) {
             chain = chain.around(new AllowlistPccPackageRule(testRunnerPackageName));
