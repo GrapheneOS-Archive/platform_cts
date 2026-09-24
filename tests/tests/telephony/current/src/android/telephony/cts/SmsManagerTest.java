@@ -853,13 +853,11 @@ public class SmsManagerTest {
 
     @Test
     public void testSmsBlocking() throws Exception {
-        assertFalse("[RERUN] SIM card does not provide phone number. Use a suitable SIM Card.",
-                TextUtils.isEmpty(mDestAddr));
+        String mccmnc = assumeCarrierSupportsLoopback();
 
         // disable suppressing blocking.
         TelephonyUtils.endBlockSuppression(getInstrumentation());
 
-        String mccmnc = mTelephonyManager.getSimOperator();
         // Setting default SMS App is needed to be able to block numbers.
         setDefaultSmsApp(true);
         blockNumber(mDestAddr);
@@ -876,7 +874,7 @@ public class SmsManagerTest {
                 mSmsDeliverReceiver.verifyNoCalls(NO_CALLS_TIMEOUT_MILLIS));
 
         // send data sms
-        if (!sendDataMessageIfSupported(mccmnc)) {
+        if (sendDataMessageIfSupported(mccmnc)) {
             assertTrue("[RERUN] Could not send data SMS. Check signal.",
                     mSendReceiver.waitForCalls(1, TIME_OUT));
             if (mDeliveryReportSupported) {
