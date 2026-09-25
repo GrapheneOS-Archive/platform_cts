@@ -24,6 +24,8 @@
         <package android:name="android.personalcontext.cts" />
     </queries>
 
+    <uses-permission android:name="android.permission.USE_ON_DEVICE_INTELLIGENCE" />
+
     <application
         android:debuggable="true"
         android:testOnly="true">

@@ -31,6 +31,7 @@ import android.os.Process;
 import android.personalcontext.cts.testapp.UnderstanderTestServiceClient;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.service.personalcontext.Flags;
+import android.service.personalcontext.cts.AllowlistAgentUnderstanderPackageRule;
 import android.service.personalcontext.cts.EnableComponentRule;
 import android.service.personalcontext.cts.EnableUnderstanderRule.ExcludeEnableUnderstander;
 import android.service.personalcontext.cts.UnderstanderTestUtils;
@@ -78,6 +79,10 @@ public class AgentUnderstanderPccTest extends ContextHintFlowTestBase {
     @Rule
     public final EnableComponentRule mEnablePccUnderstanderComponentRule =
             new EnableComponentRule(UNDERSTANDER_COMPONENT);
+
+    @Rule
+    public final AllowlistAgentUnderstanderPackageRule mAllowlistAgentRule =
+            new AllowlistAgentUnderstanderPackageRule(TEST_APP_PACKAGE_NAME);
 
     private PersonalContextManager mPersonalContextManager;
 
