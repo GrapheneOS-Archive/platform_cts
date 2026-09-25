@@ -106,6 +106,10 @@ public class AgentUnderstanderRegistrationTest {
             new AllowlistPccPackageRule(TEST_APP_PACKAGE_NAME);
 
     @Rule
+    public final AllowlistAgentUnderstanderPackageRule mAllowlistAgentRule =
+            new AllowlistAgentUnderstanderPackageRule(TEST_APP_PACKAGE_NAME);
+
+    @Rule
     public final TestRule mAssistantRoleRule =
             (base, description) ->
                     new Statement() {
