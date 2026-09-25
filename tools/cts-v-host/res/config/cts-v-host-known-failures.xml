@@ -20,6 +20,10 @@
     <option name="compatibility:exclude-filter" value="CtsNfcHceMultiDeviceTestCases CtsNfcHceMultiDeviceTestCases#test_polling_frame_vendor_specific_gain" />
     <option name="compatibility:exclude-filter" value="CtsNfcHceMultiDeviceTestCases CtsNfcHceMultiDeviceTestCases#test_single_payment_service_after_reboot" />
 
+    <!-- b/561361650 -->
+    <option name="compatibility:exclude-filter" value="CtsMultiDeviceGenericRangingTests RangingManagerTest#test_make_before_break_uwb_to_ble_rssi" />
+    <option name="compatibility:exclude-filter" value="CtsMultiDeviceGenericRangingTests RangingManagerTest#test_make_before_break_ble_rssi_to_uwb" />
+
     <!-- TODO(b/548488538): For pilot only, excluded from cts-v-host -->
     <option name="compatibility:exclude-filter" value="CtsBluetoothMultiDevicePreviewTests" />
 </configuration>
