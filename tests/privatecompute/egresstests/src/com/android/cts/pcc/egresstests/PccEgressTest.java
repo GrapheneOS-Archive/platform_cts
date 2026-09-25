@@ -48,6 +48,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.PersonalContextManager;
+import android.service.personalcontext.cts.AllowlistAgentUnderstanderPackageRule;
 
 import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -86,6 +87,11 @@ public class PccEgressTest {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String HELPER_APP_PACKAGE = "com.android.cts.pcc.egresstests.app";
+
+    @Rule
+    public final AllowlistAgentUnderstanderPackageRule mAllowlistAgentRule =
+            new AllowlistAgentUnderstanderPackageRule(HELPER_APP_PACKAGE);
+
     private static final ComponentName EGRESS_SERVICE_COMPONENT =
             new ComponentName(HELPER_APP_PACKAGE, HELPER_APP_PACKAGE + ".EgressTestService");
     private static final long TEMPORARY_SERVICE_DURATION_BASE_MS = 120000L;
@@ -103,6 +109,8 @@ public class PccEgressTest {
     @Before
     public void setUp() throws Exception {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        PersonalContextManager pcm = mContext.getSystemService(PersonalContextManager.class);
+        Assume.assumeNotNull(pcm);
         int userId = mContext.getUserId();
         mOriginalAssistant =
                 SystemUtil.runShellCommand(
@@ -131,16 +139,13 @@ public class PccEgressTest {
                         + MOCK_UNDERSTANDER_COMPONENT.flattenToString());
         SystemUtil.runShellCommand(
                 "settings put secure --user " + userId + " personal_context_enabled 1");
-        PersonalContextManager pcm = mContext.getSystemService(PersonalContextManager.class);
-        if (pcm != null) {
-            SystemUtil.runWithShellPermissionIdentity(
-                    () ->
-                            pcm.setUnderstanderEnabled(
-                                    MOCK_UNDERSTANDER_COMPONENT,
-                                    PersonalContextManager.UNDERSTANDER_TYPE_AGENT,
-                                    true),
-                    "android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS");
-        }
+        SystemUtil.runWithShellPermissionIdentity(
+                () ->
+                        pcm.setUnderstanderEnabled(
+                                MOCK_UNDERSTANDER_COMPONENT,
+                                PersonalContextManager.UNDERSTANDER_TYPE_AGENT,
+                                true),
+                "android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS");
 
         long temporaryServiceDurationMs =
                 TEMPORARY_SERVICE_DURATION_BASE_MS * getHwTimeoutMultiplier();
@@ -1011,15 +1016,13 @@ public class PccEgressTest {
         SystemUtil.runShellCommand(
                 "settings delete secure personal_context_enabled_understander_components");
         PersonalContextManager pcm = mContext.getSystemService(PersonalContextManager.class);
-        if (pcm != null) {
-            SystemUtil.runWithShellPermissionIdentity(
-            () ->
-                    pcm.setUnderstanderEnabled(
-                            MOCK_UNDERSTANDER_COMPONENT,
-                            PersonalContextManager.UNDERSTANDER_TYPE_AGENT,
-                            false),
-            "android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS");
-        }
+        SystemUtil.runWithShellPermissionIdentity(
+                () ->
+                        pcm.setUnderstanderEnabled(
+                                MOCK_UNDERSTANDER_COMPONENT,
+                                PersonalContextManager.UNDERSTANDER_TYPE_AGENT,
+                                false),
+                "android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS");
 
         final ServiceConnection[] connection = new ServiceConnection[1];
         try {
@@ -1055,11 +1058,9 @@ public class PccEgressTest {
             SystemUtil.runShellCommand(
                     "settings put secure personal_context_enabled_understander_components "
                             + MOCK_UNDERSTANDER_COMPONENT.flattenToString());
-            if (pcm != null) {
-                SystemUtil.runWithShellPermissionIdentity(
-                        () -> pcm.setEnabled(true),
-                        "android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS");
-            }
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> pcm.setEnabled(true),
+                    "android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS");
             if (connection[0] != null) {
                 mContext.unbindService(connection[0]);
             }
@@ -1368,9 +1369,6 @@ public class PccEgressTest {
 
     @Test
     public void testEgressReminderNotificationIsRendered() throws Exception {
-        Assume.assumeNotNull(
-                "PersonalContextManager is required for reminder tests",
-                mContext.getSystemService(PersonalContextManager.class));
         int userId = mContext.getUserId();
         SystemUtil.runShellCommand(
                 "cmd pcc_sandbox trigger-egress-reminder "
@@ -1383,9 +1381,6 @@ public class PccEgressTest {
 
     @Test
     public void testEgressReminder_updatesDatabaseAndEvaluates() throws Exception {
-        Assume.assumeNotNull(
-                "PersonalContextManager is required for reminder tests",
-                mContext.getSystemService(PersonalContextManager.class));
         int userId = mContext.getUserId();
         setAssistantRoleHolder(HELPER_APP_PACKAGE);
 

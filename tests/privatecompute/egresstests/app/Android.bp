@@ -35,6 +35,7 @@ android_test_helper_app {
         "general-tests",
     ],
     sdk_version: "test_current",
+    certificate: "platform",
     static_libs: [
         "androidx.annotation_annotation",
         "compatibility-device-util-axt",

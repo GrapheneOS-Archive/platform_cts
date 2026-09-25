@@ -34,6 +34,7 @@ android_test {
         "src/**/*.aidl",
         ":cts-pcc-egress-trigger-aidl",
         ":cts-pcc-egress-shared-constants",
+        ":cts-allowlist-agent-understander-rule",
     ],
     aidl: {
         local_include_dirs: [
