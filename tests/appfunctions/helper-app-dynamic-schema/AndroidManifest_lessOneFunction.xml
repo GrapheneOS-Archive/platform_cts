@@ -17,7 +17,7 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="android.app.appfunctions.cts.dynamic.schema" >
-    <application android:debuggable="true">
+    <application android:debuggable="true" android:label="CtsDynamicApp">
         <uses-library
             android:name="com.android.extensions.appfunctions"
             android:required="false" />
