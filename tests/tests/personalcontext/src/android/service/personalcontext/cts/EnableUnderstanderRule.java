@@ -113,8 +113,6 @@ public final class EnableUnderstanderRule implements TestRule {
                         .around(new EnableComponentRule(mComponentName));
         if (mType == PersonalContextManager.UNDERSTANDER_TYPE_OEM) {
             chain = chain.around(new AllowlistPccPackageRule(mPackageName));
-        } else if (mType == PersonalContextManager.UNDERSTANDER_TYPE_AGENT) {
-            chain = chain.around(new AllowlistAgentUnderstanderPackageRule(mPackageName));
         }
         if (!mPackageName.equals(testRunnerPackageName)) {
             chain = chain.around(new AllowlistPccPackageRule(testRunnerPackageName));
