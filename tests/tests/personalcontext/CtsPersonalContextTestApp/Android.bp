@@ -44,5 +44,4 @@ android_test_helper_app {
         "EventLib",
     ],
     platform_apis: true,
-    certificate: "platform",
 }
