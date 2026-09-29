@@ -37,7 +37,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Build/Install/Run: atest CtsPersonalContextTestCases:RemoteAutofillHintFlowTest */
-@RequiresFlagsEnabled(Flags.FLAG_SURFACE_BASED_WORKFLOWS)
+@RequiresFlagsEnabled({
+    Flags.FLAG_SURFACE_BASED_WORKFLOWS,
+    android.app.Flags.FLAG_STATUS_BAR_AGENT_ICON,
+})
 @RunWith(BedsteadJUnit4.class)
 @EnsureHasPermission(android.Manifest.permission.PERSONAL_CONTEXT_PUBLISH_HINTS)
 public class RemoteAutofillHintFlowTest extends ContextHintFlowTestBase {

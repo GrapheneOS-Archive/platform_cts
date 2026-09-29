@@ -56,3 +56,11 @@ android_test {
         baseline_filename: "lint-baseline.xml",
     },
 }
+
+filegroup {
+    name: "cts-allowlist-agent-understander-rule",
+    srcs: [
+        "src/android/service/personalcontext/cts/AllowlistAgentUnderstanderPackageRule.java",
+    ],
+    visibility: ["//visibility:public"],
+}

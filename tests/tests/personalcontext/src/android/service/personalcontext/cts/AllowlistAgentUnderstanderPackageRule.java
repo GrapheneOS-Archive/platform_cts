@@ -71,6 +71,6 @@ public final class AllowlistAgentUnderstanderPackageRule implements TestRule {
                 SystemUtil.runShellCommand(
                         "cmd allowlist list-shell-allowlist "
                                 + ALLOWLIST_ID_PERSONAL_CONTEXT_AGENT_UNDERSTANDERS);
-        return output != null && output.contains(packageName);
+        return output != null && output.contains("packageName='" + packageName + "'");
     }
 }
