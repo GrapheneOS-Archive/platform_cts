@@ -21,12 +21,5 @@ java_test_host {
     team: "trendy_team_orchestration_frameworks",
     defaults: ["CtsStatsdAtomHostTest_defaults"],
     srcs: ["src/**/*.java"],
-    test_suites: [
-        "mts-uprobestats",
-    ],
-    static_libs: [
-        "uprobestats_mainline_flags_java_lib_test_host",
-        "uprobestats-protos",
-    ],
     test_config: "AndroidTest.xml",
 }

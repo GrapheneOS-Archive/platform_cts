@@ -137,7 +137,6 @@
     <!-- CtsPerfAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases android.cts.statsdatom.perf.PressureStallInformationTests#testPressureStallInformation"/>
     <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases android.cts.statsdatom.perf.ProcStatsTests#testProcessState"/>
-    <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases android.cts.statsdatom.perf.UprobeStatsTest#testUpdateDeviceIdleTempAllowlist"/>
     <!-- CtsPerformanceHintManagerAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsPerformanceHintManagerAtomHostTestCases android.cts.statsdatom.performancehintmanager.PerformanceHintManagerStatsTests#testAdpfHintSessionTidCleanupIsPushed"/>
     <!-- CtsPermissionPolicyTestCases -->

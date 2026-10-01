@@ -608,8 +608,6 @@
     <!-- CtsPerfAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] -->
     <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.perf.PressureStallInformationTests#testPressureStallInformation"/>
     <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.perf.ProcStatsTests#testProcessState"/>
-    <!-- CtsPerfAtomHostTestCases[instant] -->
-    <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases[instant] android.cts.statsdatom.perf.UprobeStatsTest#testUpdateDeviceIdleTempAllowlist"/>
     <!-- CtsPerformanceHintManagerAtomHostTestCases[foldable:1:HALF_OPENED] -->
     <option name="compatibility:include-filter" value="CtsPerformanceHintManagerAtomHostTestCases[foldable:1:HALF_OPENED] android.cts.statsdatom.performancehintmanager.PerformanceHintManagerStatsTests#testAdpfSessionSnapshotTwoAppsOnThenRestore"/>
     <!-- CtsPermissionPolicyTestCases -->
