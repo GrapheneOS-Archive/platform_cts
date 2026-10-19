@@ -17,7 +17,6 @@
 package com.android.cts.verifier;
 
 
-
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
@@ -229,9 +228,6 @@ public class ManifestTestListAdapter extends TestListAdapter {
         mDisabledTests = new HashSet<>(disabledTestArray.length);
         for (int i = 0; i < disabledTestArray.length; i++) {
             mDisabledTests.add(disabledTestArray[i]);
-        }
-        if (!android.security.Flags.simPinAutoManagementAdditions()) {
-            mDisabledTests.add("com.android.cts.verifier.security.AutoSimPinTestActivity");
         }
     }
 

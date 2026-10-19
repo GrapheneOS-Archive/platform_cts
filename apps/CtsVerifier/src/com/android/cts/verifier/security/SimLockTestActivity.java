@@ -38,11 +38,25 @@ public class SimLockTestActivity extends DialogTestListActivity {
 
     @Override
     protected void setupTests(final ArrayTestListAdapter testAdapter) {
-        testAdapter.add(new DialogTestListItem(this,
-                R.string.sim_lock_manual_enable,
-                "sim_lock_manual_enable",
-                R.string.sim_lock_manual_enable_instruction,
-                new Intent(Settings.ACTION_SECURITY_SETTINGS)));
+        SimPinAvailabilityChecker checker = new SimPinAvailabilityChecker(this);
+
+        if (checker.isManualSimHiddenForAllSubscriptions()) {
+            showSkipDialog(R.string.manual_sim_pin_unavailable_info);
+            return;
+        }
+
+        int setupInstructionsId =
+                checker.isAutoSimPinHiddenForAllSubscriptions()
+                        ? R.string.sim_lock_manual_enable_instruction_no_auto
+                        : R.string.sim_lock_manual_enable_instruction;
+
+        testAdapter.add(
+                new DialogTestListItem(
+                        this,
+                        R.string.sim_lock_manual_enable,
+                        "sim_lock_manual_enable",
+                        setupInstructionsId,
+                        new Intent(Settings.ACTION_SECURITY_SETTINGS)));
 
         testAdapter.add(new DialogTestListItem(this,
                 R.string.sim_lock_manual_reinsertion,
