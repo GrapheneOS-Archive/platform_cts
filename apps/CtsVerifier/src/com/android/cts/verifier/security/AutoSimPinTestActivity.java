@@ -38,6 +38,13 @@ public class AutoSimPinTestActivity extends DialogTestListActivity {
 
     @Override
     protected void setupTests(final ArrayTestListAdapter testAdapter) {
+        SimPinAvailabilityChecker checker = new SimPinAvailabilityChecker(this);
+
+        if (checker.isAutoSimPinHiddenForAllSubscriptions()) {
+            showSkipDialog(R.string.auto_sim_pin_unavailable_info);
+            return;
+        }
+
         testAdapter.add(new DialogTestListItem(this,
                 R.string.auto_sim_pin_enroll,
                 "auto_sim_pin_enroll",
