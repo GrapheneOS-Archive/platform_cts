@@ -7509,10 +7509,12 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="sim_lock_test_info">This test verifies that the manual SIM protection features are working properly.\n\nPre-requirements include having a SIM inserted in the device.</string>
     <string name="sim_lock_manual_enable">1. Enable SIM protection</string>
     <string name="sim_lock_manual_enable_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle \"Require SIM PIN\" on and enter the SIM PIN. Then tap on the \"Require SIM PIN\" preference and change the option from \"Automatic unlock\" (the default) to \"Manual unlock\". Then choose a new PIN for the SIM.</string>
+    <string name="sim_lock_manual_enable_instruction_no_auto">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle \"Require SIM PIN\" on and enter the SIM PIN.</string>
     <string name="sim_lock_manual_reinsertion">2. SIM Re-insertion re-locks device</string>
     <string name="sim_lock_manual_reinsertion_instruction">Physically remove the SIM card, re-insert it, and verify that the device returns to the lock screen and prompts for the SIM PIN.</string>
     <string name="sim_lock_manual_disable">3. Disable SIM protection</string>
     <string name="sim_lock_manual_disable_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle off \"Require SIM PIN\".</string>
+    <string name="manual_sim_pin_unavailable_info">Manual SIM PIN management is disabled by carrier, this test can be skipped.\n\n</string>
 
     <!-- Strings for AutoSimPinTestActivity -->
     <string name="auto_sim_pin_test">SIM Protection (automatic)</string>
@@ -7525,6 +7527,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="auto_sim_pin_reinsertion_instruction">Re-insert the SIM card and verify that the device returns to the lock screen. Verify that after authentication (entering the screen lock) the SIM card is also unlocked and showing service bars at the status bar.</string>
     <string name="auto_sim_pin_unenroll">4. Unenroll from automatic SIM protection</string>
     <string name="auto_sim_pin_unenroll_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle off \"Require SIM PIN\".</string>
+    <string name="auto_sim_pin_unavailable_info">Automatic SIM PIN management is disabled by OEM or carrier, this test can be skipped.\n\n</string>
 
     <!-- Strings for HomeScreenFeatureTestActivity -->
     <string name="home_screen_feature_test">Home Screen Feature Test</string>
