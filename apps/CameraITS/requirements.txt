@@ -48,5 +48,5 @@ scikit-image==0.22.0
 scipy==1.17.1
 six==1.17.0
 snippet-uiautomator==1.1.2
-soupsieve==2.8.3
+soupsieve==4.0
 tifffile==2026.3.3
