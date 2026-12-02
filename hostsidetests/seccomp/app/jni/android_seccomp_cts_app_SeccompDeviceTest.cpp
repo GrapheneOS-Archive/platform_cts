@@ -19,6 +19,7 @@
 #define LOG_TAG "SeccompTest"
 
 #include <android/log.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -43,6 +44,10 @@
 static jboolean doTestSyscallBlocked(std::function<int()> execSyscall) {
     int pid = fork();
     if (pid == 0) {
+        // Report a blocked syscall through the child's exit status without waiting for a crash dump.
+        if (signal(SIGSYS, [](int) { _exit(1); }) == SIG_ERR) {
+            ALOGE("Failed to install SIGSYS handler");
+        }
         int res = execSyscall() == 0 ? 0 : 1;
         _exit(res);
     } else {
@@ -64,7 +69,7 @@ static jboolean doTestSyscallBlocked(std::function<int()> execSyscall) {
 
         if (WIFSIGNALED(status)) {
             int signal = WTERMSIG(status);
-            if (signal == 31) {
+            if (signal == SIGSYS) {
                 ALOGI("syscall caused process termination");
                 return true;
             }
