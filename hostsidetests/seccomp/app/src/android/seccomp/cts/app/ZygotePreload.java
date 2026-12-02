@@ -193,17 +193,33 @@ public class ZygotePreload implements android.app.ZygotePreload {
         final int isolatedUserEnd =
                 UserHandle.getUid(UserHandle.myUserId(), Process.LAST_APP_ZYGOTE_ISOLATED_UID);
 
-        // The entire range is allowed by seccomp. Pick one UID in the range to test.
-        result &= testSetResUidGidAllowed(isolatedUserStart, isolatedUserStart, isolatedUserStart);
-        result &= testSetResUidGidAllowed(isolatedUserEnd, isolatedUserEnd, isolatedUserEnd);
+        // An exec-spawned process runs the preload itself instead of being forked from an app
+        // zygote. It isn't allowed to switch to any other UID or GID.
+        final boolean isExecSpawnedProcess = Os.getenv("IS_EXEC_SPAWNED_APP_PROCESS") != null;
+        final int myUid = Process.myUid();
+
+        if (isExecSpawnedProcess) {
+            result &= testSetResUidGidBlocked(
+                    isolatedUserStart, isolatedUserStart, isolatedUserStart);
+            result &= testSetResUidGidBlocked(isolatedUserEnd, isolatedUserEnd, isolatedUserEnd);
+        } else {
+            // The entire range is allowed by seccomp. Pick one UID in the range to test.
+            result &= testSetResUidGidAllowed(
+                    isolatedUserStart, isolatedUserStart, isolatedUserStart);
+            result &= testSetResUidGidAllowed(isolatedUserEnd, isolatedUserEnd, isolatedUserEnd);
+        }
 
         // Test boundaries
         result &=
                 testSetResUidGidBlocked(
                         isolatedUserStart - 1, isolatedUserStart - 1, isolatedUserStart - 1);
-        result &=
-                testSetResUidGidBlocked(
-                        isolatedUserEnd + 1, isolatedUserEnd + 1, isolatedUserEnd + 1);
+        // The UID past the end of the range is the first regular isolated UID, which can be the
+        // UID of an exec-spawned process.
+        if (!(isExecSpawnedProcess && isolatedUserEnd + 1 == myUid)) {
+            result &=
+                    testSetResUidGidBlocked(
+                            isolatedUserEnd + 1, isolatedUserEnd + 1, isolatedUserEnd + 1);
+        }
 
         // Mixed allowed with disallowed UIDs
         result &= testSetResUidGidBlocked(isolatedUserStart, 0, 0);
@@ -213,11 +229,13 @@ public class ZygotePreload implements android.app.ZygotePreload {
         result &= testSetResUidGidBlocked(0, isolatedUserStart, isolatedUserStart);
         result &= testSetResUidGidBlocked(0, 0, isolatedUserStart);
 
-        result &=
-                testSetResUidGidBlocked(
-                        Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1,
-                        Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1,
-                        Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1);
+        if (!(isExecSpawnedProcess && Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1 == myUid)) {
+            result &=
+                    testSetResUidGidBlocked(
+                            Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1,
+                            Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1,
+                            Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1);
+        }
 
         sResultSafesetid = result;
     }

@@ -78,7 +78,14 @@ public class IsolatedService extends Service {
                     break;
                 case (MSG_GET_SECCOMP_RESULT_SAFESETID):
                     result = ZygotePreload.getSeccomptestResultSafesetid() ? 1 : 0;
-                    if (result != 0) {
+                    if (result != 0 && Os.getenv("IS_EXEC_SPAWNED_APP_PROCESS") != null) {
+                        int appId = UserHandle.getAppId(Process.myUid());
+                        if (appId < Process.FIRST_ISOLATED_UID || appId > Process.LAST_ISOLATED_UID) {
+                            Log.e(TAG, "Isolated UID " + Process.myUid()
+                                    + " doesn't match allowed isolated range");
+                            result = 0;
+                        }
+                    } else if (result != 0) {
                         // Verify that my UID falls within the global isolated range
                         int rangeBegin =
                                 UserHandle.getUid(
